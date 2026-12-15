@@ -25,7 +25,9 @@ Done in the first session:
 - ~~Agree to move from the idea phase to research.~~ Agreed 2026-12-15. Research on questions 1, 2 and 4 is in
   [research.md](research.md) (merged). Questions 6 and 7 (sandboxing, approvals) are in
   [research-sandbox-approvals.md](research-sandbox-approvals.md); its changes to `idea.md` were agreed and applied.
-- Next: the hands-on evaluation of Paseo with Hub, Sillage and OpenHands Agent Canvas (question 4).
+- Evaluation (question 4) in [evaluation.md](evaluation.md): paper pass of Paseo with Hub, Sillage and Agent Canvas,
+  and local test runs of Paseo and Sillage on dev-workspace (2026-12-15). Canvas was left out of the local runs.
+  Next: the owner chooses what to trial further (phone access, Paseo Hub, a run inside a pod, which needs a home-ops PR).
 
 ## Owner answers that shaped the idea (2026-12-15)
 
