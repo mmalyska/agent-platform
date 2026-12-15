@@ -1,0 +1,108 @@
+# Evaluation: Paseo with Hub, Sillage, OpenHands Agent Canvas
+
+Open question 4 in [idea.md](idea.md). Two passes, agreed with the owner on 2026-12-15:
+
+1. **Paper pass** (this section, 2026-12-15): docs, READMEs, charts and release notes, against the criteria below.
+2. **Local test runs** on dev-workspace, with relays and hosted services off (see "Local test runs").
+
+Nothing is deployed to the cluster in either pass. A cluster trial would be a separate home-ops PR for the owner.
+
+Evidence levels: **read** (project docs or code), **reported** (fetch agent's summary of part of a page), **inferred**,
+**not found** (not in the pages read; may still exist). Pages were read on 2026-12-15 by fetch agents; the lists of
+pages are at the end.
+
+## Criteria
+
+From the goal, the principles and the research ([research.md](research.md),
+[research-sandbox-approvals.md](research-sandbox-approvals.md)):
+
+| # | Criterion | Principle or decision |
+|---|---|---|
+| C1 | Runs the unmodified `claude` and `codex` CLIs with the owner's own login; never relays credentials | 1, 10 |
+| C2 | Laptop and phone; sessions survive client disconnect and server restart | Goal, scenario "Glance" |
+| C3 | Long-running work in git worktrees; handoff through files | 2, 7 |
+| C4 | Scheduled runs | Goal |
+| C5 | Reactive runs from GitHub, filtered by author, with authenticated webhooks | 8 |
+| C6 | Dispatch a task that ends as a PR | Goal |
+| C7 | One view of all sessions and jobs: running, blocked, waiting | Goal |
+| C8 | Questions and approvals reach the phone; agents can run with prompts off | 3, 4 |
+| C9 | Runs in Kubernetes: image, persistence, per-agent pods or not, `RuntimeClass`, priority, quotas | 3, 9 |
+| C10 | Aware of usage limits: pause and resume | 10 |
+| C11 | Security: client auth, relay and hosted services off, telemetry, multi-user | 3, 12 |
+| C12 | Health and upkeep: licence, activity, maintainers, dependencies | 11 |
+
+## Paper pass
+
+### Summary
+
+| | Paseo (+ Hub) | Sillage | OpenHands Agent Canvas |
+|---|---|---|---|
+| C1 real CLIs | Yes: Claude through the Agent SDK and the `claude` binary, Codex through `codex app-server`; logins stay with the CLIs | Yes: same pattern (Agent SDK with the real binary, `codex app-server`); logins stay in each CLI's folder | Yes, through ACP adapters fetched with unpinned `npx -y`; container backends need the OAuth token or `auth.json` pasted into Canvas' secret store |
+| C2 phone, survival | Apps (iOS, Android), web, desktop, CLI; agents owned by the daemon; restart recovery opt-in (`agents.resumeOnStartup`), best effort | PWA; server journal is the source of truth; restart clears interrupted turns, Claude sessions resumable; no automatic continuation | Web (Tailscale suggested); state on the backend; in-flight turn after restart not documented |
+| C3 worktrees, handoff | Worktrees with setup and teardown; agents start and message other agents, across providers | Worktrees tracked per conversation; handoff to another CLI with a budgeted slice of the thread | Worktrees; child conversations; experimental Projects with shared files and memory |
+| C4 schedules | Daemon cron schedules (new agent per run, archived on finish); Hub schedules | Interval, window, cron, date; a check script decides whether to wake | Automation service (cron) |
+| C5 GitHub triggers | Hub: GitHub events with a required `from_users` allowlist; needs a GitHub App and public HTTPS | Webhooks with GitHub templates and a sandboxed JS filter; signature check not found | Custom event sources with HMAC signatures and JMESPath filters; native GitHub triggers are Enterprise-only; public URL needed |
+| C6 task to PR | Hub label trigger, branch-off worktree, agent opens the PR with `gh` | Task API; agent opens the PR with `gh`; board shows PR and check state | Issue-to-PR template (polls, draft PRs) |
+| C7 one view | `paseo ls -g`, Command Center across hosts; states include waiting on permission | Activity wall: needs input, running, unread | Board: needs you, working, idle, resolved; one backend at a time |
+| C8 phone approvals, prompts off | Permission prompts in clients and CLI (`paseo permit`); push through Expo; per-agent `bypass` mode | Allow, deny or reply from the phone; Web Push; full-access modes, never the default | ACP permission requests are auto-granted; no push found |
+| C9 Kubernetes | Docker image (port 6767, volume `/home/paseo`), CLIs added in a child image; no chart; agents are subprocesses in the daemon's container | Helm chart (one replica, PVCs, non-root, drops capabilities); agents are child processes of the server; no `runtimeClassName` | Experimental Helm chart (StatefulSet, one PVC); all agents in one pod; per-run sandboxes are Enterprise-only |
+| C10 usage limits | `paseo usage` shows quotas; no pause or resume | Pauses on a usage limit, optional auto-resume after reset; quota gauges | Cost meter only; no subscription limits |
+| C11 security | Relay off on new installs; password (bcrypt); "no telemetry"; owner, operator and viewer roles | Local accounts (Argon2id), no OIDC or 2FA; "no telemetry" but regular outbound calls (update check, prices, remote status) with no off switch found; one system user for all agents | Unauthenticated, single-tenant by design; PostHog in dependencies, no documented opt-out; session keys in browser storage (known issue) |
+| C12 health | Apache-2.0; 28.1k stars; one maintainer plus many contributors; releases almost daily (v0.21.5 on 2026-12-15); Node 22, SQLite; Hub needs PGlite or Postgres | MIT; 81 stars; one maintainer; pre-1.0, 10 releases in 9 days (v0.61.0 on 2026-12-12); Node 22, SQLite | MIT; 95.6k stars (repo), automation service in beta; about 10 releases in 18 days; Node 24, uv, Python automation service |
+
+### Findings that matter for the design
+
+- **None of the three runs one pod per agent.** All run agents as child processes of one server, so every agent in that
+  server shares one sandbox, one set of logins and one GitHub token. With principle 3 ("the pod is the sandbox"), the
+  workable pattern is **one server per pod per trust level** (for example interactive, background, reactive), each
+  with its own identity, egress policy, priority and quota. Paseo is built for several hosts in one view (`paseo host
+  add`, Command Center); Sillage and Canvas show one server at a time (inferred for Sillage). This favours Paseo.
+- **Phone notifications go through a third party in both Paseo and Sillage.** Paseo pushes through Expo's push
+  service; Sillage through the browsers' Web Push services. Both are normal for mobile push, but the content of a
+  notification leaves the cluster. The local test should check what a push carries.
+- **Usage limits:** only Sillage pauses and resumes on a limit. Paseo shows quotas. The quota-aware runner from
+  [research.md](research.md) is still needed in front of either for background work.
+- **Author filtering (principle 8):** Paseo Hub requires an allowlist for every GitHub trigger, which matches the
+  principle directly. Sillage and Canvas can filter in code (JS, JMESPath), which works but is easier to get wrong.
+  Every option needs a public HTTPS endpoint for GitHub webhooks (the cluster already exposes services through
+  Cloudflare; a home-ops decision).
+- **Agent Canvas fits least:** no authentication by design, auto-granted permissions are fine under principle 3 but
+  the credentials must be pasted into its own store for container backends, the ACP adapters are fetched unpinned at
+  run time, analytics have no documented off switch, and native GitHub triggers are paid. Its strength (schedules,
+  signed webhooks, a chart) is matched by the other two.
+- **Project risk:** Paseo is mature but run by one person; Sillage is very young, run by one person and changes daily.
+  Both are open source and could be forked, but upkeep (principle 11) favours fewer moving parts and a larger user
+  base.
+
+### Recommendation for the local runs (inferred)
+
+- Test **Paseo** first (daemon and web UI, relay off; Hub only if the daemon passes), then **Sillage**.
+- Leave **Agent Canvas** out of the local runs unless the owner wants it: it fails C11 by design, and nothing it offers
+  is missing from the other two.
+- Checks for each local run:
+  1. Install and run as the unprivileged user, relay and hosted services off; record every outbound connection.
+  2. A Claude and a Codex session in a git worktree of a scratch repository: start, disconnect the client, reconnect.
+  3. Restart the server mid-turn: what survives, what resumes, what is lost.
+  4. Run an agent with prompts off; confirm a question still reaches the client.
+  5. A schedule that runs once.
+  6. Usage display against the CLIs' own reports.
+  7. Resource use (memory, CPU) of the server and per agent.
+
+## Local test runs
+
+Not started.
+
+## Pages read (2026-12-15)
+
+- Paseo: https://paseo.sh/docs and the pages connectivity, security, configuration, docker, cli, providers,
+  supported-providers (claude-code, codex), hub, hub/concepts, hub/self-hosting, hub/triggers/github, hub/security,
+  schedules, worktrees; https://github.com/getpaseo/paseo (README, SECURITY.md, docs/agent-lifecycle.md,
+  docs/permissions.md, docs/notifications.md, docker/base/Dockerfile, releases); https://github.com/getpaseo/paseo-relay.
+- Sillage: https://github.com/MarlBurroW/sillage (README, docs/features.md, docs/install.md, docs/remote-access.md,
+  docs/CODEX.md, docs/desktop.md, docs/api.md, SECURITY.md, install.sh, Dockerfile, deploy/helm/sillage values and
+  deployment template, releases, issues); https://usesillage.dev/security.html.
+- OpenHands Agent Canvas: https://github.com/OpenHands/OpenHands (README, helm/agent-canvas, docs/SELF_HOSTING.md,
+  releases); https://docs.openhands.dev (agent-canvas pages: acp-agents, setup, prebuilt automations, issue-to-pr,
+  github-repo-monitor, automation-events, architecture, mobile-access, projects, conversations, troubleshooting,
+  customize-and-settings, docker-execution; sdk guides agent-acp and arch security);
+  https://github.com/OpenHands/automation.
