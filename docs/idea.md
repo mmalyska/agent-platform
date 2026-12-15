@@ -110,6 +110,8 @@ Not part of the platform:
 | 2026-12-15 | GitHub is the forge. No self-hosted Gitea or Forgejo: private repositories that need protection get GitHub Pro. |
 | 2026-12-15 | The owner confirmed all 12 principles as written, including 1, 5, 6, 7, 8 and 10 drafted by the agent. |
 | 2026-12-15 | Codex runs only with the owner's own ChatGPT login: one login state per serialized job stream, on private infrastructure, for work started only by trusted authors, and never on untrusted input. Public repositories such as home-ops are allowed under these conditions. The platform does not use the LiteLLM `chatgpt/` route for agent work. See [research.md](research.md). |
+| 2026-12-15 | The pod is the agent's sandbox: agents run with their own sandbox and prompts off, non-root, in pods with user namespaces, guardrails, egress policy, low priority and quotas. Stronger runtimes (gVisor, Kata) come only after measurement. See [research-sandbox-approvals.md](research-sandbox-approvals.md). |
+| 2026-12-15 | Approvals: merges follow the Hermes pattern (separate approver identity, written policy from `main`, rulesets); cluster mutations are structured requests run by a narrow executor or the owner, never by an agent's own credential; the inbox is a view over existing sources rather than a new app. |
 
 ## Private repositories
 
@@ -163,9 +165,16 @@ Findings are in [research.md](research.md).
 3. Do the Max plan's monthly API credits cover `claude -p` and the Agent SDK with a Console API key (the fallback)?
 4. Evaluate Paseo with Hub, Sillage and OpenHands Agent Canvas hands-on against the scenarios. None covers all five
    modes; all lack Kubernetes priority and quotas, separate push and approve identities, a risk-based merge policy and
-   cluster-mutation approvals, which the platform must supply itself (research 2026-12-15).
+   cluster-mutation approvals, which the platform must supply itself (research 2026-12-15). Also check for each:
+   whether it runs agents in a pod with their own sandbox off, whether it can use a `RuntimeClass`, priority and
+   quotas, and whether it can show approvals from several sources.
 5. Session persistence and file-based memory patterns that make multi-day work cheap to resume.
-6. Sandboxing on Kubernetes and Talos: isolation, quotas, priority, network policy, without blocking the agent.
-7. The approval and policy mechanism: one inbox with full context, risk-based merge policy, just-in-time cluster
-   mutation.
+6. ~~Sandboxing on Kubernetes and Talos?~~ Answered 2026-12-15 ([research-sandbox-approvals.md](research-sandbox-approvals.md)):
+   the pod is the sandbox. First version: runc with user namespaces, non-root, the `agent-workspaces` guardrails,
+   Cilium egress, a low priority class and quotas. gVisor is a measured second step; Kata only for Docker inside.
+   Agents stay off nv1.
+7. ~~The approval and policy mechanism?~~ Answered 2026-12-15 (same document): merges follow the Hermes pattern
+   (separate approver identity, written policy read from `main`, rulesets requiring code-owner approval of the latest
+   push). Cluster mutations are structured requests run by a narrow executor or by the owner. The inbox is a view over
+   GitHub reviews, mutation requests and session questions; ntfy for push.
 8. Notifications and the phone: how blockers and approvals reach the owner.

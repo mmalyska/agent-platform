@@ -146,7 +146,7 @@ Notes from the sources:
 - **Cluster mutations:** structured request, owner approval, narrow executor or the owner's hands. No standing write
   access for agents.
 
-## Proposed changes to idea.md (for the owner)
+## Changes to idea.md (agreed by the owner on 2026-12-15, applied)
 
 1. Question 6 answered: the pod is the sandbox; first version uses runc with user namespaces, non-root, existing
    guardrails, Cilium egress, a low priority class and quotas; gVisor is a measured second step; Kata only for Docker
