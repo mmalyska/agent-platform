@@ -13,15 +13,14 @@ Phase: **research and evaluation**. The idea is settled (all 12 principles confi
 | [idea.md](idea.md) | Goal, principles, scope, decisions, open questions | On `main` |
 | [research.md](research.md) | Q1 usage limits readable by programs (both CLIs, tested); Q2 Codex on a ChatGPT login (allowed for trusted private automation started by trusted authors, public repos included); Q4 platform survey | On `main` (PR #3) |
 | [research-sandbox-approvals.md](research-sandbox-approvals.md) | Q6 the pod is the sandbox; Q7 merges follow the Hermes ruleset pattern, mutations as structured requests, inbox as a view over existing sources | On `main` (PR #4) |
-| [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test | Local runs on `main` (PR #5); phone test and OOM in **PR #6, open** |
+| [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test | On `main` (PRs #5 and #6) |
 
 Open questions still unresearched: 3 (Max plan API credits as a fallback), 5 (session persistence and file-based
 memory), 8 (notifications and the phone; partly covered by the Paseo phone test).
 
 ## Waiting on the owner
 
-- **Merge PR #6** (phone test, OOM kill, this handoff). This handoff was committed on its branch
-  `docs/evaluation-phone` after the PR was opened and is **not pushed yet**: push it when the owner says so.
+- **Merge PR #7** (this handoff).
 - **Choose the next step** (see below).
 
 ## Current reading of the evaluation
