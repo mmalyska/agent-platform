@@ -27,7 +27,10 @@ Done in the first session:
   [research-sandbox-approvals.md](research-sandbox-approvals.md); its changes to `idea.md` were agreed and applied.
 - Evaluation (question 4) in [evaluation.md](evaluation.md): paper pass of Paseo with Hub, Sillage and Agent Canvas,
   and local test runs of Paseo and Sillage on dev-workspace (2026-12-15). Canvas was left out of the local runs.
-  Next: the owner chooses what to trial further (phone access, Paseo Hub, a run inside a pod, which needs a home-ops PR).
+  Phone access to Paseo was tested through the official relay (approvals and push work; push content goes through
+  Expo); the test ended with an OOM kill of dev-workspace caused by the test load. Test servers do not run in
+  dev-workspace again. Next: the owner chooses what to trial further (Paseo Hub, a run in its own pod, which needs a
+  home-ops PR).
 
 ## Owner answers that shaped the idea (2026-12-15)
 
