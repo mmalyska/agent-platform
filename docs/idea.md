@@ -1,6 +1,6 @@
 # Agent platform: idea statement
 
-Status: draft, agreed in discussion with the owner on 2026-12-15. Working title. This document fixes the goal before
+Status: agreed with the owner on 2026-12-15; principles confirmed by the owner on 2026-12-15. Working title. This document fixes the goal before
 research, specs and plans. Specs and plans come later and may be several; each must trace back to this document, and a
 change of direction is made here first.
 
@@ -108,6 +108,7 @@ Not part of the platform:
 | 2026-12-15 | Approvals live in one place; each shows its full context.                                                  |
 | 2026-12-15 | The idea lives in its own repository (this one), because it spans several repositories and may go public. |
 | 2026-12-15 | GitHub is the forge. No self-hosted Gitea or Forgejo: private repositories that need protection get GitHub Pro. |
+| 2026-12-15 | The owner confirmed all 12 principles as written, including 1, 5, 6, 7, 8 and 10 drafted by the agent. |
 
 ## Private repositories
 
