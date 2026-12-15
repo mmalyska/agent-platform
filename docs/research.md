@@ -94,14 +94,30 @@ What OpenAI documents (all **read** on 2026-12-15, no page dates shown unless no
 Assessment:
 
 - **Allowed in practice:** the owner's own ChatGPT login, one `auth.json` per serialized stream of `codex exec` runs,
-  on private infrastructure, on private repositories the owner controls. This matches principle 10 and the docs'
-  "trusted private automation".
+  on private infrastructure, for work started only by the owner and the owner's agents, on repositories the owner
+  controls, public or private. This matches principle 10 and the docs' "trusted private automation" (see "Public
+  repositories" below).
 - **Not allowed:** making the owner's login available to other people (principle 12, "others later": each person needs
-  their own login), and running Codex with the owner's login on public repositories or on untrusted input
+  their own login), and running Codex with the owner's login where strangers can trigger it or on untrusted input
   (principle 8 already excludes this).
 - **Grey:** the "programmatically extracting … Output" clause is generic and, read literally, would also cover the
   documented `codex exec`; OpenAI's own docs describe that use, so it is read as aimed at scraping. Running several
   parallel Codex jobs needs one login state per stream, and they all draw from one quota.
+- **Public repositories** (owner's question, 2026-12-15, about home-ops). "Do not use this workflow for public or
+  open-source repositories" is security guidance in the CI/CD page, not a clause of the Terms of Use or Service Terms,
+  which say nothing about public repositories. It protects a login file on a CI runner that repository events trigger:
+  on a public repository, a stranger's pull request from a fork can change the workflow or the code it runs and read
+  `auth.json`. The platform differs: agents run in pods in the owner's cluster, and only events by the owner and the
+  owner's agents start work (principle 8), so a stranger's PR, issue or comment never starts a run. A public repository
+  only means anyone can read the code; dev-workspace already runs a logged-in Codex on the public home-ops
+  interactively. The remaining risk is untrusted text, not public code: content written by strangers (issues, fork
+  PRs, comments) can carry prompt injection, and Codex holds the login file inside its own sandbox. Conditions:
+  1. Runs start only from an author allowlist (principle 8), and agents do not read strangers' issues, PRs or comments
+     on public repositories.
+  2. Network egress of agent pods is limited (home-ops plan `cilium-observability-egress`).
+  3. One login state per serialized job stream.
+
+  Under these conditions, public repositories are allowed. This is a reading of the docs, not a statement by OpenAI.
 - **LiteLLM `chatgpt/` proxy:** it relays the subscription's tokens to other programs through a non-Codex client. The
   CI/CD page says its guidance does not apply to "generic OAuth clients outside Codex", and principle 10 says the
   platform never relays credentials. Proposal: the platform does not use the LiteLLM `chatgpt/` route for agent work.
@@ -156,8 +172,9 @@ Observations:
 
 1. Open question 1: answered (both CLIs report quota to programs; Codex before a run, Claude during one).
 2. Open question 2: answered as above; add a decision that the platform runs Codex only with the owner's own login,
-   one login state per serialized job stream, on private repositories, and does not use the LiteLLM `chatgpt/` route
-   for agent work.
+   one login state per serialized job stream, on private infrastructure, for work started only by trusted authors and
+   never on untrusted input (public repositories allowed), and does not use the LiteLLM `chatgpt/` route for agent
+   work.
 3. Open question 4: replace with "Evaluate Paseo with Hub, Sillage and Agent Canvas hands-on against the scenarios",
    and note the common gaps the platform must fill itself.
 
