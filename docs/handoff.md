@@ -20,10 +20,9 @@ Done in the first session:
 
 ## Waiting on the owner
 
-- **Review the principles in `idea.md`.** Principles 1, 5, 6, 7, 8 and 10 were sharpened or added by the agent from the
-  Hermes post-mortem and the terms research; the owner has not explicitly confirmed them. Start the next session by
-  asking the owner to strike or reword any of them.
-- Then: agree to move from the idea phase to research.
+- ~~Review the principles in `idea.md`.~~ Done in the second session (2026-12-15): the owner confirmed all 12 as
+  written.
+- Agree to move from the idea phase to research.
 
 ## Owner answers that shaped the idea (2026-12-15)
 
@@ -73,8 +72,7 @@ Done in the first session:
 ## How to continue
 
 1. Read `idea.md` and this file. In home-ops, read its `AGENTS.md` before touching anything there.
-2. Ask the owner to review the principles (see "Waiting on the owner"). Record changes in `idea.md`, with a row in
-   "Decisions" for each decision.
+2. Principles are confirmed. Record any further change of direction in `idea.md`, with a row in "Decisions".
 3. When the owner agrees, research the open questions in `idea.md`, starting with the three that could change the
    design: reading usage limits from a program (1), the Codex automation terms (2), existing open-source platforms (4).
    Record findings with sources and dates; put conclusions into `idea.md` or a research document beside it.
