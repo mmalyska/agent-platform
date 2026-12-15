@@ -1,36 +1,73 @@
-# Handoff: agent platform, idea phase
+# Handoff: agent platform
 
-Written 2026-12-15 at the end of the first session, for the next session (Claude Code or Codex) that continues this
-work. Read [idea.md](idea.md) first: it is the source of truth. This file holds what is not in it: where the
-discussion stands, what the owner still has to confirm, and how to continue. Delete or replace this file when the next
-phase has its own documents.
+Rewritten 2026-12-15 at the end of the second session, for the next session (Claude Code or Codex). Read
+[idea.md](idea.md) first: it is the source of truth for goal, principles and decisions. This file says where the work
+stands, what waits for the owner, and how to continue. Replace it when the next phase has its own documents.
 
 ## Where we are
 
-Phase: **research** (since 2026-12-15; the idea phase came first). The owner wants the idea settled before any research, spec or plan ("changes are cheaper in the idea
-than in a finished solution"). Research has not started, apart from the risk checks recorded under "Evidence" in
-`idea.md`.
+Phase: **research and evaluation**. The idea is settled (all 12 principles confirmed by the owner on 2026-12-15).
 
-Done in the first session:
+| Document | Content | State |
+|---|---|---|
+| [idea.md](idea.md) | Goal, principles, scope, decisions, open questions | On `main` |
+| [research.md](research.md) | Q1 usage limits readable by programs (both CLIs, tested); Q2 Codex on a ChatGPT login (allowed for trusted private automation started by trusted authors, public repos included); Q4 platform survey | On `main` (PR #3) |
+| [research-sandbox-approvals.md](research-sandbox-approvals.md) | Q6 the pod is the sandbox; Q7 merges follow the Hermes ruleset pattern, mutations as structured requests, inbox as a view over existing sources | On `main` (PR #4) |
+| [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test | Local runs on `main` (PR #5); phone test and OOM in **PR #6, open** |
 
-1. Restated the idea, asked clarifying questions, and the owner answered them (summary below).
-2. Checked four risks: subscription terms, untrusted input, measuring usage limits, why Hermes failed.
-3. Wrote `idea.md` (goal, 12 principles, scenarios, scope, decisions, evidence, open research questions).
-4. Created this private repository (`mmalyska/agent-platform`) and pushed `idea.md` to `main`.
+Open questions still unresearched: 3 (Max plan API credits as a fallback), 5 (session persistence and file-based
+memory), 8 (notifications and the phone; partly covered by the Paseo phone test).
 
 ## Waiting on the owner
 
-- ~~Review the principles in `idea.md`.~~ Done in the second session (2026-12-15): the owner confirmed all 12 as
-  written.
-- ~~Agree to move from the idea phase to research.~~ Agreed 2026-12-15. Research on questions 1, 2 and 4 is in
-  [research.md](research.md) (merged). Questions 6 and 7 (sandboxing, approvals) are in
-  [research-sandbox-approvals.md](research-sandbox-approvals.md); its changes to `idea.md` were agreed and applied.
-- Evaluation (question 4) in [evaluation.md](evaluation.md): paper pass of Paseo with Hub, Sillage and Agent Canvas,
-  and local test runs of Paseo and Sillage on dev-workspace (2026-12-15). Canvas was left out of the local runs.
-  Phone access to Paseo was tested through the official relay (approvals and push work; push content goes through
-  Expo); the test ended with an OOM kill of dev-workspace caused by the test load. Test servers do not run in
-  dev-workspace again. Next: the owner chooses what to trial further (Paseo Hub, a run in its own pod, which needs a
-  home-ops PR).
+- **Merge PR #6** (phone test, OOM kill, this handoff). This handoff was committed on its branch
+  `docs/evaluation-phone` after the PR was opened and is **not pushed yet**: push it when the owner says so.
+- **Choose the next step** (see below).
+
+## Current reading of the evaluation
+
+- **Paseo leads**: real CLIs with the owner's logins, several daemons in one view, Hub's GitHub triggers require an
+  author allowlist (principle 8), approvals and pushes on the phone work. Needs hardening before a pod: run it as
+  `paseo daemon run` (only that reads environment variables), dictation off (`PASEO_DICTATION_ENABLED=false`, else it
+  downloads a 461 MB model on every start), relay off or self-hosted, default CORS origin `https://app.paseo.sh`
+  reviewed, idle agent processes capped (kept for an hour by default). Push content (agent name, command) goes through
+  Expo.
+- **Sillage is the fallback**: pauses and resumes on usage limits, per-key lock of agent and permission mode, Helm
+  chart; very young, one maintainer, needs `NODE_ENV=production` to start.
+- **Agent Canvas is out**: no authentication by design, analytics without an off switch, paid GitHub triggers.
+- All three run every agent as a child process of one server: plan one server pod per trust level.
+- Both tested servers lose the in-flight turn on restart and continue the conversation on the next message.
+
+## Next steps to offer the owner
+
+1. **A trial in its own pod** (needs a home-ops PR that the owner merges): Paseo daemon with a memory limit, relay
+   off, reached over the LAN or a self-hosted relay; then Paseo Hub with one GitHub trigger on a scratch repository.
+   Read home-ops `AGENTS.md` first; reuse `charts/workspace` or `agent-workspaces` patterns; state the impact in the PR.
+2. **Finish the phone test** in that pod: does the app reconnect and show the current state after the phone is locked;
+   do "finished" pushes arrive.
+3. **Research questions 3, 5, 8**, then start the specs: the quota-aware runner, the per-trust-level server pods, the
+   approval inbox (GitHub reviews, mutation requests, session questions), the merge policy generalised from Hermes.
+
+## Lessons from the second session
+
+- **Never run agent servers or several agents in dev-workspace.** Its limit is 3 GiB; the Paseo trial got it
+  OOMKilled on 2026-12-15 21:01 UTC and ended the owner's session. Check `memory.current` against `memory.max` in
+  `/sys/fs/cgroup` before anything heavy.
+- Third-party test servers ran in a cleaned environment (`env -i` with only `HOME`, `USER`, `PATH`, `LANG`, `TERM`), so
+  no workspace token or SSH agent reached them. Commits by their agents then fail signing, which is expected.
+- `ss`, `tcpdump` and similar are not installed: outbound traffic could not be observed; logs only.
+- `pkill -f <pattern>` can kill the calling shell when the pattern appears in its own command line; find the process
+  through `/proc/*/cmdline` instead.
+- Claude agents started by the test servers load the owner's `~/.claude` (global instructions, worktree rule, plugins),
+  which is principle 1 working as intended.
+
+## Leftovers
+
+- Scratch files of the trials (Paseo and Sillage installs, test repository, logs, API keys of the stopped Sillage
+  instance) are under `/tmp/claude-1000/s/976845575889/scratchpad/eval`. `/tmp` survived the container restart but is
+  lost when the pod is recreated. Nothing there is needed; delete it when convenient. No server is running.
+- The owner's phone still lists the test Paseo host; it can be removed in the app.
+- Paseo's relay setting in the scratch config is back to off; the pairing link, QR code and password were deleted.
 
 ## Owner answers that shaped the idea (2026-12-15)
 
@@ -55,7 +92,7 @@ Done in the first session:
 - Approvals in one place, each with enough context (what, why, diff or command, impact) to decide without digging.
 - Little babysitting and little upkeep.
 
-## Facts found that are not all in idea.md
+## Facts from the first session (some now in the research documents)
 
 - **Hermes vs dev-workspace.** Hermes is its own agent framework calling models through LiteLLM (`main` =
   `chatgpt/gpt-6.1-sol`, `main-cheap` for Renovate). Feature work in dev-workspace ran the real Claude Code or Codex CLI.
@@ -77,20 +114,13 @@ Done in the first session:
   repositories (Pro and up). Self-hosted Actions runners are free for now; a $0.002/min fee was announced for March 2026
   and postponed, not cancelled.
 
-## How to continue
-
-1. Read `idea.md` and this file. In home-ops, read its `AGENTS.md` before touching anything there.
-2. Principles are confirmed. Record any further change of direction in `idea.md`, with a row in "Decisions".
-3. When the owner agrees, research the open questions in `idea.md`, starting with the three that could change the
-   design: reading usage limits from a program (1), the Codex automation terms (2), existing open-source platforms (4).
-   Record findings with sources and dates; put conclusions into `idea.md` or a research document beside it.
-4. Then specs and plans (possibly several), each tracing back to `idea.md`.
-
 ## Working notes for this repository
 
 - Work in a linked worktree (`git worktree add .worktrees/<type>/<slug> -b <type>/<slug> origin/main`); the
-  `git-workflows` hook blocks writes in the primary checkout, including `rm` of untracked files there.
-- Push and open PRs only when the owner asks. No AI attribution in commits or PRs. Commits are SSH-signed and show as
-  Verified on GitHub.
-- The workspace `GITHUB_TOKEN` cannot create repositories; the owner creates them.
-- The repository is private on GitHub Free, so `main` has no branch protection.
+  `git-workflows` hook blocks writes in the primary checkout.
+- Push and open PRs only when the owner asks. No AI attribution. Commits are SSH-signed and show as Verified.
+- After a PR is merged: remove its worktree and branch, `git pull --ff-only` on `main`.
+- Record decisions in `idea.md` (Decisions table) only after the owner agrees; research documents propose, `idea.md`
+  decides.
+- The repository is private on GitHub Free, so `main` has no branch protection. It may become public: keep secrets,
+  private hostnames and Bitwarden IDs out of it.
