@@ -1,0 +1,161 @@
+# Agent platform: idea statement
+
+Status: draft, agreed in discussion with the owner on 2026-12-15. Working title. This document fixes the goal before
+research, specs and plans. Specs and plans come later and may be several; each must trace back to this document, and a
+change of direction is made here first.
+
+## Problem
+
+- **dev-workspace** works well for working together with an agent, but sessions get cut off, long sessions are fragile,
+  and everything runs in one container.
+- **Hermes** runs cron jobs and the Renovate pipeline well, but could not finish spec-driven feature work that
+  succeeded interactively in dev-workspace (see "Evidence").
+- **Long work is costly and lossy.** Resuming a chat after the prompt-cache window (about 60 minutes) re-reads the whole
+  context, which on a subscription comes out of the usage limits. Very long sessions hit compaction and lose context
+  that is needed later.
+- **There is no single view** of what is running, what is blocked and what waits for the owner.
+
+## Goal
+
+One platform in the owner's Kubernetes cluster where Claude Code and Codex work on the repositories under `mmalyska`
+on GitHub, in five modes:
+
+| Mode                    | Example                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| Interactive             | Debugging an alert together; grooming an idea, a spec or a plan                        |
+| Long-running, resumable | A spec or plan that spans days, or waits for results before it continues               |
+| Scheduled               | Daily PR checks; later a morning brief from email and calendar                         |
+| Reactive                | A new PR gets a review; an alert gets a pre-analysis before the owner sits down        |
+| Dispatched              | A groomed plan is executed to a PR, then validated together with the owner and an agent |
+
+It is reachable from a laptop and a phone. The client does not matter (VS Code, a terminal, a web or mobile app,
+Discord, Signal); what matters is one clear view of every chat and every running job, their progress, their blockers,
+and the approvals waiting for the owner.
+
+## Principles
+
+1. **Same harness for interactive and background work.** Background agents run the real `claude` and `codex` CLIs, with
+   the same model class, the same base image, the same `AGENTS.md`, skills and plugins as interactive sessions. No
+   separate agent framework calls the models directly. Hermes failed exactly where this did not hold.
+2. **Memory lives in files, not chats.** Ideas, specs, plans, decisions and progress notes in a repository are the source
+   of truth. A session can be thrown away: any agent on any day picks the work up from the files. This, not keeping
+   chats alive, answers cache expiry and compaction.
+3. **Free inside, fenced at the edge.** Inside its sandbox an agent works without prompts: it runs commands, installs
+   tools, builds. Safety comes from outside the agent: resource limits, network policy, scoped tokens and identities,
+   read-only cluster access by default, and changes that leave only as commits, branches and PRs.
+4. **Approvals by risk, in one place.**
+   - Allowed without asking: commit, push a branch, open a PR, reply to review comments, cross-review.
+   - Merge by policy: low-risk changes that pass a written policy (for example app upgrades with green CI) may merge
+     automatically; everything else waits for the owner.
+   - Cluster: read-only by default; a mutation needs the owner's approval for that action.
+   - Every approval sits in one inbox (and also in the session, if one is open) and shows what the agent wants to do,
+     why, the diff or command, and its impact, so the decision is clear without digging.
+5. **One identity per role.** Pushing and approving are separate accounts, and the forge enforces the split (code-owner
+   approval of the latest push), not the agent's own settings.
+6. **Agents never rewrite their own rules.** Skills and instructions come from git and change only through a PR.
+7. **Compact coordination state.** Handoff between agents uses small files and links, never whole threads, and status is
+   queryable without reading everything.
+8. **Trusted input only, to start.** Reactive work responds only to events authored by the owner and by agents the owner
+   controls (an author allowlist). Untrusted input (strangers' PRs, email) needs a separate, lower trust tier.
+9. **A good neighbour in the cluster.** Agents run at lower priority than services, under quotas that are easy to tune,
+   and are evicted first under pressure. Capacity grows when nodes (including GPU nodes) are added.
+10. **Subscription first.** Each person signs in to the unmodified CLIs with their own subscription; the platform never
+    holds or relays someone else's credentials. Work is queued by available quota, paused when a limit is hit and
+    resumed after the reset. Interactive work has priority over automation. A small API budget is a fallback for
+    operations that must always run.
+11. **Little babysitting, little upkeep.** Prefer existing open-source pieces over custom code. The platform must save
+    more of the owner's time than it costs to run. (Coder was removed on 2026-12-14 for costing more than it gave.)
+12. **Ready for others, not built for them.** Nothing hard-codes a single user, but the first version serves the owner.
+
+## Scenarios that define success
+
+- **Alert.** An alert fires; a pre-analysis is waiting when the owner opens the laptop, and the owner and an agent debug
+  and fix it together from there.
+- **Idea to execution.** An idea is written down, groomed (upsides, downsides, improvements), turned into specs and
+  plans that are groomed too, over as many days as needed, without lost context or expensive resumes. Then either
+  executed together hands-on or dispatched.
+- **Dispatch and validate.** A groomed plan is dispatched, comes back as one or more PRs without babysitting, and is
+  validated by the owner with an agent checking compliance, security and sense.
+- **Glance.** From a phone: what runs, what is blocked, what needs approval.
+- **Quiet neighbour.** No other cluster service is starved, and the platform needs little maintenance.
+
+## Scope
+
+In the first version:
+
+- Interactive, long-running, dispatched and reactive work on `mmalyska` repositories with Claude Code and Codex.
+- One view and one approval inbox.
+- Hermes keeps running the Renovate pipeline; the platform takes it over later (decision 2026-12-15).
+
+Later, or not at all:
+
+- Email and calendar briefs (nice to have).
+- Other users.
+
+Not part of the platform:
+
+- A new agent. The platform runs Claude Code and Codex as they are.
+- Cluster changes outside GitOps without the owner's approval.
+- The manual fallback: the host computer with a full-access devcontainer always exists, outside the platform.
+
+## Decisions
+
+| Date       | Decision                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------- |
+| 2026-12-15 | One platform in the end. Hermes keeps the Renovate pipeline at first and is replaced later.                |
+| 2026-12-15 | Scheduled and background Claude and Codex runs use the subscriptions, throttled when needed.               |
+| 2026-12-15 | Reactive work starts with events by the owner and the owner's agents only.                                 |
+| 2026-12-15 | Approvals live in one place; each shows its full context.                                                  |
+| 2026-12-15 | The idea lives in its own repository (this one), because it spans several repositories and may go public. |
+| 2026-12-15 | GitHub is the forge. No self-hosted Gitea or Forgejo: private repositories that need protection get GitHub Pro. |
+
+## Private repositories
+
+GitHub Free gives unlimited private repositories, but without protected branches, rulesets, required reviews or
+CODEOWNERS (GitHub Pro, Team or Enterprise only). Principles 4 and 5 rely on those, so an agent with write access to a
+private repository on Free could push to the default branch or merge its own PR. A private repository that agents
+write to therefore needs GitHub Pro (decision 2026-12-15). Actions on private repositories use the plan's included
+minutes on GitHub-hosted runners; self-hosted runners in the cluster are free at the time of writing (a per-minute fee
+was announced for March 2026 and postponed).
+
+## Evidence gathered so far (2026-12-15)
+
+- **Subscription terms, Claude.** The Claude Code legal page allows an end user to sign in to the unmodified Claude Code
+  binary with their own subscription. It forbids third-party apps from offering Claude login, routing requests through
+  subscription credentials on behalf of users, or collecting session tokens; products built on the Agent SDK should use
+  API keys. "Advertised usage limits … assume ordinary, individual usage of Claude Code and the Agent SDK." Limits: a
+  five-hour session limit and a weekly limit, shared between the Claude apps and Claude Code; `/status` shows the
+  remainder. Sources: https://code.claude.com/docs/en/legal-and-compliance,
+  https://support.claude.com/en/articles/11145838-using-claude-code-with-your-pro-or-max-plan
+- **Subscription terms, Codex.** Usage is shared between ChatGPT and Codex and shown in Settings → Usage
+  (https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-usage-limits). Not found: whether
+  unattended `codex exec` on a subscription is allowed.
+- **LiteLLM.** The cluster's LiteLLM serves the ChatGPT subscription through its `chatgpt/` provider (refresh token on a
+  PVC). It gives other tools the Codex models, not the Codex agent harness.
+- **Hermes post-mortem** (home-ops `.archive/.plans/hermes-coordination-rework/plan.md`, 2026-11-14 to 11-28): the cheap
+  worker model received ever-larger design cards (1.4K to 12.4K characters; one card took 13 runs and 58 comments, with
+  "execution capability limitation, not access failure" as the reason); `kanban_show` returned up to 103K characters, the
+  orchestrator's session was compacted ten times in an afternoon and then acted on wrong state; Hermes' self-improvement
+  only ever tightened its own rules. Also: non-interactive runs deny every consent class, and `AGENTS.md` is not loaded
+  over SSH. After the 2026-11-29 rework, Loki shows 390 completed kanban cards and 0 blocks (to 2026-12-15), apparently
+  Renovate cards; a feature run end to end under `run-plan` was not found.
+- **Paseo** (https://github.com/getpaseo/paseo, Apache-2.0, about 28k stars, one maintainer): a daemon that drives the
+  official CLIs, with mobile, web, desktop and CLI clients, worktrees, cross-agent handoff, a Docker image and a
+  self-hostable end-to-end-encrypted relay. Gaps: no scheduler or webhooks, a single password and no user model, no
+  Kubernetes guidance; session survival on disconnect and permission prompts on mobile are not documented. A candidate
+  for the interactive and visibility layer.
+- **Already in the cluster:** `dev-workspace`; `agent-workspaces` (one pod per agent identity, own GitHub token and
+  signing key, read-only Kubernetes, deny-all ingress, guardrails); Hermes (Discord, kanban, cron, Renovate merge
+  policy); LiteLLM; Honcho; an in-progress Cilium egress plan for the AI workspaces.
+
+## Open questions, for research
+
+1. Can usage limits be read by a program (for quota-aware queuing), for both Claude Code and Codex?
+2. Is unattended `codex exec` on a ChatGPT subscription allowed? Is the LiteLLM `chatgpt/` proxy allowed?
+3. Do the Max plan's monthly API credits cover `claude -p` and the Agent SDK with a Console API key (the fallback)?
+4. Existing open-source platforms and orchestrators that fit the principles (Paseo and others), and what each lacks.
+5. Session persistence and file-based memory patterns that make multi-day work cheap to resume.
+6. Sandboxing on Kubernetes and Talos: isolation, quotas, priority, network policy, without blocking the agent.
+7. The approval and policy mechanism: one inbox with full context, risk-based merge policy, just-in-time cluster
+   mutation.
+8. Notifications and the phone: how blockers and approvals reach the owner.
