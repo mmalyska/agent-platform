@@ -90,7 +90,61 @@ From the goal, the principles and the research ([research.md](research.md),
 
 ## Local test runs
 
-Not started.
+Run on dev-workspace on 2026-12-15 by the agent, with the owner's agreement. Setup for both:
+
+- Installed under the session's scratch directory, not in `$HOME`; Agent Canvas left out as recommended above.
+- Each server ran in a cleaned environment (`env -i` with only `HOME`, `USER`, `PATH`, `LANG`, `TERM` and its own
+  settings), so no workspace token (`GITHUB_TOKEN`, Argo CD, Bitwarden) and no SSH agent reached it or its agents.
+  The agents used the owner's normal Claude and Codex logins and the owner's `~/.claude` and `~/.codex` configuration.
+- Bound to `127.0.0.1` only. Paseo relay off; no pairing, no Hub. Sillage with no remote access.
+- A throwaway git repository with one commit, not connected to GitHub.
+- `~/.claude` and `~/.codex` were listed before and after. Neither tool installed skills, hooks or settings there; the
+  only new files were the usual session and project files that any Claude or Codex run creates.
+- Not measured: outbound connections. The workspace has no `ss`, `tcpdump` or similar, so "no telemetry" was not
+  verified on the wire; the logs were read instead.
+
+### Paseo 0.21.5 (daemon and web UI, npm package `@getpaseo/cli`)
+
+| Check | Result |
+|---|---|
+| Install and run unprivileged | Works. Three native modules have install scripts; prebuilt binaries for linux-x64 were present, so no compiler was needed. Node 26 worked (needs 22.16 or newer) |
+| Relay off | `daemon.relay.enabled: false` held; status shows relay disabled. The config still names `relay.paseo.sh` and allows `https://app.paseo.sh` as a CORS origin by default |
+| Unannounced download | **On every start the daemon downloaded a 461 MB speech-to-text model** (parakeet, from the sherpa-onnx GitHub releases) for dictation, and failed to unpack it here (no `lbzip2`), retrying at each restart. The code has `PASEO_DICTATION_ENABLED` and voice settings; turning it off was not tested. Must be off in a pod |
+| Claude agent in a worktree | Works: `paseo run --provider claude --mode bypassPermissions` in a `branch-off` worktree. The agent followed the owner's global instructions; its commit failed because commit signing needs the SSH agent, which the cleaned environment removed (expected) |
+| Codex agent in a worktree | Works: `--mode full-access` |
+| Client disconnect | Agents belong to the daemon; the CLI client connects and leaves without effect |
+| Restart mid-turn | Default: the running agent is closed and the turn is lost. `paseo send` to the closed agent reopens the same conversation and continues (tested with Codex). With `agents.resumeOnStartup` on, a Claude agent was still closed after restart; the test was muddied because Claude had moved its `sleep` to the background and ended the turn, so automatic resume is **not confirmed** |
+| Permission prompt | In `default` mode a Bash call waited as a pending permission, listed by `paseo permit ls` and denied by `paseo permit deny`; prompts are visible to any client |
+| Schedule | `paseo schedule create --every 1h --max-runs 1 --run-now` ran one Codex agent, then marked the schedule completed |
+| Usage | `paseo usage` showed Claude session and weekly use and Codex five-hour and weekly use, matching the CLIs' own reports in [research.md](research.md) |
+| Web UI | Served at `http://127.0.0.1:6767/` (HTTP 200); not used further without a browser |
+| Memory | Supervisor about 70 MB, daemon about 320 MB, each Claude agent process about 240 MB |
+
+### Sillage 0.61.0 (release tarball, server mode)
+
+| Check | Result |
+|---|---|
+| Install and run unprivileged | Works from the release tarball with the system Node 26 (better-sqlite3 and node-pty loaded). Needs `NODE_ENV=production`, otherwise it exits on a missing log formatter (not documented) |
+| Hosted services | None used; the log showed no external calls during the test (update checks and price fetches were not seen, and were not looked for on the wire) |
+| Accounts and keys | First account through `/api/auth/setup`. API keys are created in the UI (or its `/api/tokens` route); **each key fixes one agent, model, effort and permission mode**, and a request cannot override them (`config_field_locked`). Unattended runs need the `tasks:autonomous` scope. Good for least privilege, awkward for automation that picks the agent per task |
+| Claude task | Works through `POST /api/v1/projects/:id/tasks` with permissions bypassed; the agent made its own worktree under `.worktrees/` (the owner's global rule) |
+| Codex task | Works with `sandbox: danger-full-access`, `askForApproval: never` on the key; Sillage put it in its own worktree under its data directory |
+| Usage | Task events carry the CLIs' rate-limit data (`rateLimit` with type, status, utilization) |
+| Restart mid-turn | The running Codex task ended as `interrupted` with a `daemon_restarted` error marked recoverable. A new message to the task continued the same conversation and finished the work |
+| Schedules | 60 tools in the API, including `schedule_task`, `list_schedules`, `run_schedule`; not run |
+| Memory | Server about 160 to 230 MB, plus the agent processes |
+
+### What the runs changed in the assessment
+
+- Both run the real CLIs with the owner's logins and configuration, inside a cleaned environment, without touching the
+  owner's settings. Both lose an in-flight turn on restart and both continue the conversation on the next message, so
+  neither keeps a turn alive across a pod restart. That fits principle 2 (memory in files) but means the platform's
+  runner must re-send "continue" after a restart, or the turn is lost.
+- Paseo needs hardening before a pod: dictation download off, CORS and app URL reviewed, relay left off.
+- Sillage's per-key lock of agent and permissions is a useful guardrail, and its rate-limit data per task helps
+  quota-aware queuing.
+- Not yet tested: phones (needs a browser or app and a reachable address), Paseo Hub, webhooks, push notifications and
+  their content, several daemons in one view, running inside a pod.
 
 ## Pages read (2026-12-15)
 
