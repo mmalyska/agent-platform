@@ -152,7 +152,7 @@ Observations:
   abandonment), Agent Canvas (schedules and webhooks, Helm; needs auth in front). Netclode is a reference for the
   Kubernetes session design, not a candidate.
 
-## Proposed changes to idea.md (for the owner)
+## Changes to idea.md (agreed by the owner on 2026-12-15, applied)
 
 1. Open question 1: answered (both CLIs report quota to programs; Codex before a run, Claude during one).
 2. Open question 2: answered as above; add a decision that the platform runs Codex only with the owner's own login,

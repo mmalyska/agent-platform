@@ -109,6 +109,7 @@ Not part of the platform:
 | 2026-12-15 | The idea lives in its own repository (this one), because it spans several repositories and may go public. |
 | 2026-12-15 | GitHub is the forge. No self-hosted Gitea or Forgejo: private repositories that need protection get GitHub Pro. |
 | 2026-12-15 | The owner confirmed all 12 principles as written, including 1, 5, 6, 7, 8 and 10 drafted by the agent. |
+| 2026-12-15 | Codex runs only with the owner's own ChatGPT login: one login state per serialized job stream, private repositories only. The platform does not use the LiteLLM `chatgpt/` route for agent work. See [research.md](research.md). |
 
 ## Private repositories
 
@@ -151,10 +152,18 @@ was announced for March 2026 and postponed).
 
 ## Open questions, for research
 
-1. Can usage limits be read by a program (for quota-aware queuing), for both Claude Code and Codex?
-2. Is unattended `codex exec` on a ChatGPT subscription allowed? Is the LiteLLM `chatgpt/` proxy allowed?
+Findings are in [research.md](research.md).
+
+1. ~~Can usage limits be read by a program?~~ Answered 2026-12-15: yes. Codex reports both windows before a run
+   (`codex app-server`, `account/rateLimits/read`); Claude Code reports them during a run (`rate_limit_event` in
+   `stream-json` output, and the statusline JSON).
+2. ~~Is unattended `codex exec` on a ChatGPT subscription allowed?~~ Answered 2026-12-15: documented for trusted
+   private automation as the owner's own account, API keys recommended; see the decision above. The LiteLLM
+   `chatgpt/` route is not used for agent work.
 3. Do the Max plan's monthly API credits cover `claude -p` and the Agent SDK with a Console API key (the fallback)?
-4. Existing open-source platforms and orchestrators that fit the principles (Paseo and others), and what each lacks.
+4. Evaluate Paseo with Hub, Sillage and OpenHands Agent Canvas hands-on against the scenarios. None covers all five
+   modes; all lack Kubernetes priority and quotas, separate push and approve identities, a risk-based merge policy and
+   cluster-mutation approvals, which the platform must supply itself (research 2026-12-15).
 5. Session persistence and file-based memory patterns that make multi-day work cheap to resume.
 6. Sandboxing on Kubernetes and Talos: isolation, quotas, priority, network policy, without blocking the agent.
 7. The approval and policy mechanism: one inbox with full context, risk-based merge policy, just-in-time cluster
