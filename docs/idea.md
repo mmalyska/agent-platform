@@ -109,7 +109,7 @@ Not part of the platform:
 | 2026-12-15 | The idea lives in its own repository (this one), because it spans several repositories and may go public. |
 | 2026-12-15 | GitHub is the forge. No self-hosted Gitea or Forgejo: private repositories that need protection get GitHub Pro. |
 | 2026-12-15 | The owner confirmed all 12 principles as written, including 1, 5, 6, 7, 8 and 10 drafted by the agent. |
-| 2026-12-15 | Codex runs only with the owner's own ChatGPT login: one login state per serialized job stream, private repositories only. The platform does not use the LiteLLM `chatgpt/` route for agent work. See [research.md](research.md). |
+| 2026-12-15 | Codex runs only with the owner's own ChatGPT login: one login state per serialized job stream, on private infrastructure, for work started only by trusted authors, and never on untrusted input. Public repositories such as home-ops are allowed under these conditions. The platform does not use the LiteLLM `chatgpt/` route for agent work. See [research.md](research.md). |
 
 ## Private repositories
 
