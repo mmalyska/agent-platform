@@ -23,7 +23,9 @@ Done in the first session:
 - ~~Review the principles in `idea.md`.~~ Done in the second session (2026-12-15): the owner confirmed all 12 as
   written.
 - ~~Agree to move from the idea phase to research.~~ Agreed 2026-12-15. Research on questions 1, 2 and 4 is in
-  [research.md](research.md); its last section proposes changes to `idea.md` that wait for the owner.
+  [research.md](research.md) (merged). Questions 6 and 7 (sandboxing, approvals) are in
+  [research-sandbox-approvals.md](research-sandbox-approvals.md); its proposed changes to `idea.md` wait for the owner.
+- Next: the hands-on evaluation of Paseo with Hub, Sillage and OpenHands Agent Canvas (question 4).
 
 ## Owner answers that shaped the idea (2026-12-15)
 
