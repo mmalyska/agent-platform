@@ -134,6 +134,34 @@ Run on dev-workspace on 2026-12-15 by the agent, with the owner's agreement. Set
 | Schedules | 60 tools in the API, including `schedule_task`, `list_schedules`, `run_schedule`; not run |
 | Memory | Server about 160 to 230 MB, plus the agent processes |
 
+### Paseo phone access (official relay, this test only)
+
+Run on 2026-12-15 with the owner's phone. The owner agreed to use Paseo's official relay (`relay.paseo.sh`) for this test
+only; the relay was switched off and the pairing material deleted afterwards.
+
+| Check | Result |
+|---|---|
+| Setup | `paseo daemon start` ignores environment variables, so `PASEO_PASSWORD` and `PASEO_DICTATION_ENABLED=false` had no effect until the daemon ran as `paseo daemon run` (foreground, environment overrides). With that, password authentication was on and the dictation model was not downloaded. `paseo daemon set-password` needs a terminal |
+| Pairing | `paseo daemon pair` prints a QR code and an `https://app.paseo.sh/#offer=…` link; the phone scanned it and connected through the relay in "protected" (end-to-end encrypted) mode. A few connections were first rejected with code 4401 (authentication) |
+| Approval on the phone | A pending Bash permission appeared in the app with the command and Claude's warning text, and approving it there ran the command. Once the phone showed an earlier command than the pending one (the agent had moved on to the next step) |
+| Push notifications | None until notifications were re-enabled in the app; the daemon had no registered device before that. Afterwards, with the phone locked, a permission request produced a push that showed **the agent name and the command** on the lock screen; tapping it opened the request, and approving worked. Two "finished" pushes were logged as sent but did not arrive; no "finished" push was sent while the app had the agent open |
+| Push content | Pushes go through Expo's service (`exp.host/--/api/v2/push/send`), so the agent name and the command text leave the cluster through a third party, in addition to Apple's or Google's push service |
+| Start an agent from the phone | Worked: a Claude agent started in the app ran in the scratch repository and its result was visible from the CLI |
+| Lock and reopen | Not finished: see below |
+
+**The test ended with an OOM kill of dev-workspace** (2026-12-15 21:01:52 UTC, exit 137, limit 3 GiB). The Paseo
+supervisor and daemon (about 390 MB), four idle Claude agents that Paseo kept alive (about 240 MB each), a Codex agent,
+the agent's own Claude session and the VS Code server together passed the limit; the container restarted and the
+owner's session ended. Paseo keeps idle agent processes for an hour by default ("releases resumable idle agent
+processes after one hour", configuration docs), so memory grows with every agent started, not with every agent
+running. For the platform:
+
+- Each server pod needs a memory limit sized for its agents, and the server must cap or release idle agent processes;
+  interactive sessions must not share a pod with background agents (principle 9).
+- This was the original dev-workspace problem ("sessions get cut off") reproduced on purpose-free load: a runaway in
+  one container ends everything in it.
+- Test servers will not run in dev-workspace again; further trials need their own pod.
+
 ### What the runs changed in the assessment
 
 - Both run the real CLIs with the owner's logins and configuration, inside a cleaned environment, without touching the
@@ -143,8 +171,10 @@ Run on dev-workspace on 2026-12-15 by the agent, with the owner's agreement. Set
 - Paseo needs hardening before a pod: dictation download off, CORS and app URL reviewed, relay left off.
 - Sillage's per-key lock of agent and permissions is a useful guardrail, and its rate-limit data per task helps
   quota-aware queuing.
-- Not yet tested: phones (needs a browser or app and a reachable address), Paseo Hub, webhooks, push notifications and
-  their content, several daemons in one view, running inside a pod.
+- Not yet tested: Paseo Hub, webhooks, several daemons in one view, running inside a pod, and reconnection after the
+  phone is locked (the phone test above was cut short).
+- Phone access works well for approvals, but without the official relay it needs a reachable address (Tailscale, a
+  LAN port, or a self-hosted relay), and push content goes through Expo.
 
 ## Pages read (2026-12-15)
 
