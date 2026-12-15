@@ -158,7 +158,7 @@ running. For the platform:
 
 - Each server pod needs a memory limit sized for its agents, and the server must cap or release idle agent processes;
   interactive sessions must not share a pod with background agents (principle 9).
-- This was the original dev-workspace problem ("sessions get cut off") reproduced on purpose-free load: a runaway in
+- This was the original dev-workspace problem ("sessions get cut off") reproduced by test load: a runaway in
   one container ends everything in it.
 - Test servers will not run in dev-workspace again; further trials need their own pod.
 
