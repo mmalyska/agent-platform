@@ -7,7 +7,7 @@ phase has its own documents.
 
 ## Where we are
 
-Phase: **idea**. The owner wants the idea settled before any research, spec or plan ("changes are cheaper in the idea
+Phase: **research** (since 2026-12-15; the idea phase came first). The owner wants the idea settled before any research, spec or plan ("changes are cheaper in the idea
 than in a finished solution"). Research has not started, apart from the risk checks recorded under "Evidence" in
 `idea.md`.
 
@@ -22,7 +22,8 @@ Done in the first session:
 
 - ~~Review the principles in `idea.md`.~~ Done in the second session (2026-12-15): the owner confirmed all 12 as
   written.
-- Agree to move from the idea phase to research.
+- ~~Agree to move from the idea phase to research.~~ Agreed 2026-12-15. Research on questions 1, 2 and 4 is in
+  [research.md](research.md); its last section proposes changes to `idea.md` that wait for the owner.
 
 ## Owner answers that shaped the idea (2026-12-15)
 
