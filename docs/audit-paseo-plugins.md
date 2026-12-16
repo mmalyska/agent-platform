@@ -180,14 +180,14 @@ Paseo installs plugins from four kinds of private source, with no registry or pu
 
 It could live in agent-platform (`plugins/<name>`) and be copied into the image.
 
-## Proposed next steps (need the owner)
+## Decision (owner, 2026-12-16)
 
-1. **Trial Usage Auto Resume** in the trial pod, pinned, with the settings above, **if the owner accepts its use of
-   the undocumented usage endpoints with the CLIs' tokens** (research Q1 advised avoiding them). Steps inside the pod
-   are the owner's. It shows the reset detection and the resume on our real limits. Our own plugin could instead
-   rely on the reset time in the limit message and the documented `rate_limits` of the next session.
-2. **Skip Continuity Plus for now**, or try only its manual handoff with automatic parts off.
-3. **Start our own resume plugin** as a spec once the trial shows how limit stops look in practice.
+The platform gets **its own plugin for auto resume and continuity**, tailored to our use (`idea.md`, Decisions).
+The two audited plugins are references to learn from or fork, not installed. Next: a spec for the plugin, using the
+sketch in "Our own plugins" and the reset and limit handling of Usage Auto Resume. Open for the spec: how to learn
+that a limit has reset without the undocumented usage endpoints (the reset time in the limit message, then the
+documented `rate_limits` of the next session), and where the state file lives and who writes it (a skill, the plugin,
+or both).
 
 ## Not checked
 
