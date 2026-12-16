@@ -102,8 +102,9 @@ reset (principle 10). Not read yet.
 
 Hub's Discord integration would let alerts that Alertmanager already posts to Discord start an agent. It conflicts
 with the decision of 2026-12-16 that Discord is not used for agent events, unless that decision is amended to allow
-Discord as the alert bridge until it is replaced. Check Hub's other trigger types first: a generic webhook would make
-Discord unnecessary.
+Discord as the alert bridge until it is replaced. **Owner, 2026-12-16: wait until the Hub research shows whether a
+generic webhook trigger exists**; the decision stays as it is until then. With a generic webhook, Alertmanager posts to
+Hub directly and Discord is not needed; without one, the amendment is reconsidered.
 
 ## Research and tests to do
 
@@ -121,7 +122,7 @@ Discord unnecessary.
 2. **Plugins**: read the source of Continuity Plus and Usage Auto Resume (Paseo API calls, file writes, network,
    redaction); then try them in the trial pod, pinned to a commit.
 3. **Paseo Hub trial** on a scratch repository: a check on each new PR (Renovate-style) and an agent review of PRs
-   the owner opens; the author allowlist; the list of trigger types (GitHub, Discord, generic webhook?). Needs a
+   the owner opens; the author allowlist; the list of trigger types (GitHub, Discord, generic webhook?); a generic webhook decides the alert path (see "Alerts"). Needs a
    GitHub App and a public HTTPS endpoint: a home-ops change with the owner's consent.
 4. **Good neighbour** (home-ops): a low priority class for agent pods, memory sized per daemon, a cap on idle agents.
 5. **Later**: alerts without Discord.
