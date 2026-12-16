@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # paseo-start: start the Paseo daemon in the background with the trial's settings, unless it already runs.
+# Not needed where the pod runs the daemon itself (home-ops, charts/workspace `daemons`); kept for pods without that.
 # `paseo daemon run` is used because `paseo daemon start` ignores environment variables.
 #
 # Environment:
 #   PASEO_HOSTNAMES  host name(s) the daemon is reached by through the gateway (required; else "403 Host not allowed")
 set -u
 : "${PASEO_HOSTNAMES:?set PASEO_HOSTNAMES to the public host name of the daemon}"
-pgrep -f 'paseo daemon run' >/dev/null && { echo "already running"; exit 0; }
+# A daemon may run in another container of the pod (home-ops: the `paseo` container of the trial pod), where pgrep
+# cannot see it; it answers on the port either way.
+if curl -sf --max-time 3 localhost:6767/api/health >/dev/null || pgrep -f 'paseo daemon run' >/dev/null; then
+  echo "already running"; exit 0
+fi
 mkdir -p ~/.paseo/logs
 PASEO_LISTEN=0.0.0.0:6767 PASEO_RELAY_ENABLED=false PASEO_DICTATION_ENABLED=false \
 PASEO_WEB_UI_ENABLED=true PASEO_HOSTNAMES="$PASEO_HOSTNAMES" \
