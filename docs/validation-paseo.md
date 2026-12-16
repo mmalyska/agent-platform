@@ -120,7 +120,7 @@ Hub directly and Discord is not needed; without one, the amendment is reconsider
    - outbound calls: Expo push, relay, update checks, plugin marketplace;
    - Hub: webhook signature checks, GitHub App permissions, the allowlist, where Hub runs and what it stores;
    - `SECURITY.md`, published advisories, how fast fixes ship.
-2. **Plugins**: read the source of Continuity Plus and Usage Auto Resume (Paseo API calls, file writes, network,
+2. **Plugins** (source read 2026-12-16: [audit-paseo-plugins.md](audit-paseo-plugins.md)): read the source of Continuity Plus and Usage Auto Resume (Paseo API calls, file writes, network,
    redaction); then try them in the trial pod, pinned to a commit.
 3. **Paseo Hub trial** on a scratch repository: a check on each new PR (Renovate-style) and an agent review of PRs
    the owner opens; the author allowlist; the list of trigger types (GitHub, Discord, generic webhook?); a generic webhook decides the alert path (see "Alerts"). Needs a

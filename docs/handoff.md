@@ -20,6 +20,7 @@ owner on 2026-12-15); Paseo is the chosen session client.
 | [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | On `main` (PR #8); `idea.md` updated with the owner's answers |
 | [validation-paseo.md](validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
 | [research-paseo-security.md](research-paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | Branch `docs/research-paseo-security`; its five decisions are in `idea.md` |
+| [audit-paseo-plugins.md](audit-paseo-plugins.md) | Source audit of Continuity Plus and Usage Auto Resume; how to install our own plugins (directory in the image) | Branch `docs/plugin-audit`; proposes three next steps |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
@@ -45,8 +46,9 @@ Hub has no generic webhook trigger.
 
 ## Waiting on the owner
 
-- **Merge the PR of branch `docs/research-paseo-security`**: the Paseo security research and its five decisions in
-  `idea.md` (agreed 2026-12-16). Discord stays out of agent events: Hub has a generic webhook trigger.
+- **Decide the three next steps** in [audit-paseo-plugins.md](audit-paseo-plugins.md) ("Proposed next steps"):
+  a pinned trial of Usage Auto Resume (it uses undocumented usage endpoints with the CLIs' tokens), skipping
+  Continuity Plus for now, and a spec for our own resume plugin.
 
 ## Current reading of the evaluation
 
@@ -69,8 +71,7 @@ picks another:
 
 1. ~~Paseo security research~~, paper part done in session 5: [research-paseo-security.md](research-paseo-security.md).
    Its "Not checked" list holds what a trial pod run could still check.
-2. **Read the source of Continuity Plus** (`hibyezero/paseo-continuity-plus`) **and Usage Auto Resume**: Paseo API
-   calls, file writes, network, redaction; then a pinned trial in the trial pod (steps inside it are the owner's).
+2. ~~Plugin source audit~~, done in session 5: [audit-paseo-plugins.md](audit-paseo-plugins.md).
 3. **Paseo Hub trial** on a scratch repository: a check on each new PR, an agent review of the owner's PRs, the
    allowlist, the trigger types; **whether Hub has a generic webhook trigger decides the alert path** (owner,
    2026-12-16: no Discord exception before that is known). Needs a GitHub App and a public HTTPS endpoint (home-ops PR, owner's consent).
