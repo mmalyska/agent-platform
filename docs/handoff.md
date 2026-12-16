@@ -20,13 +20,12 @@ Phase: **research and evaluation**. The idea is settled (all 12 principles confi
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
 owner. Results: [evaluation.md](evaluation.md), "Cluster trial". Paseo worked as the client for both CLIs; pushes come
-from the CLIs' hooks through ntfy; after a pod restart both agents continued from where they stopped once told to.
+from the CLIs' hooks through ntfy; after a pod restart both agents continued from where they stopped once told to. The owner decided that Paseo stays the session client (`idea.md`, Decisions).
 
 ## Waiting on the owner
 
 - **Merge the PR of branch `docs/paseo-trial-results`** (trial results and scripts) and the home-ops PR that closes
   the trial plan's tasks.
-- **Decide whether Paseo stays the session client.** Record the answer in the Decisions table of `idea.md`.
 
 ## Current reading of the evaluation
 
