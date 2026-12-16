@@ -5,7 +5,8 @@ Open question 4 in [idea.md](idea.md). Two passes, agreed with the owner on 2026
 1. **Paper pass** (this section, 2026-12-15): docs, READMEs, charts and release notes, against the criteria below.
 2. **Local test runs** on dev-workspace, with relays and hosted services off (see "Local test runs").
 
-Nothing is deployed to the cluster in either pass. A cluster trial would be a separate home-ops PR for the owner.
+Nothing is deployed to the cluster in either pass. The cluster trial that followed (home-ops PR #6746) is under
+"Cluster trial (2026-12-16)".
 
 Evidence levels: **read** (project docs or code), **reported** (fetch agent's summary of part of a page), **inferred**,
 **not found** (not in the pages read; may still exist). Pages were read on 2026-12-15 by fetch agents; the lists of
@@ -117,7 +118,7 @@ Run on dev-workspace on 2026-12-15 by the agent, with the owner's agreement. Set
 | Permission prompt | In `default` mode a Bash call waited as a pending permission, listed by `paseo permit ls` and denied by `paseo permit deny`; prompts are visible to any client |
 | Schedule | `paseo schedule create --every 1h --max-runs 1 --run-now` ran one Codex agent, then marked the schedule completed |
 | Usage | `paseo usage` showed Claude session and weekly use and Codex five-hour and weekly use, matching the CLIs' own reports in [research.md](research.md) |
-| Web UI | Served at `http://127.0.0.1:6767/` (HTTP 200); not used further without a browser |
+| Web UI | Recorded as served at `http://127.0.0.1:6767/` (HTTP 200). **Corrected 2026-12-16:** the web UI is off by default (`PASEO_WEB_UI_ENABLED` / `features.webUi.enabled`, read in the 0.21.5 source); `/` answers 404 without it, so this check most likely hit another path. See "Cluster trial" |
 | Memory | Supervisor about 70 MB, daemon about 320 MB, each Claude agent process about 240 MB |
 
 ### Sillage 0.61.0 (release tarball, server mode)
@@ -171,10 +172,86 @@ running. For the platform:
 - Paseo needs hardening before a pod: dictation download off, CORS and app URL reviewed, relay left off.
 - Sillage's per-key lock of agent and permissions is a useful guardrail, and its rate-limit data per task helps
   quota-aware queuing.
-- Not yet tested: Paseo Hub, webhooks, several daemons in one view, running inside a pod, and reconnection after the
-  phone is locked (the phone test above was cut short).
+- Not yet tested: Paseo Hub, webhooks, several daemons in one view. Running inside a pod and reconnection after the
+  phone is locked were tested in the cluster trial below.
 - Phone access works well for approvals, but without the official relay it needs a reachable address (Tailscale, a
   LAN port, or a self-hosted relay), and push content goes through Expo.
+
+## Cluster trial (2026-12-16)
+
+Paseo 0.21.5 in its own pod, run with the owner present. The pod and ntfy came from home-ops PR #6746 (plan
+`agent-platform-trial`): a workspace pod from `agent-workspaces` with a 6 GiB memory limit, Paseo's port behind an
+`envoy-internal` route (LAN only), and a self-hosted ntfy on a public route with authentication (`deny-all` default,
+the agent may only publish to topic `agents`, the owner may only read it). Pushes come from hooks of both CLIs, not
+from Paseo: the script and hook configuration are in [scripts/](../scripts/).
+
+### Setup
+
+| Check | Result |
+|---|---|
+| Install | `npm install -g` fails: Node lives under the image's `/opt/mise`, which is read-only. `npm config set prefix ~/.local` puts it on the home volume, where it survives restarts |
+| tmux | Not in the image; the daemon runs with `nohup setsid paseo daemon run` ([scripts/paseo-start](../scripts/paseo-start)) and must be started again after every pod restart |
+| Host check | Behind the gateway every request got "403 Host not allowed" until `PASEO_HOSTNAMES` named the route's host name; IP addresses and `localhost` are allowed by default |
+| Web UI | Off by default; `/` answered 404 while `/api/health` answered 200. `PASEO_WEB_UI_ENABLED=true` serves it. The phone app does not need it |
+| Relay and dictation | Off (`PASEO_RELAY_ENABLED=false`, `PASEO_DICTATION_ENABLED=false`); no model download |
+| Route | Gateway, Service and NetworkPolicy worked once Argo CD rendered with the `cluster-secrets` plugin (the first sync after adding the plugin applied a stale render; see home-ops) |
+
+### Phone (task 4.2)
+
+| Check | Result |
+|---|---|
+| Connect | The Android app connected to the LAN route with the daemon password; no authentication errors were seen |
+| Start agents | Claude and Codex agents started from the phone and were listed by `paseo ls` in the pod |
+| Default modes | **The app starts agents in automatic modes**: Claude in `auto` (Claude's classifier approves), Codex in `auto-review` (a reviewer model approves). Prompts reach the phone only when "Always Ask" (Claude `default`) or "Default Permissions" (Codex `auto`) is picked |
+| Worktrees | Without the worktree option, agents share the checkout: two agents given the same task in `~/src/scratch` produced one commit on a branch one of them created, and left the checkout on that branch. With it, each agent gets its own folder under `~/.paseo/worktrees/` |
+| Approve and deny | Prompts of both CLIs appeared on the phone; approving and denying both worked |
+| Lock | After a lock of 2 to 3 minutes and after a lock of about 10 minutes, the app reconnected by itself and still showed the pending prompt, which could then be answered |
+| Model | The app's model choice changed between runs (Opus, then Sonnet for Claude); check it when starting an agent |
+
+### Pushes through ntfy (task 4.3)
+
+| Check | Result |
+|---|---|
+| Path | Hook script in the pod, token from a Bitwarden-backed secret, ntfy topic `agents`; arrives on the owner's Android app over Wi-Fi and over mobile data. The self-hosted app holds its own connection to the server, so push text does not pass through Google's or Expo's push services |
+| Claude Code | `Notification` (`permission_prompt`) and `Stop` hooks fire for agents started by Paseo (Paseo runs Claude through the Agent SDK; the permission notification still fires) |
+| Codex | `PermissionRequest` and `Stop` hooks fire for agents started by Paseo. Two setup traps: a hook command with `~` never ran (use an absolute path), and a changed hook is skipped until trusted again in `/hooks` |
+| Auto-review | **Codex raises `PermissionRequest` also when a reviewer model decides**, so every escalation in Auto-review sent a push that needed no answer. The hook input does not show the reviewer (`permission_mode` is `default` in both modes), but the session transcript does: `"approvals_reviewer": "user"` or `"auto_review"`. The script reads the latest value and skips the push unless it is `user`; tested in both modes |
+| Gaps | `Stop` fires only when a turn ends normally: a denied prompt, an interrupted turn or a pod restart sends no "finished" push. A permission push may be the last thing heard from a stuck agent |
+| Paseo's own pushes | Left off: they go through Expo and show the command on the lock screen, and two "finished" pushes did not arrive in the earlier test. Hooks also work for sessions not started by Paseo |
+
+### Restart (task 4.4)
+
+The owner restarted the pod (`kubectl rollout restart`) while a Claude and a Codex agent were each in a long turn
+(count to 300 with a one-second sleep, then commit).
+
+| Check | Result |
+|---|---|
+| Agent list | Kept (`~/.paseo` is on the home volume); after the restart the Claude agent showed `idle`, the Codex agent `closed` |
+| Daemon | Not restarted by anything; started again by hand |
+| Resume | `paseo send <id> "You were interrupted by a restart. Check what is done and finish the task."` reopened both agents with their conversation. **Both continued from where they stopped**: Codex checked how far `count.txt` had got and counted on from the last number (seen in the app); the owner saw Claude continue from where it stopped as well |
+| Notice | The interrupted turns sent no push; a restart is silent for the owner |
+| Memory | About 1.9 GiB of the 6 GiB limit with two to four idle agents (cgroup `memory.current`, file cache included) |
+
+### What the trial settles
+
+- **Paseo works as the one client for both CLIs** in a pod, over the LAN, with approvals, lock and restart covered.
+  The owner decides whether it stays the client (open, below).
+- **Pushes belong to the CLIs' hooks, not to the client**: the same script serves both CLIs and any client, and
+  skipping Codex's Auto-review requests keeps "permission" pushes to the ones that need an answer.
+- **A restart costs the in-flight turn, not the work**: both CLIs continue from files and the transcript when told
+  to. The platform must notice the restart and send the "continue" itself, and should push that it did (principle 2;
+  the runner's job).
+- **The pod needs a supervisor for the daemon**: today a restart leaves Paseo stopped until someone starts it.
+
+### Open after the trial
+
+- Whether Paseo stays the session client (owner's decision; record it in [idea.md](idea.md)).
+- Start the daemon with the pod (image entrypoint or a small supervisor) and re-send "continue" to agents closed by a
+  restart, with a push saying so.
+- Make the worktree option the default for agents started from the phone, and "Always Ask" or "Default Permissions"
+  when the owner wants to be asked.
+- Paseo Hub with one GitHub trigger on a scratch repository (author allowlist, principle 8).
+- An image with the CLIs, Paseo and the hook script, instead of installing them by hand on the home volume.
 
 ## Pages read (2026-12-15)
 
