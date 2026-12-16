@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# paseo-start: start the Paseo daemon in the background with the trial's settings, unless it already runs.
+# `paseo daemon run` is used because `paseo daemon start` ignores environment variables.
+#
+# Environment:
+#   PASEO_HOSTNAMES  host name(s) the daemon is reached by through the gateway (required; else "403 Host not allowed")
+set -u
+: "${PASEO_HOSTNAMES:?set PASEO_HOSTNAMES to the public host name of the daemon}"
+pgrep -f 'paseo daemon run' >/dev/null && { echo "already running"; exit 0; }
+mkdir -p ~/.paseo/logs
+PASEO_LISTEN=0.0.0.0:6767 PASEO_RELAY_ENABLED=false PASEO_DICTATION_ENABLED=false \
+PASEO_WEB_UI_ENABLED=true PASEO_HOSTNAMES="$PASEO_HOSTNAMES" \
+nohup setsid paseo daemon run >> ~/.paseo/logs/daemon.out 2>&1 &
+sleep 3; curl -s localhost:6767/api/health; echo

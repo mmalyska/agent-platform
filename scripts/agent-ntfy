@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# agent-ntfy <claude|codex>: read a hook event (JSON on stdin) and post it to ntfy.
+# Used as the command of Claude Code hooks (Notification, Stop) and Codex hooks (PermissionRequest, Stop).
+# Never blocks the agent and never writes to stdout, so it cannot approve or deny anything.
+#
+# Environment:
+#   NTFY_URL    topic URL, e.g. https://ntfy.example.org/agents (required)
+#   NTFY_TOKEN  access token with write access to the topic (required)
+#   PASEO_LINK  URL opened when the push is tapped (optional)
+set -u
+cli="${1:-agent}"; in=$(cat); log="$HOME/.local/state/agent-ntfy.log"
+mkdir -p "$(dirname "$log")"
+link="${PASEO_LINK:-}"
+if [ -z "${NTFY_URL:-}" ] || [ -z "${NTFY_TOKEN:-}" ]; then echo "$(date -Is) no NTFY_URL/NTFY_TOKEN" >>"$log"; exit 0; fi
+j() { jq -r "$1 // empty" <<<"$in"; }
+ev=$(j .hook_event_name); type=$(j .notification_type); cwd=$(j .cwd); mode=$(j .permission_mode)
+[ "$(j .stop_hook_active)" = "true" ] && exit 0
+# Codex raises PermissionRequest also in Auto-review, where a reviewer model decides and the user is never asked.
+# The hook input does not say who reviews; the session transcript does ("approvals_reviewer": "user" or "auto_review").
+if [ "$ev" = PermissionRequest ]; then
+  tp=$(j .transcript_path)
+  reviewer=$(grep -oE '"approvals_reviewer":"[^"]*"' "$tp" 2>/dev/null | tail -1 | cut -d'"' -f4)
+  if [ -n "$reviewer" ] && [ "$reviewer" != user ]; then
+    echo "$(date -Is) $cli $ev mode=$mode reviewer=$reviewer -> skipped" >>"$log"; exit 0
+  fi
+fi
+# Repository name from the common git dir, so a worktree reports its repository, not the worktree folder.
+common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+repo=$(basename "$(dirname "${common:-$cwd/x}")")
+case "$ev" in
+  Notification)      what="${type:-notice}"; prio=high; tags=warning; msg=$(j .message) ;;
+  PermissionRequest) what="permission"; prio=high; tags=warning
+                     msg="$(j .tool_name): $(j .tool_input.command)" ;;
+  Stop)              what="finished"; prio=default; tags=white_check_mark; msg=$(j .last_assistant_message) ;;
+  *)                 what="$ev"; prio=default; tags=bell; msg="" ;;
+esac
+msg="${msg:0:300}"; [ -n "$msg" ] || msg="($what)"
+args=(-H "Authorization: Bearer $NTFY_TOKEN" -H "Title: $cli - $repo: $what" -H "Priority: $prio" -H "Tags: $tags")
+[ -n "$link" ] && args+=(-H "Click: $link")
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${args[@]}" --data-binary "$msg" "$NTFY_URL")
+echo "$(date -Is) $cli $ev $type mode=$mode -> $code" >>"$log"
+exit 0

@@ -1,6 +1,6 @@
 # Handoff: agent platform
 
-Rewritten 2026-12-15 at the end of the second session, for the next session (Claude Code or Codex). Read
+Rewritten 2026-12-15 at the end of the second session and updated 2026-12-16 after the cluster trial, for the next session (Claude Code or Codex). Read
 [idea.md](idea.md) first: it is the source of truth for goal, principles and decisions. This file says where the work
 stands, what waits for the owner, and how to continue. Replace it when the next phase has its own documents.
 
@@ -13,17 +13,20 @@ Phase: **research and evaluation**. The idea is settled (all 12 principles confi
 | [idea.md](idea.md) | Goal, principles, scope, decisions, open questions | On `main` |
 | [research.md](research.md) | Q1 usage limits readable by programs (both CLIs, tested); Q2 Codex on a ChatGPT login (allowed for trusted private automation started by trusted authors, public repos included); Q4 platform survey | On `main` (PR #3) |
 | [research-sandbox-approvals.md](research-sandbox-approvals.md) | Q6 the pod is the sandbox; Q7 merges follow the Hermes ruleset pattern, mutations as structured requests, inbox as a view over existing sources | On `main` (PR #4) |
-| [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test | On `main` (PRs #5 and #6) |
-| [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | Branch `docs/research-q3-q5-q8` (2026-12-16); `idea.md` updated with the owner's answers |
+| [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test; **cluster trial of Paseo with ntfy pushes (2026-12-16)** | On `main` (PRs #5 and #6); trial results on branch `docs/paseo-trial-results` |
+| [../scripts/](../scripts/) | `agent-ntfy` (hook script for both CLIs), `paseo-start`, hook configuration | Branch `docs/paseo-trial-results` |
+| [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | On `main` (PR #8); `idea.md` updated with the owner's answers |
 
-All open questions are answered. Session 3 (2026-12-16): the owner chose "research first, then the trial pod". Next:
-draft the home-ops PR for the trial pod (Paseo daemon, plus ntfy with hooks from both CLIs); Claude Code Remote Control
-is out because it serves Claude only.
+All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
+home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
+owner. Results: [evaluation.md](evaluation.md), "Cluster trial". Paseo worked as the client for both CLIs; pushes come
+from the CLIs' hooks through ntfy; after a pod restart both agents continued from where they stopped once told to.
 
 ## Waiting on the owner
 
-- **Merge the PR of branch `docs/research-q3-q5-q8`** (research for questions 3, 5 and 8, and the `idea.md` changes).
-- **Review the trial-pod PR in home-ops** once it is drafted; merging it deploys through Argo CD.
+- **Merge the PR of branch `docs/paseo-trial-results`** (trial results and scripts) and the home-ops PR that closes
+  the trial plan's tasks.
+- **Decide whether Paseo stays the session client.** Record the answer in the Decisions table of `idea.md`.
 
 ## Current reading of the evaluation
 
@@ -41,13 +44,24 @@ is out because it serves Claude only.
 
 ## Next steps to offer the owner
 
-1. **A trial in its own pod** (needs a home-ops PR that the owner merges): Paseo daemon with a memory limit, relay
-   off, reached over the LAN or a self-hosted relay; then Paseo Hub with one GitHub trigger on a scratch repository.
-   Read home-ops `AGENTS.md` first; reuse `charts/workspace` or `agent-workspaces` patterns; state the impact in the PR.
-2. **Finish the phone test** in that pod: does the app reconnect and show the current state after the phone is locked;
-   do "finished" pushes arrive.
-3. **Research questions 3, 5, 8**, then start the specs: the quota-aware runner, the per-trust-level server pods, the
-   approval inbox (GitHub reviews, mutation requests, session questions), the merge policy generalised from Hermes.
+1. **Make the trial pod self-starting**: an image (or image layer) with both CLIs, Paseo and `agent-ntfy`; the daemon
+   started with the pod; after a restart, send "continue" to agents the restart closed and push that it happened.
+2. **Paseo Hub** with one GitHub trigger on a scratch repository (author allowlist, principle 8).
+3. **Start the specs**: the quota-aware runner, the per-trust-level server pods, the approval inbox (GitHub reviews,
+   mutation requests, session questions), the merge policy generalised from Hermes.
+4. **Alerts to ntfy** (home-ops, separate plan): Alertmanager through a bridge such as `xenrox/ntfy-alertmanager`,
+   replacing Discord.
+
+## Lessons from the third session
+
+- The trial pod (`mmalyska-agent-trial` in `agent-workspaces`) has no `exec` for this workspace and the owner's SSH key
+  stays on the owner's PC: every step inside it is the owner's, guided command by command.
+- Hooks: Codex does not expand `~` in a hook command and silently skips a changed hook until it is trusted again in
+  `/hooks`. Codex's `PermissionRequest` fires in Auto-review too; read `approvals_reviewer` from the transcript.
+- Paseo behind a gateway needs `PASEO_HOSTNAMES`; its web UI needs `PASEO_WEB_UI_ENABLED=true`.
+- In home-ops, the first Argo CD sync after adding the `cluster-secrets` plugin to an app applied a stale render with
+  literal placeholders; this workspace cannot sync `agent-workspaces`, so the owner terminated the operation and the
+  next sync was correct.
 
 ## Lessons from the second session
 
