@@ -120,6 +120,11 @@ Not part of the platform:
 | 2026-12-16 | Agents are separated by Paseo pods: one pod per credential set and configuration. |
 | 2026-12-16 | Outside the LAN, the phone and the laptop reach Paseo through a VPN; the Paseo route stays LAN only. |
 | 2026-12-16 | Pushes and resumes may rely on Paseo (its daemon start, resume after restart and plugins), subject to the Paseo security research in [validation-paseo.md](validation-paseo.md). |
+| 2026-12-16 | One Paseo daemon is one trust domain: every agent, terminal and plugin on it acts as its owner, so the pod is the boundary (adds to "one pod per credential set and configuration"). Agents keep Paseo's own tools (starting agents, answering their prompts, schedules) under principle 3. See [research-paseo-security.md](research-paseo-security.md). |
+| 2026-12-16 | Drift in Paseo's and the CLIs' settings (plugin switch, agent tools, resume prompt, hooks, helper scripts) is detected at pod start and reported through ntfy as a diff against git or the image; nothing is overwritten. Restoring at start waits until real drift is seen. |
+| 2026-12-16 | Paseo plugins are either audited third-party code pinned to a commit, or our own (written from scratch or forked, changed through PRs); installed from git or the image, never from a branch. |
+| 2026-12-16 | Paseo Hub, if used, is self-hosted. `hub.execute` only on daemons meant for Hub runs; trigger files live in a repository only the owner merges to; GitHub triggers name their authors; push triggers only on repositories whose writers are all trusted; generic webhooks only from trusted senders in the cluster or LAN (for example Alertmanager) with a Bearer secret. Hub has a generic webhook trigger, so Discord stays out of agent events. |
+| 2026-12-16 | Paseo's version is pinned in the image and raised on purpose after reading new advisories. |
 
 ## Private repositories
 

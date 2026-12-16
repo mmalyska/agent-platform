@@ -19,7 +19,7 @@ owner on 2026-12-15); Paseo is the chosen session client.
 | [../scripts/](../scripts/) | `agent-ntfy` (hook script for both CLIs), `paseo-start`, hook configuration | On `main` (PRs #9 and #10) |
 | [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | On `main` (PR #8); `idea.md` updated with the owner's answers |
 | [validation-paseo.md](validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
-| [research-paseo-security.md](research-paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | Branch `docs/research-paseo-security`; proposes five decisions for `idea.md` (revised with the owner) |
+| [research-paseo-security.md](research-paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | Branch `docs/research-paseo-security`; its five decisions are in `idea.md` |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
@@ -45,10 +45,8 @@ Hub has no generic webhook trigger.
 
 ## Waiting on the owner
 
-- **Decide the five proposals** in [research-paseo-security.md](research-paseo-security.md) ("Proposed decisions");
-  agreed ones go into `idea.md`, Decisions.
-- **Alerts:** Hub has a generic webhook trigger (`webhook.received`), so by the owner's rule of 2026-12-16 the decision
-  "Discord is not used for agent events" stays; confirm.
+- **Merge the PR of branch `docs/research-paseo-security`**: the Paseo security research and its five decisions in
+  `idea.md` (agreed 2026-12-16). Discord stays out of agent events: Hub has a generic webhook trigger.
 
 ## Current reading of the evaluation
 
