@@ -47,7 +47,25 @@ Assessment (**inferred**):
 - The cache is shorter on an API key: Claude Code asks for the 5-minute TTL unless `promptCacheTtl` is `1h` (see
   question 5). Fallback runs should be short and one-shot anyway.
 - Remote Control does not work with an API key (question 8), so fallback runs are headless only.
-- Open: whether the owner's plan is Max or Ultra (sets $100 or $200), and whether the credits have been claimed.
+
+### The owner's case (2026-12-16)
+
+The owner has **Claude Pro**, which gets no API credits, so the above does not apply. The owner's fallback is an
+**OpenRouter** account with a $10 top-up.
+
+- Claude Code can use OpenRouter through its Anthropic-compatible endpoint: `ANTHROPIC_BASE_URL=https://openrouter.ai/api`
+  with the OpenRouter key in `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY` empty (**reported**, from
+  https://openrouter.ai/docs/guides/guides/claude-code-integration and OpenRouter's blog; the exact variables differ
+  between their pages). OpenRouter says Claude Code is only guaranteed to work with Anthropic as the provider, so pin
+  Anthropic as the top provider. With a non-Anthropic base URL, Claude Code turns Remote Control off.
+- Codex can use it as a model provider in `config.toml` (`model_provider = "openrouter"`; **reported**,
+  https://openrouter.ai/docs/guides/coding-agents/codex-cli).
+- Both stay the unmodified CLIs (principle 1); OpenRouter is pay-as-you-go API use, so no subscription terms apply.
+- $10 buys little at Claude or GPT API prices: enough for a few short critical runs (an alert pre-analysis), not for
+  feature work. The top-up itself is the cap if auto top-up stays off; a per-key credit limit on OpenRouter, if
+  available, would cap each runner separately (not checked).
+- As with an Anthropic key, the OpenRouter key goes only to fallback runs, never to interactive or subscription pods,
+  because the base URL and token override the subscription login.
 
 ## 5. Session persistence and file-based memory
 
@@ -109,9 +127,9 @@ Codex (**tested** with codex-cli 0.166.0, and **read**/**reported** from https:/
 
 ## 8. Notifications and the phone
 
-**Answer: for Claude, Claude Code's own Remote Control gives a phone view, approvals and pushes without opening a
-port and without a third-party relay. For Codex there is no equivalent for a CLI on a server, so hooks post to a push
-channel. GitHub's app covers merges.**
+**Answer: the phone client must serve Claude and Codex alike, so Claude Code's own Remote Control is not the answer
+(it is Claude only). Paseo stays the session client; both CLIs report through their hooks to a self-hosted ntfy;
+GitHub's app covers merges. Discord is not used for agents, and alerts move off it later (owner, 2026-12-16).**
 
 ### Claude Code Remote Control
 
@@ -135,11 +153,10 @@ page **reported**) and **tested** (`claude remote-control --help`, Claude Code 2
 - Known issue: push delivery to linked phones failed for some users (GitHub issue anthropics/claude-code#60208,
   **reported**, not read).
 
-Assessment (**inferred**): in a pod, `claude rc --spawn worktree` covers for Claude what Paseo covered in the
-evaluation (C2 phone, C7 one view, C8 approvals on the phone), with the owner's own subscription and the unmodified
-CLI (principles 1 and 10), and with nothing to self-host. Content goes to Anthropic, which already receives it; it
-does not go through Expo as with Paseo. It does not cover Codex, schedules or triggers, nor a view of jobs that run
-without a Claude session. It is a candidate to trial next to Paseo, not yet a decision.
+Assessment: in a pod, `claude rc --spawn worktree` would cover for Claude what Paseo covered in the evaluation (C2
+phone, C7 one view, C8 approvals on the phone), with nothing to self-host. **Set aside by the owner (2026-12-16):** it
+shows only Claude sessions, and the owner wants to use Claude and Codex interchangeably from one client. It is also
+off whenever Claude Code runs through OpenRouter (question 3).
 
 ### Codex
 
@@ -163,38 +180,42 @@ without a Claude session. It is a candidate to trial next to Paseo, not yet a de
   iMessage messages into a running session and can relay permission prompts; "Anyone who can reply through the
   channel can approve or deny tool use in your session". A second way to reach a session from the phone; not needed if
   Remote Control works.
-- Options for runs without a phone client: (a) a Discord channel for agent events, through a webhook (no new service,
-  same app as alerts; content goes to Discord); (b) ntfy self-hosted (new app to run; content stays in the cluster up
-  to Apple's or Google's push service when the iOS or Firebase upstream is used; action buttons that can POST, which
-  the Q7 design used for mutation approvals).
+- Options considered: (a) a Discord channel through a webhook (no new service); (b) ntfy self-hosted (a new app to
+  run; content stays in the cluster up to Apple's or Google's push service when the iOS or Firebase upstream is used;
+  action buttons that can POST, which the Q7 design used for mutation approvals). **The owner chose ntfy and wants to
+  stop using Discord (2026-12-16).**
+- Alerts later: Alertmanager has no native ntfy receiver; its generic webhook receiver feeds a bridge such as
+  xenrox/ntfy-alertmanager (priority, tags, action buttons such as "silence") or alexbakker/alertmanager-ntfy
+  (**reported**, https://docs.ntfy.sh/integrations/). This is a home-ops change of its own, outside the platform.
+- Hooks make the push independent of the session client: Claude Code `Notification` (`permission_prompt`,
+  `agent_needs_input`, `agent_completed`) and `Stop`, Codex `PermissionRequest`, `Stop` and `notify`, all posting to
+  the same ntfy topic with the same fields (agent, CLI, repository, what it needs, link). Paseo's own pushes through
+  Expo can then stay off, or stay as a second path; the trial decides.
 
 ### Where each kind of event goes (inferred)
 
 | Event | Channel |
 |---|---|
-| A Claude session asks a question or a permission | Remote Control push, answered in the Claude app |
-| A Claude or Codex background run finishes or is blocked | Hook → push channel (Discord or ntfy), with a link to the PR or the handoff file |
+| A Claude or Codex session asks a question or a permission | Hook → ntfy push; answered in Paseo |
+| A Claude or Codex background run finishes or is blocked | Hook → ntfy, with a link to the PR or the handoff file |
 | A PR waits for the owner's review or merge | GitHub notifications and app (already there) |
-| A cluster mutation request | Push channel with the request's context and a link to approve (design from Q7) |
-| An alert pre-analysis is ready | The alert's Discord thread or the push channel, with a link |
+| A cluster mutation request | ntfy with the request's context and approve or reject buttons (design from Q7) |
+| An alert pre-analysis is ready | ntfy, with a link; the alert itself moves from Discord to ntfy later |
 
-The single view of "what runs, what is blocked" (scenario "Glance") is then split: Claude sessions in the Claude app,
-PRs in GitHub, everything else in the push channel. Whether that is good enough, or a small status page is needed,
+The single view of "what runs, what is blocked" (scenario "Glance") is then split: sessions in Paseo, PRs in GitHub,
+events in ntfy. Whether that is good enough, or a small status page is needed,
 is for the trial to show.
 
-## Proposed changes to idea.md (not applied; for the owner to decide)
+## Changes to idea.md (agreed by the owner on 2026-12-16, applied)
 
-1. Question 3 answered: the fallback API budget is the plan's monthly API credits, used with a Console API key only in
-   fallback runs; the Console organization gets no purchased credits and no auto-reload, so the credits are a hard cap.
+1. Question 3 answered for the owner's case: Claude Pro has no API credits; the fallback is OpenRouter (pay-as-you-go,
+   small top-up, no auto top-up), used by the unmodified CLIs only in fallback runs.
 2. Question 5 answered: resume within the cache hour, restart from files after it; per-work-item state files in the
    work's repository; auto memory kept in git or off for background runs, Codex memories off; transcripts on a volume
    per trust level with the default 30-day retention.
-3. Question 8 answered: Claude Code Remote Control is a candidate for Claude sessions on the phone (trial next to
-   Paseo); Codex and background runs report through hooks to one push channel; GitHub for merges. The owner chooses the
-   push channel: Discord (exists) or ntfy (new, stays in the cluster). This replaces "ntfy for push" in the decision of
-   2026-12-15 if the owner picks Discord.
-4. Trial pod: add a Claude Remote Control server (`claude rc --spawn worktree`) to the trial, next to the Paseo daemon,
-   and compare them on the phone.
+3. Question 8 answered: one session client for Claude and Codex alike (Paseo, to be trialled), not Claude Code Remote
+   Control; both CLIs push through hooks to a self-hosted ntfy; GitHub for merges; no Discord for agent events, and
+   alerts move from Discord to ntfy later (home-ops).
 
 ## Not checked
 
@@ -202,4 +223,4 @@ is for the trial to show.
 - The exact payload of Codex `notify`; Codex `tui.notifications` event names.
 - Remote Control in a container: login state on a volume, behaviour when the pod restarts, push delivery
   (issue #60208); Codex remote connections to an SSH host from the desktop app.
-- The owner's plan (Max or Ultra) and whether the API credits are claimed.
+- OpenRouter per-key credit limits; Claude Code through OpenRouter tested end to end.
