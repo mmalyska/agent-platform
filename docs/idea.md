@@ -86,6 +86,7 @@ In the first version:
 - Interactive, long-running, dispatched and reactive work on `mmalyska` repositories with Claude Code and Codex.
 - One view and one approval inbox.
 - Hermes keeps running the Renovate pipeline; the platform takes it over later (decision 2026-12-15).
+- Our own Paseo plugin for auto resume and continuity, tailored to the platform (decision 2026-12-16).
 
 Later, or not at all:
 
@@ -125,6 +126,7 @@ Not part of the platform:
 | 2026-12-16 | Paseo plugins are either audited third-party code pinned to a commit, or our own (written from scratch or forked, changed through PRs); installed from git or the image, never from a branch. |
 | 2026-12-16 | Paseo Hub, if used, is self-hosted. `hub.execute` only on daemons meant for Hub runs; trigger files live in a repository only the owner merges to; GitHub triggers name their authors; push triggers only on repositories whose writers are all trusted; generic webhooks only from trusted senders in the cluster or LAN (for example Alertmanager) with a Bearer secret. Hub has a generic webhook trigger, so Discord stays out of agent events. |
 | 2026-12-16 | Paseo's version is pinned in the image and raised on purpose after reading new advisories. |
+| 2026-12-16 | The platform has its own Paseo plugin for auto resume and continuity, tailored to our use: it pauses an agent at a usage limit and, after the reset, continues the session if its last turn is within the cache hour, otherwise starts a fresh agent with the same provider, model and mode from the work's state file in its repository. It is written by us (Usage Auto Resume and Continuity Plus are references to learn from or fork, not installed), kept in git and installed from a directory in the image. See [audit-paseo-plugins.md](audit-paseo-plugins.md). |
 
 ## Private repositories
 
