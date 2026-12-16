@@ -116,6 +116,10 @@ Not part of the platform:
 | 2026-12-16 | Multi-day work resumes from files: a session is resumed only within the prompt-cache hour, otherwise restarted from small state files kept with the work in its repository. Agent memory lives in git (or is off for background runs); Codex memories stay off. |
 | 2026-12-16 | Claude and Codex are used interchangeably from one session client; Claude Code Remote Control (Claude only) is not that client. Both CLIs report through hooks to a self-hosted ntfy. Discord is not used for agent events; alerts move from Discord to ntfy later. |
 | 2026-12-16 | Paseo stays the session client, after the cluster trial (home-ops PR #6746): both CLIs from the phone over the LAN, approvals, lock and restart covered. Pushes stay with the CLIs' hooks, not Paseo's own. Next: start the daemon with the pod; Paseo resumes running agents after a restart. See [evaluation.md](evaluation.md), "Cluster trial". |
+| 2026-12-16 | Schedules run in Paseo (cron) and may share a daemon with interactive work, as long as each run starts in its own worktree. See [validation-paseo.md](validation-paseo.md). |
+| 2026-12-16 | Agents are separated by Paseo pods: one pod per credential set and configuration. |
+| 2026-12-16 | Outside the LAN, the phone and the laptop reach Paseo through a VPN; the Paseo route stays LAN only. |
+| 2026-12-16 | Pushes and resumes may rely on Paseo (its daemon start, resume after restart and plugins), subject to the Paseo security research in [validation-paseo.md](validation-paseo.md). |
 
 ## Private repositories
 
@@ -158,8 +162,9 @@ was announced for March 2026 and postponed).
 
 ## Open questions, for research
 
-Findings are in [research.md](research.md), [research-sandbox-approvals.md](research-sandbox-approvals.md) and
-[research-q3-q5-q8.md](research-q3-q5-q8.md).
+Findings are in [research.md](research.md), [research-sandbox-approvals.md](research-sandbox-approvals.md),
+[research-q3-q5-q8.md](research-q3-q5-q8.md) and, for the check of the idea against Paseo,
+[validation-paseo.md](validation-paseo.md).
 
 1. ~~Can usage limits be read by a program?~~ Answered 2026-12-15: yes. Codex reports both windows before a run
    (`codex app-server`, `account/rateLimits/read`); Claude Code reports them during a run (`rate_limit_event` in

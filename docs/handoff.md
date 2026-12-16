@@ -1,13 +1,14 @@
 # Handoff: agent platform
 
-Rewritten 2026-12-15 at the end of the second session and updated 2026-12-16 after the cluster trial and the
-self-starting daemon, for the next session (Claude Code or Codex). Read
+Rewritten 2026-12-15 at the end of the second session and updated 2026-12-16 after the cluster trial, the
+self-starting daemon and the validation of the idea against Paseo, for the next session (Claude Code or Codex). Read
 [idea.md](idea.md) first: it is the source of truth for goal, principles and decisions. This file says where the work
 stands, what waits for the owner, and how to continue. Replace it when the next phase has its own documents.
 
 ## Where we are
 
-Phase: **research and evaluation**. The idea is settled (all 12 principles confirmed by the owner on 2026-12-15).
+Phase: **validation of the idea against Paseo**, before specs. The idea is settled (all 12 principles confirmed by the
+owner on 2026-12-15); Paseo is the chosen session client.
 
 | Document | Content | State |
 |---|---|---|
@@ -17,6 +18,7 @@ Phase: **research and evaluation**. The idea is settled (all 12 principles confi
 | [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test; **cluster trial of Paseo with ntfy pushes (2026-12-16)** | On `main` (PRs #5, #6 and #9) |
 | [../scripts/](../scripts/) | `agent-ntfy` (hook script for both CLIs), `paseo-start`, hook configuration | On `main` (PRs #9 and #10) |
 | [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | On `main` (PR #8); `idea.md` updated with the owner's answers |
+| [validation-paseo.md](validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | Branch `docs/validation-paseo` (PR open); proposes four decisions in `idea.md` |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
@@ -31,9 +33,20 @@ every start, and signs through the ssh-agent socket without the key file. Memory
 SSH sessions, 4.5 GiB for the daemon and its agents (about 1.9 GiB measured with four idle agents). After the sync an
 agent was resumed from persistence, and dev-workspace and Hermes did not restart (`daemons: []` renders nothing).
 
+Then the idea was checked against Paseo ([validation-paseo.md](validation-paseo.md)). Verdict: Paseo holds as the
+session layer (interactive and long-running work, schedules, the view of running agents); open are Paseo security,
+resuming after the cache hour (Continuity Plus), reactive work (Hub, untested), usage-limit pause and resume (Usage
+Auto Resume), the good-neighbour settings (no priority class, no agent cap) and alerts. The owner answered on
+2026-12-16: schedules in Paseo with a worktree per run; one Paseo pod per credential set and config; VPN outside the
+LAN; pushes and resumes may rely on Paseo; test Hub for Renovate PR checks per new PR and for checks of the owner's PRs;
+alerts may go through Hub's Discord integration for now.
+
 ## Waiting on the owner
 
-Nothing: agent-platform #9 and #10 and home-ops #6749 and #6750 are merged.
+- **Merge the PR of branch `docs/validation-paseo`**, after checking the wording of the four proposed decisions in
+  `idea.md` (Decisions, 2026-12-16, the last four rows).
+- **Discord for alerts**: amend the decision "Discord is not used for agent events" to allow Discord as the alert
+  bridge until it is replaced, or wait for the Hub trigger research (a generic webhook would make Discord unnecessary).
 
 ## Current reading of the evaluation
 
@@ -51,19 +64,36 @@ Nothing: agent-platform #9 and #10 and home-ops #6749 and #6750 are merged.
 
 ## Next steps to offer the owner
 
-1. **Put Paseo and `agent-ntfy` in the image**: the daemon already starts with the pod and pushes when it starts
+Follow "Research and tests to do" in [validation-paseo.md](validation-paseo.md), in this order unless the owner
+picks another:
+
+1. **Paseo security research**, paper first: daemon authentication and API, CORS, the plugin trust model (plugins run
+   unsandboxed with the Paseo API), what an agent with prompts off can change (principle 6), outbound calls, Hub's
+   webhook checks and GitHub App scope, advisories. Write it as `docs/research-paseo-security.md`.
+2. **Read the source of Continuity Plus** (`hibyezero/paseo-continuity-plus`) **and Usage Auto Resume**: Paseo API
+   calls, file writes, network, redaction; then a pinned trial in the trial pod (steps inside it are the owner's).
+3. **Paseo Hub trial** on a scratch repository: a check on each new PR, an agent review of the owner's PRs, the
+   allowlist, the trigger types. Needs a GitHub App and a public HTTPS endpoint (home-ops PR, owner's consent).
+4. **Good neighbour** (home-ops): a low priority class for agent pods, memory per daemon, a cap on idle agents.
+
+Still open from before:
+
+5. **Put Paseo and `agent-ntfy` in the image**: the daemon already starts with the pod and pushes when it starts
    (home-ops #6749), but Paseo and the hook script are still installed by hand on the home volume
    (home-ops `docs/src/k8s/agent-workspaces.md`, "Agent platform trial"). An image (or image layer) with both CLIs,
    Paseo and `agent-ntfy` makes a new home volume work without steps; it is the item left of the home-ops TODO
    "Agent platform trial pod: make it run without hands".
-2. **Paseo Hub** with one GitHub trigger on a scratch repository (author allowlist, principle 8).
-3. **Start the specs**: the quota-aware runner, the per-trust-level server pods, the approval inbox (GitHub reviews,
-   mutation requests, session questions), the merge policy generalised from Hermes.
-4. **Alerts to ntfy** (home-ops, separate plan): Alertmanager through a bridge such as `xenrox/ntfy-alertmanager`,
-   replacing Discord.
+6. **Start the specs** once the validation items are settled: the quota-aware runner (or a plugin), the Paseo pods
+   per credential set, the approval inbox (GitHub reviews, mutation requests, session questions), the merge policy
+   generalised from Hermes.
+7. **Alerts without Discord** (later, home-ops): Alertmanager to agents and to ntfy, for example through
+   `xenrox/ntfy-alertmanager`.
 
 ## Lessons from the third session
 
+- Paseo plugins (`paseo plugin add <author>/<name>`) are Paseo-specific, not Claude Code plugins, and run as trusted,
+  unsandboxed code in the daemon with the Paseo API. Treat each as part of Paseo's trust: read the source and pin the
+  commit before installing.
 - A daemon belongs in its own container of the workspace pod (`charts/workspace` `daemons`), not in `startup.sh`:
   changing `startup.sh` changes the config checksum of every workspace and restarts dev-workspace and Hermes.
   `paseo-start` is only for pods without that; it checks the health endpoint, so it sees a daemon in another
