@@ -14,9 +14,14 @@ Phase: **research and evaluation**. The idea is settled (all 12 principles confi
 | [research.md](research.md) | Q1 usage limits readable by programs (both CLIs, tested); Q2 Codex on a ChatGPT login (allowed for trusted private automation started by trusted authors, public repos included); Q4 platform survey | On `main` (PR #3) |
 | [research-sandbox-approvals.md](research-sandbox-approvals.md) | Q6 the pod is the sandbox; Q7 merges follow the Hermes ruleset pattern, mutations as structured requests, inbox as a view over existing sources | On `main` (PR #4) |
 | [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test | On `main` (PRs #5 and #6) |
+| [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 Max plan API credits as the fallback; Q5 resume costs and file memory; Q8 notifications, Claude Code Remote Control | Branch `docs/research-q3-q5-q8` (2026-12-16); proposed `idea.md` changes await the owner |
 
-Open questions still unresearched: 3 (Max plan API credits as a fallback), 5 (session persistence and file-based
-memory), 8 (notifications and the phone; partly covered by the Paseo phone test).
+All open questions now have research. The changes they propose to `idea.md` are listed at the end of
+[research-q3-q5-q8.md](research-q3-q5-q8.md) and are not applied yet.
+
+Session 3 (2026-12-16): the owner chose "research first, then the trial pod". Next after the owner's answers: draft
+the home-ops PR for the trial pod, now with Claude Code Remote Control (`claude rc --spawn worktree`) next to the
+Paseo daemon.
 
 ## Waiting on the owner
 
