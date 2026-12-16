@@ -45,7 +45,7 @@ from the CLIs' hooks through ntfy; after a pod restart both agents continued fro
 
 1. **Make the trial pod self-starting**: an image (or image layer) with both CLIs, Paseo and `agent-ntfy`; the daemon
    started with the pod and "Resume agents after restart" on (Paseo then resumes agents that were running; tested
-   after a daemon restart, not yet after a pod restart); push when that happens.
+   after a daemon restart and a pod restart); push when that happens.
 2. **Paseo Hub** with one GitHub trigger on a scratch repository (author allowlist, principle 8).
 3. **Start the specs**: the quota-aware runner, the per-trust-level server pods, the approval inbox (GitHub reviews,
    mutation requests, session questions), the merge policy generalised from Hermes.

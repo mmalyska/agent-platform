@@ -230,7 +230,7 @@ The owner restarted the pod (`kubectl rollout restart`) while a Claude and a Cod
 | Daemon | Not restarted by anything; started again by hand |
 | Resume | `paseo send <id> "You were interrupted by a restart. Check what is done and finish the task."` reopened both agents with their conversation. **Both continued from where they stopped**: Codex checked how far `count.txt` had got and counted on from the last number (seen in the app); the owner saw Claude continue from where it stopped as well |
 | Notice | The interrupted turns sent no push; a restart is silent for the owner |
-| Automatic resume | Paseo's "Resume agents after restart" (`agents.resumeOnStartup`, off by default; message `agents.resumePrompt`, default "Resume working.") was then turned on with the message above. After a daemon restart from the app, **a Claude and a Codex agent that were counting both resumed by themselves**. Read in the 0.21.5 source: at start the daemon sends the message to every agent whose saved status was `running` (saved while it works, so a hard kill counts too); idle, archived and sub-agents are left alone. This explains the unconfirmed local result: that Claude agent had moved its loop to a background task and was idle. Not yet run with a pod restart, where the daemon must be started first |
+| Automatic resume | Paseo's "Resume agents after restart" (`agents.resumeOnStartup`, off by default; message `agents.resumePrompt`, default "Resume working.") was then turned on with the message above. After a daemon restart from the app, **a Claude and a Codex agent that were counting both resumed by themselves**. Read in the 0.21.5 source: at start the daemon sends the message to every agent whose saved status was `running` (saved while it works, so a hard kill counts too); idle, archived and sub-agents are left alone. This explains the unconfirmed local result: that Claude agent had moved its loop to a background task and was idle. **Also worked after a pod restart**, once the daemon was started again (`paseo-start`) |
 | Memory | About 1.9 GiB of the 6 GiB limit with two to four idle agents (cgroup `memory.current`, file cache included) |
 
 ### What the trial settles
@@ -247,8 +247,8 @@ The owner restarted the pod (`kubectl rollout restart`) while a Claude and a Cod
 ### Open after the trial
 
 - ~~Whether Paseo stays the session client.~~ Decided 2026-12-16: it stays ([idea.md](idea.md), Decisions).
-- Start the daemon with the pod (image entrypoint or a small supervisor), with "Resume agents after restart" on; check
-  the resume after a pod restart; push when agents are resumed.
+- Start the daemon with the pod (image entrypoint or a small supervisor), with "Resume agents after restart" on; push
+  when agents are resumed.
 - Make the worktree option the default for agents started from the phone, and "Always Ask" or "Default Permissions"
   when the owner wants to be asked.
 - Paseo Hub with one GitHub trigger on a scratch repository (author allowlist, principle 8).
