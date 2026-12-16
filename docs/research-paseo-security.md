@@ -13,12 +13,10 @@ in the earlier documents: **read** (primary source: code, docs, advisories), **o
 
 Paseo's own security is careful and well documented. The bigger risk is the trust model, not the code: **every agent,
 terminal and plugin on a daemon acts as that daemon's owner.** One Paseo pod is one trust domain. This confirms the
-decision "one Paseo pod per credential set and config" (2026-12-16) and adds one rule: an agent that reads untrusted
-text must not share a daemon with anything it should not control.
+decision "one Paseo pod per credential set and config" (2026-12-16).
 
-What the platform must add: config and hook files restored from git at every start (principle 6), Paseo's agent tools
-narrowed for unattended agents, plugins off unless audited and pinned, a self-hosted Hub if Hub is used, and a version
-pinned by the image. The trial pod already has the network side right (LAN only, TLS at the gateway, relay off,
+What the platform must add: a cheap check that reports drift in config and hook files (principle 6), plugins only
+audited and pinned or our own, a self-hosted Hub if Hub is used, and a version pinned by the image. The trial pod already has the network side right (LAN only, TLS at the gateway, relay off,
 password set).
 
 **Alerts:** Hub has a generic inbound webhook (`webhook.received`, Bearer secret). By the owner's rule of 2026-12-16,
@@ -77,16 +75,21 @@ relay, TLS, web UI). Plugins, tools and the resume prompt live only in `config.j
 
 **Inferred:** inside one pod Paseo cannot stop an agent in full-access mode, and that matches principle 3 (free
 inside, fenced at the edge). Principle 6 is at risk: an agent can rewrite the rules every later agent runs under, and
-the change survives restarts on the home volume. Ways to keep it:
+the change survives restarts on the home volume. With trusted input only (principle 8) a misled agent is unlikely,
+so the answer should cost little upkeep (principle 11). Ways to keep it, cheapest first:
 
-1. **Restore at start.** The pod (a start step or init container) copies `config.json` settings that matter, the CLIs'
-   settings and hooks, and `agent-ntfy` from git or the image at every start. It reports drift through ntfy instead of
-   keeping it silently. Startup settings go in the environment, where they already override the file.
-2. **Narrow Paseo's tools for unattended agents.** Provider policies (`paseoTools`, `disabledTools`) can drop the
-   schedules group and `respond_to_permission` for the providers that background and reactive runs use. Schedules are
-   then made by the owner only.
-3. **Plugins off** (`pluginsEnabled: false`, the default) and checked by step 1.
-4. **Separate daemons** for work that reads text from outside the owner's circle (none today; principle 8).
+1. **Settings in the environment.** Startup settings (listen address, relay, web UI, password) go in the pod's
+   environment, where they already override the file. No upkeep: home-ops holds them.
+2. **Detect, do not restore.** At pod start, a check compares a few files (Paseo's `pluginsEnabled`, tools and resume
+   prompt; the CLIs' hooks; `agent-ntfy`) with the copy in git or the image and pushes a diff through ntfy. The owner
+   decides; nothing is overwritten. Agents keep the freedom to tune their setup, and a change does not go unseen.
+3. **Restore at start** (chezmoi or the image) only if detection shows real drift. It costs a second source of truth
+   for every setting changed in the app.
+4. **Plugins off** (`pluginsEnabled: false`, the default) unless chosen, and checked by step 2.
+
+Paseo's own agent tools (start agents, answer their prompts, schedules) stay on: they are the autonomy principle 3
+asks for. A schedule an agent creates shows in Paseo's schedule list; no hook announces it (none found in the plugin
+hooks), so step 2 could list new schedules too.
 
 ### 3. Plugins (read)
 
@@ -133,7 +136,9 @@ read. An egress policy for agent pods (home-ops plan `cilium-observability-egres
   deduplication by delivery ID, and **fail-closed** without a configured secret (503) (read in
   `src/triggers/github/webhook.ts`).
 - **Author filter:** every GitHub trigger needs a non-empty `from_users` (principle 8). Push events carry no sender, so
-  they only work with `"*"`: do not use push triggers. Renovate PRs come from the owner's bot, so its login goes in the
+  they only work with `"*"`. That is safe only where everyone with write access is trusted: a push event fires on
+  pushes to the repository itself, not to forks. Use push triggers only on repositories whose writers are the owner,
+  the owner's agents and bots. Renovate PRs come from the owner's bot, so its login goes in the
   list.
 - **Per-run GitHub access:** `run.github` grants a token for listed repositories with listed permissions (for example
   `contents: read`), minted by Hub's GitHub App. This is narrower than the pod's own `GITHUB_TOKEN`, which agents also
@@ -163,16 +168,22 @@ Do not let the daemon update itself from the app (`daemon.manage`).
 
 ## Proposed decisions for idea.md (need the owner)
 
-1. **One daemon, one trust domain.** Every agent and plugin on a Paseo daemon acts as its owner. Agents that may read
-   text from outside the owner's circle get their own daemon (and pod).
-2. **Paseo's state is restored from git at start.** `config.json` settings, CLI settings and hooks, and helper
-   scripts come from git or the image at every pod start. Drift is reported, not kept (principle 6).
-3. **Unattended agents get narrowed Paseo tools.** No schedule tools and no permission answers for background and
-   reactive providers. Schedules are created by the owner.
-4. **Plugins only audited and pinned to a commit**, installed from git or the image, never from a branch.
-5. **Hub is self-hosted** if used. `hub.execute` only on daemons meant for Hub runs. Trigger files live in a repository
-   only the owner merges to. GitHub triggers name their authors, with no push triggers.
-6. **Paseo's version is pinned in the image** and raised on purpose after reading new advisories.
+Revised after the owner's first reading (2026-12-16): the separate-daemon rule folds into the existing decision, and
+narrowing Paseo's agent tools is dropped because it limits the autonomy of principle 3.
+
+1. **One daemon, one trust domain.** An addition to the decision "one Paseo pod per credential set and config": every
+   agent, terminal and plugin on a daemon acts as its owner, so the pod is the boundary. Agents run in the workspace
+   pod that runs the daemon; the gateway only forwards traffic to it.
+2. **Drift in Paseo's and the CLIs' settings is detected and reported**, not restored: a check at pod start pushes a
+   diff against git or the image through ntfy (principle 6, at low upkeep). Restoring waits until drift is seen.
+3. **Plugins are audited and pinned to a commit, or our own** (written from scratch or forked, changed through PRs),
+   installed from git or the image, never from a branch.
+4. **Hub is self-hosted** if used. `hub.execute` only on daemons meant for Hub runs. Trigger files live in a repository
+   only the owner merges to. GitHub triggers name their authors; push triggers only on repositories whose writers are
+   all trusted. Generic webhooks only from trusted senders inside the cluster or LAN (for example Alertmanager), with
+   a Bearer secret.
+5. **Paseo's version is pinned in the image** and raised on purpose after reading new advisories (agreed by the owner,
+   2026-12-16).
 
 ## Effects on the next steps
 
@@ -180,7 +191,7 @@ Do not let the daemon update itself from the app (`daemon.manage`).
 - **Item 3 (Hub trial):** self-hosted Hub in the cluster: a home-ops change for Hub, PostgreSQL or PGlite on a volume,
   a public HTTPS route for GitHub only (a Cloudflare tunnel route), a GitHub App on a scratch repository, and the trial
   pod enrolled with `hub.execute`. Test `webhook.received` from a curl inside the cluster, then from Alertmanager.
-- **Item 5 (image):** the image carries Paseo at a pinned version, `agent-ntfy`, and the restore step of decision 2.
+- **Item 5 (image):** the image carries Paseo at a pinned version, `agent-ntfy`, and the drift check of decision 2.
 
 ## Not checked
 
