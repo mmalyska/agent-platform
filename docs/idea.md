@@ -115,6 +115,7 @@ Not part of the platform:
 | 2026-12-16 | The API fallback is OpenRouter, pay-as-you-go with a small top-up and no auto top-up, used by the unmodified CLIs only in fallback runs; its key never reaches interactive or subscription pods. (The owner has Claude Pro, which has no monthly API credits.) See [research-q3-q5-q8.md](research-q3-q5-q8.md). |
 | 2026-12-16 | Multi-day work resumes from files: a session is resumed only within the prompt-cache hour, otherwise restarted from small state files kept with the work in its repository. Agent memory lives in git (or is off for background runs); Codex memories stay off. |
 | 2026-12-16 | Claude and Codex are used interchangeably from one session client; Claude Code Remote Control (Claude only) is not that client. Both CLIs report through hooks to a self-hosted ntfy. Discord is not used for agent events; alerts move from Discord to ntfy later. |
+| 2026-12-16 | Paseo stays the session client, after the cluster trial (home-ops PR #6746): both CLIs from the phone over the LAN, approvals, lock and restart covered. Pushes stay with the CLIs' hooks, not Paseo's own. Next: start the daemon with the pod and re-send "continue" after a restart. See [evaluation.md](evaluation.md), "Cluster trial". |
 
 ## Private repositories
 

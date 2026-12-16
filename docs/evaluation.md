@@ -235,7 +235,7 @@ The owner restarted the pod (`kubectl rollout restart`) while a Claude and a Cod
 ### What the trial settles
 
 - **Paseo works as the one client for both CLIs** in a pod, over the LAN, with approvals, lock and restart covered.
-  The owner decides whether it stays the client (open, below).
+  The owner decided on 2026-12-16 that it stays.
 - **Pushes belong to the CLIs' hooks, not to the client**: the same script serves both CLIs and any client, and
   skipping Codex's Auto-review requests keeps "permission" pushes to the ones that need an answer.
 - **A restart costs the in-flight turn, not the work**: both CLIs continue from files and the transcript when told
@@ -245,7 +245,7 @@ The owner restarted the pod (`kubectl rollout restart`) while a Claude and a Cod
 
 ### Open after the trial
 
-- Whether Paseo stays the session client (owner's decision; record it in [idea.md](idea.md)).
+- ~~Whether Paseo stays the session client.~~ Decided 2026-12-16: it stays ([idea.md](idea.md), Decisions).
 - Start the daemon with the pod (image entrypoint or a small supervisor) and re-send "continue" to agents closed by a
   restart, with a push saying so.
 - Make the worktree option the default for agents started from the phone, and "Always Ask" or "Default Permissions"
