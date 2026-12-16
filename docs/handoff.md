@@ -1,6 +1,7 @@
 # Handoff: agent platform
 
-Rewritten 2026-12-15 at the end of the second session and updated 2026-12-16 after the cluster trial, for the next session (Claude Code or Codex). Read
+Rewritten 2026-12-15 at the end of the second session and updated 2026-12-16 after the cluster trial and the
+self-starting daemon, for the next session (Claude Code or Codex). Read
 [idea.md](idea.md) first: it is the source of truth for goal, principles and decisions. This file says where the work
 stands, what waits for the owner, and how to continue. Replace it when the next phase has its own documents.
 
@@ -13,8 +14,8 @@ Phase: **research and evaluation**. The idea is settled (all 12 principles confi
 | [idea.md](idea.md) | Goal, principles, scope, decisions, open questions | On `main` |
 | [research.md](research.md) | Q1 usage limits readable by programs (both CLIs, tested); Q2 Codex on a ChatGPT login (allowed for trusted private automation started by trusted authors, public repos included); Q4 platform survey | On `main` (PR #3) |
 | [research-sandbox-approvals.md](research-sandbox-approvals.md) | Q6 the pod is the sandbox; Q7 merges follow the Hermes ruleset pattern, mutations as structured requests, inbox as a view over existing sources | On `main` (PR #4) |
-| [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test; **cluster trial of Paseo with ntfy pushes (2026-12-16)** | On `main` (PRs #5 and #6); trial results on branch `docs/paseo-trial-results` |
-| [../scripts/](../scripts/) | `agent-ntfy` (hook script for both CLIs), `paseo-start`, hook configuration | Branch `docs/paseo-trial-results` |
+| [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test; **cluster trial of Paseo with ntfy pushes (2026-12-16)** | On `main` (PRs #5, #6 and #9) |
+| [../scripts/](../scripts/) | `agent-ntfy` (hook script for both CLIs), `paseo-start`, hook configuration | On `main` (PRs #9 and #10) |
 | [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | On `main` (PR #8); `idea.md` updated with the owner's answers |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
@@ -22,10 +23,17 @@ home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, se
 owner. Results: [evaluation.md](evaluation.md), "Cluster trial". Paseo worked as the client for both CLIs; pushes come
 from the CLIs' hooks through ntfy; after a pod restart both agents continued from where they stopped once told to. The owner decided that Paseo stays the session client (`idea.md`, Decisions).
 
+Then the trial pod started Paseo by itself (home-ops #6749, merged and deployed 2026-12-16; plan archived in
+`.archive/.plans/agent-trial-paseo-daemon`): `charts/workspace` gained `daemons`, long-running containers beside sshd
+with the workspace's image, environment and volumes, restarted by the kubelet. The trial pod's `paseo` container waits
+for `~/.local/bin/paseo` and runs `paseo daemon run` (dictation off), pushes "paseo: daemon started" through ntfy at
+every start, and signs through the ssh-agent socket without the key file. Memory: 6 GiB per pod, 1.5 GiB for sshd and
+SSH sessions, 4.5 GiB for the daemon and its agents (about 1.9 GiB measured with four idle agents). After the sync an
+agent was resumed from persistence, and dev-workspace and Hermes did not restart (`daemons: []` renders nothing).
+
 ## Waiting on the owner
 
-- **Merge the PR of branch `docs/paseo-trial-results`** (trial results and scripts) and the home-ops PR that closes
-  the trial plan's tasks.
+Nothing: agent-platform #9 and #10 and home-ops #6749 and #6750 are merged.
 
 ## Current reading of the evaluation
 
@@ -43,9 +51,11 @@ from the CLIs' hooks through ntfy; after a pod restart both agents continued fro
 
 ## Next steps to offer the owner
 
-1. **Make the trial pod self-starting**: an image (or image layer) with both CLIs, Paseo and `agent-ntfy`; the daemon
-   started with the pod and "Resume agents after restart" on (Paseo then resumes agents that were running; tested
-   after a daemon restart and a pod restart); push when that happens.
+1. **Put Paseo and `agent-ntfy` in the image**: the daemon already starts with the pod and pushes when it starts
+   (home-ops #6749), but Paseo and the hook script are still installed by hand on the home volume
+   (home-ops `docs/src/k8s/agent-workspaces.md`, "Agent platform trial"). An image (or image layer) with both CLIs,
+   Paseo and `agent-ntfy` makes a new home volume work without steps; it is the item left of the home-ops TODO
+   "Agent platform trial pod: make it run without hands".
 2. **Paseo Hub** with one GitHub trigger on a scratch repository (author allowlist, principle 8).
 3. **Start the specs**: the quota-aware runner, the per-trust-level server pods, the approval inbox (GitHub reviews,
    mutation requests, session questions), the merge policy generalised from Hermes.
@@ -54,6 +64,10 @@ from the CLIs' hooks through ntfy; after a pod restart both agents continued fro
 
 ## Lessons from the third session
 
+- A daemon belongs in its own container of the workspace pod (`charts/workspace` `daemons`), not in `startup.sh`:
+  changing `startup.sh` changes the config checksum of every workspace and restarts dev-workspace and Hermes.
+  `paseo-start` is only for pods without that; it checks the health endpoint, so it sees a daemon in another
+  container (#10).
 - The trial pod (`mmalyska-agent-trial` in `agent-workspaces`) has no `exec` for this workspace and the owner's SSH key
   stays on the owner's PC: every step inside it is the owner's, guided command by command.
 - Hooks: Codex does not expand `~` in a hook command and silently skips a changed hook until it is trusted again in
