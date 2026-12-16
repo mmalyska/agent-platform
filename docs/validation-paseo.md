@@ -108,7 +108,8 @@ Hub directly and Discord is not needed; without one, the amendment is reconsider
 
 ## Research and tests to do
 
-1. **Paseo security** (paper first, then the trial pod):
+1. **Paseo security** (paper first, then the trial pod). Paper part done 2026-12-16:
+   [research-paseo-security.md](research-paseo-security.md); Hub has a generic webhook trigger.
    - daemon authentication, the API surface, CORS (`https://app.paseo.sh` allowed by default), `PASEO_HOSTNAMES`;
    - plugin trust: install, update and pinning; what the plugin API can do (start agents, answer prompts);
    - what an agent with prompts off can change: `~/.paseo` config and resume prompt, plugins, the CLIs' hooks,

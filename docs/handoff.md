@@ -1,7 +1,7 @@
 # Handoff: agent platform
 
 Rewritten 2026-12-15 at the end of the second session and updated 2026-12-16 after the cluster trial, the
-self-starting daemon and the validation of the idea against Paseo, for the next session (Claude Code or Codex). Read
+self-starting daemon, the validation of the idea against Paseo and the Paseo security research, for the next session (Claude Code or Codex). Read
 [idea.md](idea.md) first: it is the source of truth for goal, principles and decisions. This file says where the work
 stands, what waits for the owner, and how to continue. Replace it when the next phase has its own documents.
 
@@ -18,7 +18,8 @@ owner on 2026-12-15); Paseo is the chosen session client.
 | [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test; **cluster trial of Paseo with ntfy pushes (2026-12-16)** | On `main` (PRs #5, #6 and #9) |
 | [../scripts/](../scripts/) | `agent-ntfy` (hook script for both CLIs), `paseo-start`, hook configuration | On `main` (PRs #9 and #10) |
 | [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | On `main` (PR #8); `idea.md` updated with the owner's answers |
-| [validation-paseo.md](validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | Branch `docs/validation-paseo` (PR open); proposes four decisions in `idea.md` |
+| [validation-paseo.md](validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
+| [research-paseo-security.md](research-paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | Branch `docs/research-paseo-security`; proposes six decisions for `idea.md` |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
@@ -44,8 +45,10 @@ Hub has no generic webhook trigger.
 
 ## Waiting on the owner
 
-- **Merge the PR of branch `docs/validation-paseo`**, after checking the wording of the four proposed decisions in
-  `idea.md` (Decisions, 2026-12-16, the last four rows).
+- **Decide the six proposals** in [research-paseo-security.md](research-paseo-security.md) ("Proposed decisions");
+  agreed ones go into `idea.md`, Decisions.
+- **Alerts:** Hub has a generic webhook trigger (`webhook.received`), so by the owner's rule of 2026-12-16 the decision
+  "Discord is not used for agent events" stays; confirm.
 
 ## Current reading of the evaluation
 
@@ -66,9 +69,8 @@ Hub has no generic webhook trigger.
 Follow "Research and tests to do" in [validation-paseo.md](validation-paseo.md), in this order unless the owner
 picks another:
 
-1. **Paseo security research**, paper first: daemon authentication and API, CORS, the plugin trust model (plugins run
-   unsandboxed with the Paseo API), what an agent with prompts off can change (principle 6), outbound calls, Hub's
-   webhook checks and GitHub App scope, advisories. Write it as `docs/research-paseo-security.md`.
+1. ~~Paseo security research~~, paper part done in session 5: [research-paseo-security.md](research-paseo-security.md).
+   Its "Not checked" list holds what a trial pod run could still check.
 2. **Read the source of Continuity Plus** (`hibyezero/paseo-continuity-plus`) **and Usage Auto Resume**: Paseo API
    calls, file writes, network, redaction; then a pinned trial in the trial pod (steps inside it are the owner's).
 3. **Paseo Hub trial** on a scratch repository: a check on each new PR, an agent review of the owner's PRs, the
