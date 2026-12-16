@@ -112,6 +112,9 @@ Not part of the platform:
 | 2026-12-15 | Codex runs only with the owner's own ChatGPT login: one login state per serialized job stream, on private infrastructure, for work started only by trusted authors, and never on untrusted input. Public repositories such as home-ops are allowed under these conditions. The platform does not use the LiteLLM `chatgpt/` route for agent work. See [research.md](research.md). |
 | 2026-12-15 | The pod is the agent's sandbox: agents run with their own sandbox and prompts off, non-root, in pods with user namespaces, guardrails, egress policy, low priority and quotas. Stronger runtimes (gVisor, Kata) come only after measurement. See [research-sandbox-approvals.md](research-sandbox-approvals.md). |
 | 2026-12-15 | Approvals: merges follow the Hermes pattern (separate approver identity, written policy from `main`, rulesets); cluster mutations are structured requests run by a narrow executor or the owner, never by an agent's own credential; the inbox is a view over existing sources rather than a new app. |
+| 2026-12-16 | The API fallback is OpenRouter, pay-as-you-go with a small top-up and no auto top-up, used by the unmodified CLIs only in fallback runs; its key never reaches interactive or subscription pods. (The owner has Claude Pro, which has no monthly API credits.) See [research-q3-q5-q8.md](research-q3-q5-q8.md). |
+| 2026-12-16 | Multi-day work resumes from files: a session is resumed only within the prompt-cache hour, otherwise restarted from small state files kept with the work in its repository. Agent memory lives in git (or is off for background runs); Codex memories stay off. |
+| 2026-12-16 | Claude and Codex are used interchangeably from one session client; Claude Code Remote Control (Claude only) is not that client. Both CLIs report through hooks to a self-hosted ntfy. Discord is not used for agent events; alerts move from Discord to ntfy later. |
 
 ## Private repositories
 
@@ -154,7 +157,8 @@ was announced for March 2026 and postponed).
 
 ## Open questions, for research
 
-Findings are in [research.md](research.md).
+Findings are in [research.md](research.md), [research-sandbox-approvals.md](research-sandbox-approvals.md) and
+[research-q3-q5-q8.md](research-q3-q5-q8.md).
 
 1. ~~Can usage limits be read by a program?~~ Answered 2026-12-15: yes. Codex reports both windows before a run
    (`codex app-server`, `account/rateLimits/read`); Claude Code reports them during a run (`rate_limit_event` in
@@ -162,13 +166,15 @@ Findings are in [research.md](research.md).
 2. ~~Is unattended `codex exec` on a ChatGPT subscription allowed?~~ Answered 2026-12-15: documented for trusted
    private automation as the owner's own account, API keys recommended; see the decision above. The LiteLLM
    `chatgpt/` route is not used for agent work.
-3. Do the Max plan's monthly API credits cover `claude -p` and the Agent SDK with a Console API key (the fallback)?
+3. ~~Do the Max plan's monthly API credits cover `claude -p` and the Agent SDK with a Console API key?~~ Answered
+   2026-12-16: yes on Max and Ultra, but the owner has Pro; the fallback is OpenRouter (decision above).
 4. Evaluate Paseo with Hub, Sillage and OpenHands Agent Canvas hands-on against the scenarios. None covers all five
    modes; all lack Kubernetes priority and quotas, separate push and approve identities, a risk-based merge policy and
    cluster-mutation approvals, which the platform must supply itself (research 2026-12-15). Also check for each:
    whether it runs agents in a pod with their own sandbox off, whether it can use a `RuntimeClass`, priority and
    quotas, and whether it can show approvals from several sources.
-5. Session persistence and file-based memory patterns that make multi-day work cheap to resume.
+5. ~~Session persistence and file-based memory patterns that make multi-day work cheap to resume?~~ Answered
+   2026-12-16: a resume is cheap only within the cache hour (Claude on a subscription); after it, restart from files.
 6. ~~Sandboxing on Kubernetes and Talos?~~ Answered 2026-12-15 ([research-sandbox-approvals.md](research-sandbox-approvals.md)):
    the pod is the sandbox. First version: runc with user namespaces, non-root, the `agent-workspaces` guardrails,
    Cilium egress, a low priority class and quotas. gVisor is a measured second step; Kata only for Docker inside.
@@ -177,4 +183,5 @@ Findings are in [research.md](research.md).
    (separate approver identity, written policy read from `main`, rulesets requiring code-owner approval of the latest
    push). Cluster mutations are structured requests run by a narrow executor or by the owner. The inbox is a view over
    GitHub reviews, mutation requests and session questions; ntfy for push.
-8. Notifications and the phone: how blockers and approvals reach the owner.
+8. ~~Notifications and the phone: how blockers and approvals reach the owner?~~ Answered 2026-12-16: one session
+   client for both CLIs (Paseo, to be trialled), hooks of both CLIs to a self-hosted ntfy, GitHub for merges.
