@@ -39,14 +39,13 @@ resuming after the cache hour (Continuity Plus), reactive work (Hub, untested), 
 Auto Resume), the good-neighbour settings (no priority class, no agent cap) and alerts. The owner answered on
 2026-12-16: schedules in Paseo with a worktree per run; one Paseo pod per credential set and config; VPN outside the
 LAN; pushes and resumes may rely on Paseo; test Hub for Renovate PR checks per new PR and for checks of the owner's PRs;
-alerts may go through Hub's Discord integration for now.
+for alerts, the owner waits for the Hub research: the decision "Discord is not used for agent events" stays unless
+Hub has no generic webhook trigger.
 
 ## Waiting on the owner
 
 - **Merge the PR of branch `docs/validation-paseo`**, after checking the wording of the four proposed decisions in
   `idea.md` (Decisions, 2026-12-16, the last four rows).
-- **Discord for alerts**: amend the decision "Discord is not used for agent events" to allow Discord as the alert
-  bridge until it is replaced, or wait for the Hub trigger research (a generic webhook would make Discord unnecessary).
 
 ## Current reading of the evaluation
 
@@ -73,7 +72,8 @@ picks another:
 2. **Read the source of Continuity Plus** (`hibyezero/paseo-continuity-plus`) **and Usage Auto Resume**: Paseo API
    calls, file writes, network, redaction; then a pinned trial in the trial pod (steps inside it are the owner's).
 3. **Paseo Hub trial** on a scratch repository: a check on each new PR, an agent review of the owner's PRs, the
-   allowlist, the trigger types. Needs a GitHub App and a public HTTPS endpoint (home-ops PR, owner's consent).
+   allowlist, the trigger types; **whether Hub has a generic webhook trigger decides the alert path** (owner,
+   2026-12-16: no Discord exception before that is known). Needs a GitHub App and a public HTTPS endpoint (home-ops PR, owner's consent).
 4. **Good neighbour** (home-ops): a low priority class for agent pods, memory per daemon, a cap on idle agents.
 
 Still open from before:
