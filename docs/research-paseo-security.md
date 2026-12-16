@@ -166,7 +166,7 @@ read. An egress policy for agent pods (home-ops plan `cilium-observability-egres
 **Inferred:** pin the version in the image and update on purpose, with a look at new advisories. Do not follow nightly.
 Do not let the daemon update itself from the app (`daemon.manage`).
 
-## Proposed decisions for idea.md (need the owner)
+## Decisions (agreed by the owner on 2026-12-16, in idea.md)
 
 Revised after the owner's first reading (2026-12-16): the separate-daemon rule folds into the existing decision, and
 narrowing Paseo's agent tools is dropped because it limits the autonomy of principle 3.
