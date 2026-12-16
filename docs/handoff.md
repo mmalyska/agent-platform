@@ -22,8 +22,8 @@ is out because it serves Claude only.
 
 ## Waiting on the owner
 
-- **Merge PR #7** (this handoff).
-- **Choose the next step** (see below).
+- **Merge the PR of branch `docs/research-q3-q5-q8`** (research for questions 3, 5 and 8, and the `idea.md` changes).
+- **Review the trial-pod PR in home-ops** once it is drafted; merging it deploys through Argo CD.
 
 ## Current reading of the evaluation
 
