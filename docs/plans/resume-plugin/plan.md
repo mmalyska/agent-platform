@@ -110,7 +110,7 @@ T12 ─> T13            (independent of the plugin; before H03 so trial agents k
 T14                   (independent; any time)
 T19 ─> H05 ─> T20     (agent-platform goes public; before T16)
 T15, H05 ─> T16 ─> T17 ─> H04
-T18                   (independent; any time)
+T18, T21              (independent; any time)
 ```
 
 Suggested PRs (agent-platform): PR A = T01–T03 (scaffold, CI, config); PR B = T04–T11 (behaviour). Then one PR each for
