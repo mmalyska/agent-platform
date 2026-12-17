@@ -1,0 +1,22 @@
+{
+  "name": "platform-resume",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Paseo plugin: auto resume and continuity after subscription usage limits",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "files": ["paseo-plugin.json", "index.server.ts", "server/", "config/"],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test --test-reporter=spec \"server/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.21.5",
+    "@getpaseo/protocol": "0.21.5",
+    "@types/node": "^22.20.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "zod": "4.6.7"
+  }
+}

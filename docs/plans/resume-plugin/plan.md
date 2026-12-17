@@ -16,8 +16,8 @@ integrator: not applicable (solo)
 base_sha: 6e67d4a2919085e43dc02110d1c04356f77036d2
 branch: docs/resume-plugin-plan
 worktree: /workspaces/agent-platform/.worktrees/docs/resume-plugin-plan
-status: planned
-next_action: on the owner's go, T19 (public-readiness audit) and T01 (pin Paseo 0.21.5)
+status: in_progress (T19 and T01 complete; see handoff.md)
+next_action: T02 (CI) and T03 (config) on feat/resume-plugin-scaffold; the owner picks a licence before H05
 ```
 
 A build session works on branches `feat/resume-plugin-<suffix>` (agent-platform `AGENTS.md`, "Where a branch's state

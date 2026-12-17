@@ -1,0 +1,6 @@
+{
+  "id": "platform-resume",
+  "name": "Platform Resume",
+  "description": "Continues agents stopped by a subscription usage limit after the window renews: the same session within the cache hour, otherwise a fresh agent from the branch's state file",
+  "requirements": { "paseo": ">=0.21.5" }
+}
