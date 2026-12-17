@@ -19,7 +19,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T04 Limit detection
 - [x] T05 Coverage and gates
 - [x] T06 Job store
-- [ ] T07 Usage check
+- [x] T07 Usage check
 - [ ] T08 Continue or fresh, archive
 - [ ] T09 ntfy pushes
 - [ ] T10 Wiring
@@ -141,6 +141,10 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert the files.
 
 ## T07 — Usage check
+
+- Status: complete (2026-12-17): typecheck PASS (including a compile-time check that the SDK's `listUsage` result fits),
+  59 tests PASS. A provider is renewed when none of its windows is used up; while any is, the latest reset of the
+  used-up windows decides.
 
 - Files: `server/usage.ts`, `server/usage.test.ts`.
 - Change: at due time call `context.paseo` `listUsage`, select the report for the agent's provider, and decide
