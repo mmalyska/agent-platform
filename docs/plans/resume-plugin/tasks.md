@@ -20,7 +20,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T05 Coverage and gates
 - [x] T06 Job store
 - [x] T07 Usage check
-- [ ] T08 Continue or fresh, archive
+- [x] T08 Continue or fresh, archive
 - [ ] T09 ntfy pushes
 - [ ] T10 Wiring
 - [ ] T11 Plugin README and public-readiness check
@@ -158,6 +158,12 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert the files.
 
 ## T08 — Continue or fresh, archive
+
+- Status: complete (2026-12-17): typecheck PASS, 68 tests PASS. The creation call carries an idempotency key per stop.
+  The fresh agent copies provider/model, mode, thinking option and provider options; tool policy, system prompt and MCP
+  servers are not on the agent snapshot and are not copied (Paseo's own defaults and other plugins' hooks apply). The
+  remote URL is reduced to `owner/repo`, so a token in it never reaches the prompt. Waiting for the first turn before
+  archiving is wired in T10. To check in the trial: that the snapshot's `model` is the ID Paseo expects after `provider/`.
 
 - Files: `server/resume.ts`, `server/prompt.ts` and their tests.
 - Change: if the stopped turn ended less than the cache window ago, `agent.send(<continue prompt>)`. Otherwise create a
