@@ -91,6 +91,11 @@ limit there is a budget stop, not a window that renews.
     ntfy topic. Read at plugin start. Settings drift detection (decision 2026-12-16) covers it.
 13. **Source in this repository** (`plugins/<name>/`), scaffolded with `paseo plugin init --server-only`, with unit
     tests run in CI, and installed from a root-owned directory in the image (decision 2026-12-16).
+14. **Archive the superseded agent** (owner's decision 2026-12-17). After a fresh start, once the fresh agent's first
+    turn has started, the plugin archives the old agent (`agent.archive()`, a soft delete: it stays listed with
+    `paseo ls -a`, and the CLI's transcript stays on disk). Both agents name each other in their metadata. If the fresh
+    agent fails to start, the old agent stays open and the owner gets a push. Archiving cascades to the old agent's
+    children (read, `public-docs/sdk/agents.md`); the fresh agent re-creates what it needs.
 
 ### Gates
 
@@ -118,6 +123,13 @@ retrying with backoff. It never resumes without a positive check.
 - Writing the state file from the plugin, or a summary agent: the agent keeps it current (owner's decision).
 - Starting new work when the quota is low (principle 10, quota-aware queuing): a separate piece of the platform.
 - Retrying overload or server errors (5xx): different failure, different cadence.
+- **Next version: continuity beyond usage limits** (owner's decision 2026-12-17: later, not v1). Each reuses the
+  state file and fresh-start path: (a) a checkpoint before the cache hour, one cheap message to an agent idle about
+  50 minutes with work since its last checkpoint, asking it to update and push its state file (not possible while a
+  permission prompt is pending); (b) a push when an agent's cache hour has passed, with one action to start fresh
+  instead of paying the full reread (Paseo has no hook on an incoming message, so the plugin cannot redirect the
+  owner's own message); (c) a handover at about 80% context use (`lastUsage`), a checkpoint and then a fresh agent
+  instead of the CLI's compaction.
 
 ## Decisions
 
@@ -132,6 +144,9 @@ retrying with backoff. It never resumes without a positive check.
   depends on them already. This replaces Q1's advice to avoid that endpoint, for this use only.
 - 2026-12-17: the agent keeps its state file current while it works; the plugin only reads.
 - 2026-12-17: the state file follows each repository's convention; a pointer written by the agent names it.
+- 2026-12-17: after a fresh start the plugin archives the old agent, once the fresh agent's first turn has started
+  (Must have 14).
+- 2026-12-17: v1 handles usage limits only; the other continuity triggers are the next version (Out of scope).
 - 2026-12-17: coverage as in Must have 9 and 10, switchable in a config file and per agent; a settings screen later if
   wanted.
 
@@ -140,9 +155,6 @@ retrying with backoff. It never resumes without a positive check.
 - **Pointer as a file.** A one-line file `.agent-state` at the worktree root holding a repository-relative path,
   ignored by git through the global gitignore in dotfiles. Metadata set by the agent through its Paseo tools would
   also work, if those tools can set an agent's own metadata (not checked); the file works with any tool.
-- **The old agent after a fresh start** stays open, marked in its metadata with the new agent's ID, and the new agent's
-  metadata names the old one. The owner archives old agents. Archiving it automatically saves a step but hides the
-  transcript from the list.
 - **Plugin ID and name:** `platform-resume`.
 - **`required: true`** in the daemon config, so a daemon without the plugin refuses to start rather than silently not
   resuming.
