@@ -24,8 +24,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T09 ntfy pushes
 - [x] T10 Wiring
 - [x] T11 Plugin README and public-readiness check
-- [ ] T12 Work-state skill (claude-plugins)
-- [ ] T13 Global instruction and plugin pin (dotfiles)
+- [x] T12 Work-state skill (claude-plugins)
+- [x] T13 Global instruction and plugin pin (dotfiles)
 - [ ] T14 State line in each repository's `AGENTS.md`
 - [ ] H02 Install in the trial pod
 - [ ] H03 Observe a real limit stop
@@ -37,7 +37,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [ ] T17 Trial pod from the image, plugin required (home-ops)
 - [ ] H04 Merge and verify T17
 - [ ] T18 Egress note
-- [ ] T21 Push rule in home-ops
+- [x] T21 Push rule in home-ops
 
 ## H01 — Paseo version in the trial pod
 
@@ -231,7 +231,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T12 — Work-state skill (claude-plugins)
 
-- Status: review (2026-12-17): skill written on claude-plugins branch `feat/work-state-skill` (commit `ffc511a`),
+- Status: complete (2026-12-17, mmalyska/claude-plugins#48, tag `ai-workflow-v0.1.6`). Was: skill written on claude-plugins branch `feat/work-state-skill` (commit `ffc511a`),
   development-lifecycle 1.3.0 → 1.4.0; `python3 -B -m unittest discover -s tests` PASS (100 tests, 3 skipped), hook tests
   PASS (100), `scripts/check_version_bump.py origin/main` PASS. Done when its PR is merged and tagged.
 - Owner decision (2026-12-17): agents may push their own work branch to keep state safe (never the default branch,
@@ -250,6 +250,10 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T13 — Global instruction and plugin pin (dotfiles)
 
+- Status: complete (2026-12-17, mmalyska/dotfiles#39): push rule and state-file convention in
+  `home/.chezmoitemplates/workspace-agents.md` (the generated `/workspaces/AGENTS.md`), pin `ai-workflow-v0.1.6`;
+  `tests/ai/run.sh` 25 PASS. Workspaces pick it up at their next `chezmoi apply`.
+
 - Files: `home/AGENTS.md`, `home/.chezmoidata/ai-workflow.yaml` (pins the claude-plugins `ai-workflow-vX.Y.Z`
   revision; Renovate may already propose the bump), tests if a golden file changes.
 - Change: one line: keep the branch's state file current and pushed (skill `work-state`); change "Push and open PRs only
@@ -262,6 +266,13 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert.
 
 ## T14 — State line in each repository's `AGENTS.md`
+
+- Status: in_progress (2026-12-17). Owner: create a minimal `AGENTS.md` where a repository has none. Branches pushed:
+  home-ops `docs/agents-state-line` (line in "Plans": the plan whose `plan.md` names the branch), containers
+  `docs/agents-state-line` (new "Work state" section, `.plans/<slug>/`), dotfiles `docs/agents-md` (new `AGENTS.md`,
+  `docs/plans/<slug>/`, inventory updated for dotfiles and claude-plugins), claude-plugins `docs/agents-md` (new
+  `AGENTS.md`). talos-jetson-orin waits for the owner: its fork `main` mirrors upstream (0 ahead), so a file there would
+  ride along in upstream PRs cut from it.
 
 - Files: `AGENTS.md` in home-ops, containers, talos-jetson-orin (if it gets one), dotfiles and claude-plugins (both
   have none: create a minimal one or put the line in their `README.md`, owner's choice at that PR).
@@ -369,6 +380,9 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Done: the owner reports both; the build session records them in the handoff and marks the plan done.
 
 ## T21 — Push rule in home-ops
+
+- Status: complete (2026-12-17, mmalyska/home-ops#6770). Also removed the references to the instruction tests and CI job
+  that home-ops dropped in #6073.
 
 - Files: home-ops `AGENTS.md` (Permissions and Consent table), `.agents/policy/permissions.md`, `.claude/settings.json`,
   and the `.agents` instruction tests if they pin the table.
