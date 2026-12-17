@@ -90,7 +90,7 @@ export function createNotifier(options: NotifierOptions): Notify {
     const r = render(event);
     const title = `platform-resume - ${subject}: ${r.what}`;
     if (!options.url || !options.token) {
-      log(`platform-resume: no ntfy URL or token; would push "${title}"`);
+      log(`no ntfy URL or token; would push "${title}"`);
       return;
     }
     try {
@@ -106,9 +106,9 @@ export function createNotifier(options: NotifierOptions): Notify {
         redirect: "error",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (!response.ok) log(`platform-resume: ntfy answered ${response.status} for "${title}"`);
+      if (!response.ok) log(`ntfy answered ${response.status} for "${title}"`);
     } catch (error) {
-      log(`platform-resume: ntfy push failed for "${title}": ${(error as Error).name}`);
+      log(`ntfy push failed for "${title}": ${(error as Error).name}`);
     }
   };
 }

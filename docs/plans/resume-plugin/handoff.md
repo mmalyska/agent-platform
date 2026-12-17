@@ -4,19 +4,37 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-- PR B (#19) merged 2026-12-17: the plugin's behaviour (T04–T11) is on `main`.
-- **T12 in review:** claude-plugins branch `feat/work-state-skill` (`ffc511a`), skill `work-state`,
-  development-lifecycle 1.4.0, all repository checks PASS. Done when merged and tagged.
-- **Owner decision 2026-12-17:** agents may push their own work branch to keep state safe (never the default branch,
-  never force, no PR without the owner's word); a repository's own rules win until changed. Recorded in `idea.md` and
-  agent-platform `AGENTS.md`; T13 carries it into the global instructions; new T21 changes home-ops.
-- Next: T13 (dotfiles, after T12 is tagged), T21 (home-ops), T14 (`AGENTS.md` lines); **H02, the owner's step:**
-  install the plugin in the trial pod, not required (commands in `plugins/platform-resume/README.md`).
-- To check in the trial (H03), beyond the success criteria:
-  - the snapshot's `model` is the ID Paseo expects after `provider/` (T08);
-  - the real Claude and Codex limit notices, which become fixtures in T15;
-  - that hooks arrive soon after a restart, so the timer gets its client.
-- H05 can go ahead when the owner wants (see the T19 findings below).
+- The plugin runs in the trial pod (H02, not required) and handled a real limit stop end to end (H03, 2026-12-17).
+- T15 on `feat/resume-plugin-trial`: trial results below, and every decision is now logged.
+- Next:
+  - **T16:** Paseo, `agent-ntfy` and the plugin in `dev-workstation`. Needs H05 first: agent-platform must be public,
+    because the public image copies the plugin from it.
+  - **T17:** the trial pod uses the image, with the plugin required. Then **T18** (egress note).
+  - **Open checks for a later limit stop:** the fresh-agent path (a stop older than 55 minutes at the reset), Codex,
+    the snapshot's `model` value after `provider/`, and the real limit notice as a fixture.
+
+## Trial results (H03, 2026-12-17)
+
+Plugin started 14:02:03 UTC (`Loading plugin`, `Plugin ready`). A Claude chat stopped on its usage limit shortly after.
+
+| Success criterion (spec) | Result | Evidence |
+|---|---|---|
+| A limit stop is recorded and pushed | PASS | The owner received the "usage limit" push |
+| The window's renewal is checked before acting | PASS | Resume only after the reset; no resume before it |
+| Within the cache window the same session continues | PASS | "continued" push; `state.json` `resumes` has one entry for agent `5e72da65…` at 14:12:03.669Z, attempt 1, and no `handovers` (a fresh start would have left one) |
+| Resumed within 10 minutes of the renewal | PASS | 14:12:03 is the plugin's 60-second tick after start; `jobs` empty afterwards |
+| Jobs survive a restart, never sent twice | NOT RUN in the trial | Unit tests only |
+| A fresh agent after the cache window, old one archived | NOT RUN in the trial | The stop was less than 55 minutes old at the reset; unit tests only |
+| Codex stops | NOT RUN in the trial | Only a Claude chat was used |
+| Gates cancel with a push | NOT RUN in the trial | The owner did not write during the wait; unit tests only |
+
+**Finding, fixed in T15:** `paseo plugin logs platform-resume` showed only Paseo's two start lines. The plugin pushed on
+every step but logged only when it ignored an agent or something failed, so a successful run left no trace in the log
+(the README claimed otherwise). Every decision is now logged with the agent ID: start-up counts, stop recorded with its
+reset and next check, usage not renewed or unknown, cancelled with reason, continued, fresh agent started or failed,
+old agent archived.
+
+**Still wanted:** the limit notice exactly as Claude showed it, as a test fixture.
 
 ## Constraints found while building
 

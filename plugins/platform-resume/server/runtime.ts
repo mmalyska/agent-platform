@@ -55,7 +55,7 @@ export function createRuntime(options: RuntimeOptions) {
     try {
       return await api!.agent(agentId);
     } catch (error) {
-      log(`platform-resume: refresh of ${agentId} failed: ${(error as Error).message}`);
+      log(`refresh of ${agentId} failed: ${(error as Error).message}`);
       throw error;
     }
   }
@@ -79,11 +79,12 @@ export function createRuntime(options: RuntimeOptions) {
     const coverage = decideCoverage(view, config, options.envFor(snap.id));
     const name = subject(snap.title, snap.id);
     if (coverage.action === "report") {
+      log(`${snap.id} stopped on a limit; schedule run, reported only`);
       await notify(name, { kind: "scheduled-cut", scheduleId: snap.labels[SCHEDULE_LABEL] ?? null });
       return;
     }
     if (coverage.action === "ignore") {
-      log(`platform-resume: ${snap.id} stopped on a limit, not covered (${coverage.reason})`);
+      log(`${snap.id} stopped on a limit, not covered (${coverage.reason})`);
       return;
     }
     // A stop right after one of our resumes, with no message from the owner since, continues that chain.
@@ -93,6 +94,7 @@ export function createRuntime(options: RuntimeOptions) {
       (snap.lastUserMessageAt === null || Date.parse(snap.lastUserMessageAt) <= Date.parse(last.at) + CHAIN_TOLERANCE_MS);
     const attempts = chained ? last!.attempts : 0;
     if (attempts >= config.caps.perStop) {
+      log(`${snap.id} stopped on a limit; not resumed (cap-per-stop, ${attempts} attempts)`);
       await notify(name, { kind: "cancelled", reason: "cap-per-stop" });
       return;
     }
@@ -116,6 +118,7 @@ export function createRuntime(options: RuntimeOptions) {
       state: "waiting",
     };
     await store.put(job);
+    log(`${snap.id} stopped on a limit (${snap.provider}); reset ${job.resetAt ?? "not stated"}, next check ${job.dueAt}, attempt ${attempts + 1}`);
     await notify(name, { kind: "limit-seen", dueAt: job.dueAt, resetStated: stop.resetAt !== null });
   }
 
@@ -130,9 +133,9 @@ export function createRuntime(options: RuntimeOptions) {
   async function finishHandover(handover: NonNullable<ReturnType<Store["handover"]>>): Promise<void> {
     try {
       await completeHandover(deps(), handover);
-      log(`platform-resume: archived ${handover.oldAgentId}, continued by ${handover.newAgentId}`);
+      log(`archived ${handover.oldAgentId}, continued by ${handover.newAgentId}`);
     } catch (error) {
-      log(`platform-resume: archiving ${handover.oldAgentId} failed: ${(error as Error).message}`);
+      log(`archiving ${handover.oldAgentId} failed: ${(error as Error).message}`);
     }
     await store.removeHandover(handover.newAgentId);
   }
@@ -149,6 +152,7 @@ export function createRuntime(options: RuntimeOptions) {
       { config, env: options.envFor(job.agentId), resumesInLastDay: store.resumesInLastDay(job.agentId) },
     );
     if (!gate.pass) {
+      log(`${job.agentId} not resumed (${gate.reason})`);
       await store.remove(job.agentId);
       await notify(name, { kind: "cancelled", reason: gate.reason });
       return;
@@ -157,6 +161,9 @@ export function createRuntime(options: RuntimeOptions) {
     if (verdict.kind !== "renewed") {
       const { job: next, pushFailure } = reschedule(job, verdict, at, config);
       await store.put(next);
+      log(
+        `${job.agentId}: usage ${verdict.kind === "unknown" ? `unknown (${verdict.reason}${verdict.detail ? `: ${verdict.detail}` : ""})` : `not renewed (${verdict.windows.join(", ")})`}; next check ${next.dueAt}`,
+      );
       if (pushFailure) {
         await notify(name, {
           kind: "usage-failing",
@@ -174,10 +181,11 @@ export function createRuntime(options: RuntimeOptions) {
       } catch (error) {
         const { job: next } = reschedule(claimed, { kind: "unknown", reason: "call-failed", detail: (error as Error).message }, at, config);
         await store.put(next);
-        log(`platform-resume: sending to ${claimed.agentId} failed: ${(error as Error).message}`);
+        log(`sending to ${claimed.agentId} failed: ${(error as Error).message}`);
         return;
       }
       await store.finishResume(claimed.agentId, claimed.attempts);
+      log(`${claimed.agentId}: window renewed; continued the same session`);
       await notify(name, { kind: "continued" });
       return;
     }
@@ -185,12 +193,14 @@ export function createRuntime(options: RuntimeOptions) {
     try {
       ({ newAgentId } = await startFresh(deps(), claimed, config));
     } catch (error) {
+      log(`${claimed.agentId}: fresh agent failed to start: ${(error as Error).message}`);
       await store.remove(claimed.agentId);
       await notify(name, { kind: "fresh-failed", error: (error as Error).message.slice(0, 200) });
       return;
     }
     await store.putHandover({ oldAgentId: claimed.agentId, newAgentId, createdAt: at.toISOString() });
     await store.finishResume(claimed.agentId, claimed.attempts, newAgentId);
+    log(`${claimed.agentId}: window renewed after the cache window; fresh agent ${newAgentId} started`);
     await notify(name, { kind: "fresh-started", newAgentId });
   }
 
@@ -204,6 +214,7 @@ export function createRuntime(options: RuntimeOptions) {
         await finishHandover(handover);
       } else if (!fresh || fresh.archivedAt || age > HANDOVER_TIMEOUT_MS) {
         await store.removeHandover(handover.newAgentId);
+        log(`fresh agent ${handover.newAgentId} did not start; ${handover.oldAgentId} stays open`);
         await notify(subject(null, handover.oldAgentId), {
           kind: "fresh-failed",
           error: `the fresh agent ${handover.newAgentId} did not start its first turn; the old agent stays open`,
@@ -222,7 +233,7 @@ export function createRuntime(options: RuntimeOptions) {
         try {
           await deliver(job);
         } catch (error) {
-          log(`platform-resume: delivery for ${job.agentId} failed: ${(error as Error).message}`);
+          log(`delivery for ${job.agentId} failed: ${(error as Error).message}`);
         }
       }
       await sweepHandovers();
@@ -234,6 +245,7 @@ export function createRuntime(options: RuntimeOptions) {
   /** At plugin start: load the store and report jobs a crash left uncertain (never resent). */
   async function recover(): Promise<void> {
     const { uncertain } = await store.load();
+    log(`started: ${store.jobs().length} waiting jobs, ${store.handovers().length} handovers, ${uncertain.length} uncertain`);
     for (const job of uncertain) await notify(subject(job.title, job.agentId), { kind: "uncertain" });
   }
 

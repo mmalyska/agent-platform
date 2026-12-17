@@ -26,9 +26,9 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T11 Plugin README and public-readiness check
 - [x] T12 Work-state skill (claude-plugins)
 - [x] T13 Global instruction and plugin pin (dotfiles)
-- [ ] T14 State line in each repository's `AGENTS.md`
+- [x] T14 State line in each repository's `AGENTS.md`
 - [x] H02 Install in the trial pod
-- [ ] H03 Observe a real limit stop
+- [x] H03 Observe a real limit stop
 - [ ] T15 Trial results and fixes
 - [x] T19 Public-readiness audit of agent-platform
 - [ ] H05 Make agent-platform public
@@ -267,7 +267,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T14 — State line in each repository's `AGENTS.md`
 
-- Status: in_progress (2026-12-17). Owner: create a minimal `AGENTS.md` where a repository has none. Branches pushed:
+- Status: complete (2026-12-17): home-ops#6771, containers#854, dotfiles#40, claude-plugins#49. Owner: create a minimal
+  `AGENTS.md` where a repository has none. Branches pushed:
   home-ops `docs/agents-state-line` (line in "Plans": the plan whose `plan.md` names the branch), containers
   `docs/agents-state-line` (new "Work state" section, `.plans/<slug>/`), dotfiles `docs/agents-md` (new `AGENTS.md`,
   `docs/plans/<slug>/`, inventory updated for dotfiles and claude-plugins), claude-plugins `docs/agents-md` (new
@@ -301,6 +302,9 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## H03 — Observe a real limit stop
 
+- Status: complete (2026-12-17, owner; results in [handoff.md](handoff.md), "Trial results"). A Claude chat reached its
+  limit, the "usage limit" push arrived, and after the reset the same session continued with a "continued" push.
+
 - Owner: **owner**.
 - Steps: work with one Claude agent (and later one Codex agent) on a scratch task until a usage limit stops it, or
   wait for one in normal work. Keep the pushes. After the reset, check that the plugin continued or started fresh as
@@ -309,6 +313,9 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Done: the owner sends the pushes and `paseo plugin logs platform-resume` around the stop and the resume.
 
 ## T15 — Trial results and fixes
+
+- Status: review (2026-12-17): results recorded; fix: the plugin logged nothing on the success path, so every decision
+  now leaves a log line (87 tests PASS). The real limit notice as a fixture waits for the owner to copy it from the chat.
 
 - Files: `docs/plans/resume-plugin/handoff.md` (results), fixtures from the real stop (redacted), fixes in
   `plugins/platform-resume/**`.

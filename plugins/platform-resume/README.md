@@ -81,7 +81,9 @@ stops the plugin, with the reason in `paseo plugin logs platform-resume`.
 - State: `$PASEO_HOME/plugin-data/platform-resume/state.json` (default `~/.paseo`), mode `0600`.
 - A job is saved as `sending` before anything is sent. If the daemon stops at that moment, the job is reported as
   "resume uncertain" at the next start and never sent again.
-- Logs hold agent IDs and decisions, never prompts, tokens or file contents.
+- `paseo plugin logs platform-resume` shows one line per decision, with the agent ID: start-up counts, stop recorded
+  (reset, next check, attempt), usage not renewed or unknown, cancelled with reason, continued, fresh agent started or
+  failed, old agent archived. Never prompts, tokens or file contents.
 
 ## Turn it off
 
