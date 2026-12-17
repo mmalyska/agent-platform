@@ -1,8 +1,8 @@
 # Paseo plugin for auto resume and continuity: spec
 
 **Date:** 2026-12-17
-**Status:** Draft. The owner settled the open points of the audit's "Decision" section on 2026-12-17, and the
-verification pass is recorded at the end. The spec waits for the owner's acceptance before a plan starts.
+**Status:** Accepted by the owner on 2026-12-17, with the proposals below. The verification pass is recorded at the
+end. Next: the plan.
 **Profile:** deep (a new automation that acts as the owner and spans this repository, the image and home-ops).
 **Topology:** solo.
 
@@ -154,7 +154,7 @@ retrying with backoff. It never resumes without a positive check.
 - 2026-12-17: coverage as in Must have 9 and 10, switchable in a config file and per agent; a settings screen later if
   wanted.
 
-### Proposed, not yet confirmed
+### Accepted with the spec (2026-12-17; proposed by the author)
 
 - **Plugin ID and name:** `platform-resume`.
 - **`required: true`** in the daemon config, so a daemon without the plugin refuses to start rather than silently not
@@ -216,8 +216,6 @@ retrying with backoff. It never resumes without a positive check.
 - [ ] Still unclear: whether a stopped Claude or Codex turn reaches `agent.turn.after` as `failed` or as `completed`
       with a notice. Either way detection reads the timeline; the fixtures for the tests need real samples, from the
       trial pod logs or the reference plugin's fixtures.
-- [ ] Still unclear: whether the owner accepts the proposals above. Each one, if rejected, changes only its own item
-      (ID, `required`, defaults, push path).
 
 ## Verification pass (local, by the author; not an independent review)
 
