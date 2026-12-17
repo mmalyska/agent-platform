@@ -23,7 +23,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T08 Continue or fresh, archive
 - [x] T09 ntfy pushes
 - [x] T10 Wiring
-- [ ] T11 Plugin README and public-readiness check
+- [x] T11 Plugin README and public-readiness check
 - [ ] T12 Work-state skill (claude-plugins)
 - [ ] T13 Global instruction and plugin pin (dotfiles)
 - [ ] T14 State line in each repository's `AGENTS.md`
@@ -214,6 +214,10 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert the files.
 
 ## T11 — Plugin README and public-readiness check
+
+- Status: complete (2026-12-17): README written; run-time imports checked (only `zod`, `node:*` and the plugin's own
+  modules); gitleaks over the plugin tree clean; URL hosts, emails and UUIDs in `plugins/` and `docs/` are public, test
+  fixtures or lockfile package metadata; no private repository names.
 
 - Files: `plugins/platform-resume/README.md`, `docs/README.md` (plugins row), `docs/handoff.md`, this file.
 - Change: what it does, config keys, install from a directory, enable, logs (`paseo plugin logs platform-resume`),

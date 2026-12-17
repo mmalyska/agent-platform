@@ -23,4 +23,4 @@
 
 | Folder | Work | Status |
 |---|---|---|
-| [resume-plugin/](plans/resume-plugin/) | Our own Paseo plugin for auto resume and continuity | Spec accepted 2026-12-17; [plan](plans/resume-plugin/plan.md) and [tasks](plans/resume-plugin/tasks.md) drafted, waiting for the owner |
+| [resume-plugin/](plans/resume-plugin/) | Our own Paseo plugin for auto resume and continuity | Building: plugin in [plugins/platform-resume](../plugins/platform-resume/README.md); state in [handoff](plans/resume-plugin/handoff.md) and [tasks](plans/resume-plugin/tasks.md) |
