@@ -24,7 +24,8 @@ idea, research, specs and plans, and later the platform's own code (for example 
 
 - Work in a linked worktree (`git worktree add .worktrees/<type>/<slug> -b <type>/<slug> origin/main`); the
   `git-workflows` hook blocks writes in the primary checkout.
-- Push and open PRs only when the owner asks. No AI attribution. Commits are SSH-signed and show as Verified.
+- You may push your own work branch to keep its state safe (never `main`, never force). Open PRs only when the owner
+  asks. No AI attribution. Commits are SSH-signed and show as Verified.
 - After a PR is merged: remove its worktree and branch, `git pull --ff-only` on `main`.
 - Record decisions in `docs/idea.md` (Decisions table) only after the owner agrees. Research proposes, `idea.md`
   decides; a spec records the decisions for its own work.

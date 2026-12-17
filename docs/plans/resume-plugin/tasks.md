@@ -37,6 +37,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [ ] T17 Trial pod from the image, plugin required (home-ops)
 - [ ] H04 Merge and verify T17
 - [ ] T18 Egress note
+- [ ] T21 Push rule in home-ops
 
 ## H01 — Paseo version in the trial pod
 
@@ -230,6 +231,12 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T12 — Work-state skill (claude-plugins)
 
+- Status: review (2026-12-17): skill written on claude-plugins branch `feat/work-state-skill` (commit `ffc511a`),
+  development-lifecycle 1.3.0 → 1.4.0; `python3 -B -m unittest discover -s tests` PASS (100 tests, 3 skipped), hook tests
+  PASS (100), `scripts/check_version_bump.py origin/main` PASS. Done when its PR is merged and tagged.
+- Owner decision (2026-12-17): agents may push their own work branch to keep state safe (never the default branch,
+  never force, no PR without the owner's word); a repository's own rules win until changed. Recorded in `idea.md`.
+
 - Files: `plugins/development-lifecycle/skills/work-state/SKILL.md`, the plugin's manifests (version bump by
   `scripts/bump_version.py development-lifecycle minor`), fixtures it refreshes.
 - Change: a skill for both CLIs. Find the branch's state file through the repository's `AGENTS.md` line; keep it
@@ -245,8 +252,10 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 - Files: `home/AGENTS.md`, `home/.chezmoidata/ai-workflow.yaml` (pins the claude-plugins `ai-workflow-vX.Y.Z`
   revision; Renovate may already propose the bump), tests if a golden file changes.
-- Change: one line: keep the branch's state file current and pushed (skill `work-state`); accept the T12 version per
-  the release sequence in claude-plugins `docs/workflow/compatibility.md`.
+- Change: one line: keep the branch's state file current and pushed (skill `work-state`); change "Push and open PRs only
+  when the owner asks" in `home/.chezmoitemplates/workspace-agents.md` (and `home/AGENTS.md` if it says the same) to the
+  owner's 2026-12-17 rule: pushing your own work branch is allowed, never the default branch or force, PRs only on the
+  owner's word; accept the T12 version per the release sequence in claude-plugins `docs/workflow/compatibility.md`.
 - Dependencies: T12. Read dotfiles `docs/remote-workspace.md` first.
 - Checks: `bash tests/ai/run.sh`; no private names (public repository).
 - Done: PR merged; after `chezmoi apply`, the line is in `~/AGENTS.md` (owner applies in pods that use dotfiles).
@@ -358,6 +367,19 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Owner: **owner**. Merge, sync if needed, then in the pod: `paseo plugin ls` shows `platform-resume` running and
   required; the "daemon started" push arrives.
 - Done: the owner reports both; the build session records them in the handoff and marks the plan done.
+
+## T21 — Push rule in home-ops
+
+- Files: home-ops `AGENTS.md` (Permissions and Consent table), `.agents/policy/permissions.md`, `.claude/settings.json`,
+  and the `.agents` instruction tests if they pin the table.
+- Change: split DELIVERY so that `git push` of the agent's own work branch (not `main`, no force) is allowed without
+  asking, as the owner decided on 2026-12-17; PR creation and comments stay on instruction. Read home-ops `AGENTS.md`
+  and `.agents/README.md` first; keep `.claude/settings.json` and `permissions.md` in step.
+- Dependencies: none. Hermes and other non-interactive runs keep their own, stricter rules.
+- Checks: home-ops instruction tests, prettier, markdownlint; a dry read that `git push origin HEAD` on a feature branch
+  matches the new allow rule and `git push origin main` or `--force` does not.
+- Done: PR merged by the owner.
+- Rollback: revert.
 
 ## T18 — Egress note
 

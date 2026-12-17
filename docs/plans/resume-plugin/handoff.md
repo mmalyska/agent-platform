@@ -4,17 +4,19 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-- PR A (#18) merged 2026-12-17. PR B (T04–T11) on `feat/resume-plugin-behaviour` (worktree
-  `.worktrees/feat/resume-plugin-behaviour`), from `main` at `6dcd4c6`: the plugin's whole behaviour, 85 tests.
-- Next after PR B merges:
-  - **H02, the owner's step:** install it in the trial pod, not required. Commands in `plugins/platform-resume/README.md`.
-  - **T12 and T13**, so that trial agents keep state files.
-  - **T14:** the state-file line in the other repositories.
+- PR B (#19) merged 2026-12-17: the plugin's behaviour (T04–T11) is on `main`.
+- **T12 in review:** claude-plugins branch `feat/work-state-skill` (`ffc511a`), skill `work-state`,
+  development-lifecycle 1.4.0, all repository checks PASS. Done when merged and tagged.
+- **Owner decision 2026-12-17:** agents may push their own work branch to keep state safe (never the default branch,
+  never force, no PR without the owner's word); a repository's own rules win until changed. Recorded in `idea.md` and
+  agent-platform `AGENTS.md`; T13 carries it into the global instructions; new T21 changes home-ops.
+- Next: T13 (dotfiles, after T12 is tagged), T21 (home-ops), T14 (`AGENTS.md` lines); **H02, the owner's step:**
+  install the plugin in the trial pod, not required (commands in `plugins/platform-resume/README.md`).
 - To check in the trial (H03), beyond the success criteria:
   - the snapshot's `model` is the ID Paseo expects after `provider/` (T08);
   - the real Claude and Codex limit notices, which become fixtures in T15;
   - that hooks arrive soon after a restart, so the timer gets its client.
-- H05 still waits for the owner's judgement on what the documents reveal (T19, point 2).
+- H05 can go ahead when the owner wants (see the T19 findings below).
 
 ## Constraints found while building
 
