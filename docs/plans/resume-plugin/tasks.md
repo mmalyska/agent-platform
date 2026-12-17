@@ -29,9 +29,9 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T14 State line in each repository's `AGENTS.md`
 - [x] H02 Install in the trial pod
 - [x] H03 Observe a real limit stop
-- [ ] T15 Trial results and fixes
+- [x] T15 Trial results and fixes
 - [x] T19 Public-readiness audit of agent-platform
-- [ ] H05 Make agent-platform public
+- [x] H05 Make agent-platform public
 - [ ] T20 New-repository requirements for agent-platform
 - [ ] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 - [ ] T17 Trial pod from the image, plugin required (home-ops)
@@ -314,7 +314,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T15 — Trial results and fixes
 
-- Status: review (2026-12-17): results recorded; fix: the plugin logged nothing on the success path, so every decision
+- Status: complete (2026-12-17, PR #22): results recorded; fix: the plugin logged nothing on the success path, so every decision
   now leaves a log line; the real Claude notice from the trial is a test (88 tests PASS).
 
 - Files: `docs/plans/resume-plugin/handoff.md` (results), fixtures from the real stop (redacted), fixes in
@@ -340,6 +340,9 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert fixes.
 
 ## H05 — Make agent-platform public
+
+- Status: complete (2026-12-17): `gh repo view` prints `PUBLIC`; an anonymous raw fetch answers 200; GitHub detects
+  the licence as MIT; no forks.
 
 - Owner: **owner**. After T19: Settings → General → Change visibility → Public (or `gh repo edit mmalyska/agent-platform
   --visibility public --accept-visibility-change-consequences`). Outward-facing and hard to undo (forks and caches may
