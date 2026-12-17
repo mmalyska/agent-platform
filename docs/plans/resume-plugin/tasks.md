@@ -13,7 +13,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 ## Progress
 
 - [x] H01 Paseo version in the trial pod
-- [ ] T01 Scaffold the plugin
+- [x] T01 Scaffold the plugin
 - [ ] T02 CI for the plugin
 - [ ] T03 Config
 - [ ] T04 Limit detection
@@ -30,7 +30,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [ ] H02 Install in the trial pod
 - [ ] H03 Observe a real limit stop
 - [ ] T15 Trial results and fixes
-- [ ] T19 Public-readiness audit of agent-platform
+- [x] T19 Public-readiness audit of agent-platform
 - [ ] H05 Make agent-platform public
 - [ ] T20 New-repository requirements for agent-platform
 - [ ] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
@@ -47,6 +47,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Done: T01 pins 0.21.5.
 
 ## T01 — Scaffold the plugin
+
+- Status: complete (2026-12-17; evidence in [handoff.md](handoff.md)).
 
 - Files: `plugins/platform-resume/{paseo-plugin.json,package.json,package-lock.json,tsconfig.json,.gitignore,index.server.ts,server/.gitkeep}`.
 - Change: a server-only project in the layout `paseo plugin init --server-only` produces, written by hand (Paseo is not
@@ -250,6 +252,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert fixes.
 
 ## T19 — Public-readiness audit of agent-platform
+
+- Status: complete (2026-12-17; findings in [handoff.md](handoff.md); licence and exposure judgement wait for the owner).
 
 - Files: findings in `docs/plans/resume-plugin/handoff.md`; fixes anywhere in the tree.
 - Change: scan the working tree **and the full git history** for the private domain, hostnames, IP addresses,
