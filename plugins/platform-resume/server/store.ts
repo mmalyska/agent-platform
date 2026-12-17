@@ -177,12 +177,12 @@ export function createStore(path = defaultStorePath(), options: StoreOptions = {
      * Ends a claimed job after a resume was sent and records it, for the daily cap and the per-stop chain. A fresh
      * agent gets the same record, so a new limit stop on it continues the old agent's chain instead of starting at 0.
      */
-    finishResume(agentId: string, freshAgentId?: string): Promise<Resume> {
+    finishResume(agentId: string, attemptsBefore: number, freshAgentId?: string): Promise<Resume> {
       return serialize(async () => {
-        const job = state.jobs.get(agentId);
-        state.jobs.delete(agentId);
+        // Only the claimed job ends here: a new stop recorded while the resume was being sent stays.
+        if (state.jobs.get(agentId)?.state === "sending") state.jobs.delete(agentId);
         const at = now().toISOString();
-        const resume: Resume = { agentId, at, attempts: (job?.attempts ?? 0) + 1 };
+        const resume: Resume = { agentId, at, attempts: attemptsBefore + 1 };
         state.resumes.push(resume);
         if (freshAgentId) state.resumes.push({ ...resume, agentId: freshAgentId });
         await persist();

@@ -177,7 +177,7 @@ export function createRuntime(options: RuntimeOptions) {
         log(`platform-resume: sending to ${claimed.agentId} failed: ${(error as Error).message}`);
         return;
       }
-      await store.finishResume(claimed.agentId);
+      await store.finishResume(claimed.agentId, claimed.attempts);
       await notify(name, { kind: "continued" });
       return;
     }
@@ -190,7 +190,7 @@ export function createRuntime(options: RuntimeOptions) {
       return;
     }
     await store.putHandover({ oldAgentId: claimed.agentId, newAgentId, createdAt: at.toISOString() });
-    await store.finishResume(claimed.agentId, newAgentId);
+    await store.finishResume(claimed.agentId, claimed.attempts, newAgentId);
     await notify(name, { kind: "fresh-started", newAgentId });
   }
 

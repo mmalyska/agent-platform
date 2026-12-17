@@ -5,7 +5,7 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 ## Where it stands
 
 - PR A (#18) merged 2026-12-17. PR B (T04–T11) on `feat/resume-plugin-behaviour` (worktree
-  `.worktrees/feat/resume-plugin-behaviour`), from `main` at `6dcd4c6`: the plugin's whole behaviour, 84 tests.
+  `.worktrees/feat/resume-plugin-behaviour`), from `main` at `6dcd4c6`: the plugin's whole behaviour, 85 tests.
 - Next after PR B merges:
   - **H02, the owner's step:** install it in the trial pod, not required. Commands in `plugins/platform-resume/README.md`.
   - **T12 and T13**, so that trial agents keep state files.
@@ -93,3 +93,6 @@ Notes:
 
 - `gh pr checks` fails in dev-workspace ("Resource not accessible by personal access token": the fine-grained token
   cannot read the check rollup). Read CI with `gh run list` and `gh run view <id> --json jobs` instead.
+- Self-review of PR B (local pass by the author, not an independent review) found a race: a stop recorded while a
+  resume was being sent was deleted when the resume was recorded. `finishResume` now ends only a job still in
+  `sending`; a test covers it.
