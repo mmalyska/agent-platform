@@ -2,7 +2,7 @@
 
 Rewritten 2026-12-15 at the end of the second session and updated 2026-12-16 after the cluster trial, the
 self-starting daemon, the validation of the idea against Paseo, the Paseo security research and the plugin audit
-(session 5) and 2026-12-17 (session 6, the plugin spec and the new `docs/` layout), for the next session (Claude Code or Codex). Read
+(session 5) and 2026-12-17 (session 6: the plugin spec, plan, build and trial, and the repository going public), for the next session (Claude Code or Codex). Read
 [idea.md](idea.md) first: it is the source of truth for goal, principles and decisions. This file says where the work
 stands, what waits for the owner, and how to continue. Replace it when the next phase has its own documents. [README.md](README.md) indexes
 the documents: `idea.md` and this file are the main documents, `research/` holds the finished research, `plans/<slug>/`
@@ -10,7 +10,9 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **the plan for the first spec is drafted** ([plan.md](plans/resume-plugin/plan.md), our own auto resume and continuity plugin; spec accepted 2026-12-17) and waits for the owner. The idea is settled (all 12 principles confirmed by the
+Phase: **the first piece is built and trialled.** Our own Paseo plugin for auto resume and continuity
+(`plugins/platform-resume/`) runs in the trial pod and handled a real usage-limit stop on 2026-12-17. The repository is
+**public** (MIT). Next: the image and pod work (T20, T16, T17) in [plans/resume-plugin/](plans/resume-plugin/). The idea is settled (all 12 principles confirmed by the
 owner on 2026-12-15); Paseo is the chosen session client.
 
 | Document | Content | State |
@@ -24,7 +26,9 @@ owner on 2026-12-15); Paseo is the chosen session client.
 | [validation-paseo.md](research/validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
 | [paseo-security.md](research/paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | On `main` (PR #13); its five decisions are in `idea.md` |
 | [audit-paseo-plugins.md](research/audit-paseo-plugins.md) | Source audit of Continuity Plus and Usage Auto Resume; how to install our own plugins (directory in the image) | On `main` (PR #14); decision: our own resume and continuity plugin, in `idea.md` |
-| [spec.md](plans/resume-plugin/spec.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | On `main` (PR #15), accepted 2026-12-17; plan and tasks drafted beside it (branch `docs/resume-plugin-plan`) |
+| [spec.md](plans/resume-plugin/spec.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | On `main` (PR #15), accepted 2026-12-17 |
+| [plan.md](plans/resume-plugin/plan.md), [tasks.md](plans/resume-plugin/tasks.md), [handoff.md](plans/resume-plugin/handoff.md) | The plan (deep, solo), 22 agent tasks and 5 owner tasks with checkboxes, and the build's state: trial results, findings, evidence | On `main` (PRs #17–#22); **start here to continue the plugin work** |
+| [../plugins/platform-resume/](../plugins/platform-resume/README.md) | The plugin: TypeScript, server-only, 88 tests, CI `plugin-check` | On `main` (PRs #18, #19, #22) |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
@@ -59,23 +63,47 @@ uses undocumented usage endpoints and resumes into the old conversation after th
 starts agents and writes transcript excerpts by default. The owner decided that **the platform writes its own Paseo
 plugin for auto resume and continuity**, installed from a directory in the image; the two plugins are references only.
 
+Session 6 (2026-12-17) took the plugin from spec to a working trial, in one session:
+
+- **Spec** (PR #15): the owner settled the open points. The renewal is checked with Paseo's own usage data. The agent
+  keeps its state file current and pushed on its work branch, where the repository's `AGENTS.md` says. The old agent is
+  archived after a fresh start. v1 covers usage limits only. Coverage is interactive agents by default.
+- **Plan** (PR #17): D1, Paseo and the plugin go into `dev-workstation`; D2, the repository goes public.
+- **Build:** PR A (#18) and PR B (#19), then PR #22 after the trial.
+- **Agent instructions:**
+  - the `work-state` skill (claude-plugins#48, `ai-workflow-v0.1.6`);
+  - a new owner rule: **agents may push their own work branch** (never `main`, never force, no PR without the owner's
+    word), applied in dotfiles#39 and home-ops#6770;
+  - a state-file line, or a minimal `AGENTS.md`, in every repository except the talos fork (#6771, containers#854,
+    dotfiles#40, claude-plugins#49).
+- **Trial** (H02, H03): a Claude chat hit its 5-hour limit, the push arrived, and after the reset the plugin sent its
+  continue prompt into the same session.
+- **Public:** after an audit of the tree and the full history found nothing to fix (T19), the owner made the
+  repository public (H05).
+
 ## Waiting on the owner
 
-- **Give the go to build** the plan ([plan.md](plans/resume-plugin/plan.md), [tasks.md](plans/resume-plugin/tasks.md),
-  branch `docs/resume-plugin-plan`). Answered on 2026-12-17: D1, Paseo, `agent-ntfy` and the plugin go into
-  `dev-workstation`; D2, the plugin becomes public by making agent-platform public (after the audit T19; the switch is
-  the owner's, H05); H01, the trial pod runs Paseo 0.21.5.
-- Push the plan branch and open its PR when the owner asks.
+- **Choose the order** of T20 (agent-platform's new-repository requirements, now that it is public) and T16 (Paseo,
+  `agent-ntfy` and the plugin in `dev-workstation`). Neither blocks the other. Repository settings (ruleset, labels)
+  and the Renovate secrets in T20 are the owner's, or need the owner's word.
+- **Update the plugin in the trial pod** to get the new decision logging:
+  `git -C /workspaces/agent-platform pull && paseo plugin reload platform-resume`.
+- **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
+  fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
+  writing to the agent while it waits).
+- Optional: `AI_WORKFLOW_UPGRADE=1 chezmoi apply` in each workspace, so its agents get the `work-state` skill and the
+  new push and state-file conventions (dotfiles#39, #40).
 
 ## Start of the next session
 
-Session 6 (2026-12-17) wrote the spec ([spec.md](plans/resume-plugin/spec.md), accepted, PR #15), reorganised `docs/`
-(PR #16) and drafted the plan. The plan's state lives in `docs/plans/resume-plugin/` (checkboxes in `tasks.md`, and a
-`handoff.md` there once the build starts). Start from the plan's "Resume state" and "Status and next action": after
-the owner's go, run T19 (public-readiness audit) and build T01–T03 (PR A), then T04–T11 (PR B), on branches `feat/resume-plugin-<suffix>`. While
-planning, spec open question 1 was partly answered from source (`listUsage` lists every discovered account; one login
-per provider per pod makes the choice unambiguous). Do not install or run Paseo in dev-workspace (memory limit); trials
-are the owner's steps in the trial pod.
+1. Read [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md) ("Where it stands") and the open checkboxes in
+   [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md). Done: T01–T15, T19, T21, H01–H03, H05. Open: T16,
+   T17, T18, T20, H04.
+2. Ask the owner whether T20 or T16 comes first (see "Waiting on the owner").
+3. Work on branches `<type>/resume-plugin-<suffix>`, so the state stays in that plan folder (`AGENTS.md`). Push your
+   own branch at milestones; open PRs only on the owner's word.
+4. Read a repository's `AGENTS.md` before touching it. containers, dotfiles and claude-plugins now have one. Do not
+   install or run Paseo in dev-workspace (3 GiB limit); trial steps are the owner's, over SSH.
 
 ## Current reading of the evaluation
 
@@ -98,8 +126,8 @@ picks another:
 
 1. ~~Paseo security research~~, paper part done in session 5: [paseo-security.md](research/paseo-security.md).
    Its "Not checked" list holds what a trial pod run could still check.
-2. ~~Plugin source audit~~, done in session 5: [audit-paseo-plugins.md](research/audit-paseo-plugins.md). The spec for our own
-   plugin is drafted in session 6 ([spec.md](plans/resume-plugin/spec.md)); next: its plan, then the build.
+2. ~~Plugin source audit~~, done in session 5: [audit-paseo-plugins.md](research/audit-paseo-plugins.md). Our own plugin
+   was specified, built and trialled in session 6 ([plans/resume-plugin/](plans/resume-plugin/)).
 3. **Paseo Hub trial**, self-hosted in the cluster (decision 2026-12-16), on a scratch repository: a check on each new
    PR, an agent review of the owner's PRs, the allowlist, a `webhook.received` run from inside the cluster (later
    Alertmanager). Needs Hub with a database, a GitHub App and a public HTTPS route for GitHub only (home-ops PR,
@@ -108,17 +136,42 @@ picks another:
 
 Still open from before:
 
-5. **Put Paseo and `agent-ntfy` in the image**: the daemon already starts with the pod and pushes when it starts
+5. **Put Paseo and `agent-ntfy` in the image**, now tasks T16 and T17 of the resume plugin plan (with the plugin at
+   `/opt/paseo-plugins/platform-resume`, required): the daemon already starts with the pod and pushes when it starts
    (home-ops #6749), but Paseo and the hook script are still installed by hand on the home volume
    (home-ops `docs/src/k8s/agent-workspaces.md`, "Agent platform trial"). An image (or image layer) with both CLIs,
    Paseo and `agent-ntfy` makes a new home volume work without steps; it is the item left of the home-ops TODO
    "Agent platform trial pod: make it run without hands". Add Paseo pinned (decision 2026-12-16), the drift check at
    pod start, and later our plugin from a directory in the image.
-6. **Start the specs** once the validation items are settled: the auto resume and continuity plugin (first, see above), the Paseo pods
+6. **Start the next specs**: the auto resume plugin is done (v1); its next version (checkpoint before the cache hour,
+   push after it, handover at context fill) is in its spec, "Out of scope". Then the Paseo pods
    per credential set, the approval inbox (GitHub reviews, mutation requests, session questions), the merge policy
    generalised from Hermes.
 7. **Alerts without Discord** (later, home-ops): Alertmanager to agents and to ntfy, for example through
    `xenrox/ntfy-alertmanager`.
+
+## Lessons from the sixth session
+
+- **Paseo plugins:**
+  - A plugin gets a Paseo client only inside hook calls; a timer must keep the client from the latest hook. Usage Auto
+    Resume does the same.
+  - Its run-time imports are limited to `@getpaseo/plugin*`, `zod` and `node:*`. Types from other packages are derived
+    from `@getpaseo/plugin`.
+  - A plugin stays `disabled` until the daemon-wide **Enable plugins** switch (`pluginsEnabled`) is on.
+  - A plugin's console output appears in `paseo plugin logs`, but only if the plugin writes it: log every decision,
+    not only failures. The first trial had no trace.
+  - In Paseo 0.21.5 a limit stop from Claude or Codex arrives as a **failed turn** carrying the notice.
+- **Tooling in dev-workspace:**
+  - The token cannot read a PR's check rollup (`gh pr checks` fails); use `gh run list` and `gh run view`.
+  - dotfiles' macOS CI job can wait a long time for a runner; Linux and Windows finish in minutes.
+  - home-ops dropped its instruction tests (#6073): its policy parity is kept by hand. A small script comparing the
+    `Bash(...)` patterns in `.agents/policy/permissions.md` and `.claude/settings.json` does the job.
+- **Writing code without the runtime:** type probes against the pinned SDK (a deliberate type error that prints a
+  type's shape) and an adapter that typechecks against the real types caught mismatches before the trial. Tests and a
+  self-review caught three real bugs: a config key mismatch, a fresh-agent loop that reset the cap, and a race that
+  lost a stop.
+- **The owner's preferences, confirmed:** autonomy with clear limits (push own branch, PRs on their word), low upkeep
+  (defaults in code, one config file), and a decision asked for whenever a rule conflicts with an earlier one.
 
 ## Lessons from the fifth session
 
@@ -169,7 +222,8 @@ Still open from before:
   instance) are under `/tmp/claude-1000/s/976845575889/scratchpad/eval`. `/tmp` survived the container restart but is
   lost when the pod is recreated. Nothing there is needed; delete it when convenient. No server is running.
 - The owner's phone still lists the test Paseo host; it can be removed in the app.
-- Session 6 clones (Paseo `b3872ba`, both plugins) are under `/tmp/claude-1000/s/498290427257/scratchpad/src/`.
+- Session 6 clones (Paseo `b3872ba` = 0.21.5, both reference plugins) and scratch files (the parity script
+  `parity.py`, test logs) are under `/tmp/claude-1000/s/498290427257/scratchpad/`; lost with the pod, nothing needed.
 - Session 5 clones (Paseo, Hub, both plugins) are under `/tmp/claude-1000/s/805543433705/scratchpad/`; they are lost
   with the pod and can be cloned again (commits are in the documents).
 - Paseo's relay setting in the scratch config is back to off; the pairing link, QR code and password were deleted.

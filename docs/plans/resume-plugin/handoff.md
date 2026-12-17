@@ -4,14 +4,39 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-- The plugin runs in the trial pod (H02, not required) and handled a real limit stop end to end (H03, 2026-12-17).
-- T15 on `feat/resume-plugin-trial`: trial results below, and every decision is now logged.
-- Next:
-  - **T16:** Paseo, `agent-ntfy` and the plugin in `dev-workstation`. Needs H05 first: agent-platform must be public,
-    because the public image copies the plugin from it.
-  - **T17:** the trial pod uses the image, with the plugin required. Then **T18** (egress note).
-  - **Open checks for a later limit stop:** the fresh-agent path (a stop older than 55 minutes at the reset), Codex,
-    the snapshot's `model` value after `provider/`.
+Updated 2026-12-17, end of session 6. Nothing is in flight: every branch is merged, no worktree is open.
+
+- **Done:**
+  - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
+    #22).
+  - T19 and T21: the audit; home-ops' push rule.
+  - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
+  - H05: the repository is public, MIT.
+- **Next, the owner picks the order** (neither blocks the other):
+  - **T20:** new-repository requirements for agent-platform, now public:
+    - files in a PR: `.github/CODEOWNERS`, `triage-label.yaml`, `renovate.json5`, `scheduled-renovate.yaml`, and the
+      `AGENTS.md` note that still says "private on GitHub Free";
+    - repository settings, the owner's or on their word: the default-branch ruleset (PR, one approval, code owners,
+      latest push, `plugin-check` required) and the three `triage/*` labels;
+    - secrets, the owner's: `BOT_APP_CLIENT_ID` and `BOT_APP_PRIVATE_KEY`, and installing the Renovate app.
+  - **T16:** containers `apps/dev-workstation`:
+    - Paseo pinned with a Renovate comment;
+    - `agent-ntfy` at a fixed path;
+    - the plugin copied from public agent-platform at a pinned commit to `/opt/paseo-plugins/platform-resume`,
+      root-owned;
+    - Goss checks.
+
+    Read containers `AGENTS.md` first. Paseo is inert in dev-workspace and Hermes.
+  - Then **T17** (home-ops: the trial pod's daemon from the image, plugin required, docs without hand steps), **H04**
+    (the owner merges and verifies), and **T18** (egress note, any time).
+- **The owner's next small step:** `git -C /workspaces/agent-platform pull && paseo plugin reload platform-resume` in
+  the trial pod, for the decision logging from #22.
+- **Open checks for a later limit stop:**
+  - the fresh-agent path (a stop more than 55 minutes old at the reset);
+  - a Codex agent;
+  - a gate cancelling;
+  - the snapshot's `model` value after `provider/`;
+  - hooks arriving soon after a daemon restart.
 
 ## Trial results (H03, 2026-12-17)
 
