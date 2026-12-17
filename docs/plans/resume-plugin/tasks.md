@@ -22,7 +22,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T07 Usage check
 - [x] T08 Continue or fresh, archive
 - [x] T09 ntfy pushes
-- [ ] T10 Wiring
+- [x] T10 Wiring
 - [ ] T11 Plugin README and public-readiness check
 - [ ] T12 Work-state skill (claude-plugins)
 - [ ] T13 Global instruction and plugin pin (dotfiles)
@@ -195,6 +195,13 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert the files.
 
 ## T10 — Wiring
+
+- Status: complete (2026-12-17): `npm run check` exit 0, 84 tests. A plugin has no Paseo client outside hook calls, so
+  every hook hands its client to the runtime (as Usage Auto Resume does) and the timer waits until one arrives; after a
+  restart, Paseo resuming its agents fires hooks at once. `server/paseo-adapter.ts` adapts the SDK and typechecks against
+  0.21.5. The API-billed check sees the daemon environment plus each agent's launch overrides from `agent.open.before`,
+  not provider environments in Paseo's config (the OpenRouter key never reaches these pods). A missed `agent.turn.before`
+  is caught by the tick's sweep; a fresh agent that has not started within 30 minutes is reported.
 
 - Files: `index.server.ts`, `server/runtime.ts`, `server/runtime.test.ts`.
 - Change: register `agent.turn.after` (detect, check coverage, record or report) and `agent.turn.before` (archive
