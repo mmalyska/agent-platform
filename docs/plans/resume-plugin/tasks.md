@@ -271,8 +271,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
   home-ops `docs/agents-state-line` (line in "Plans": the plan whose `plan.md` names the branch), containers
   `docs/agents-state-line` (new "Work state" section, `.plans/<slug>/`), dotfiles `docs/agents-md` (new `AGENTS.md`,
   `docs/plans/<slug>/`, inventory updated for dotfiles and claude-plugins), claude-plugins `docs/agents-md` (new
-  `AGENTS.md`). talos-jetson-orin waits for the owner: its fork `main` mirrors upstream (0 ahead), so a file there would
-  ride along in upstream PRs cut from it.
+  `AGENTS.md`). talos-jetson-orin is skipped (owner, 2026-12-17): its fork `main` mirrors upstream (0 ahead), so a file
+  there would ride along in upstream PRs; its work lives in the upstream PR branch.
 
 - Files: `AGENTS.md` in home-ops, containers, talos-jetson-orin (if it gets one), dotfiles and claude-plugins (both
   have none: create a minimal one or put the line in their `README.md`, owner's choice at that PR).
