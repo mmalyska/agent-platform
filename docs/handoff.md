@@ -8,7 +8,7 @@ stands, what waits for the owner, and how to continue. Replace it when the next 
 
 ## Where we are
 
-Phase: **the first spec is drafted** ([spec-resume-plugin.md](spec-resume-plugin.md), our own auto resume and continuity plugin) and waits for the owner's acceptance; the plan follows it. The idea is settled (all 12 principles confirmed by the
+Phase: **the first spec is accepted** ([spec-resume-plugin.md](spec-resume-plugin.md), our own auto resume and continuity plugin, 2026-12-17); its plan is next. The idea is settled (all 12 principles confirmed by the
 owner on 2026-12-15); Paseo is the chosen session client.
 
 | Document | Content | State |
@@ -22,7 +22,7 @@ owner on 2026-12-15); Paseo is the chosen session client.
 | [validation-paseo.md](validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
 | [research-paseo-security.md](research-paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | On `main` (PR #13); its five decisions are in `idea.md` |
 | [audit-paseo-plugins.md](audit-paseo-plugins.md) | Source audit of Continuity Plus and Usage Auto Resume; how to install our own plugins (directory in the image) | On `main` (PR #14); decision: our own resume and continuity plugin, in `idea.md` |
-| [spec-resume-plugin.md](spec-resume-plugin.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | Branch `docs/resume-plugin-spec`, Draft; the owner's four decisions of 2026-12-17 are in `idea.md` |
+| [spec-resume-plugin.md](spec-resume-plugin.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | Accepted 2026-12-17, PR from branch `docs/resume-plugin-spec`; the owner's four decisions of 2026-12-17 are in `idea.md` |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
@@ -59,9 +59,8 @@ plugin for auto resume and continuity**, installed from a directory in the image
 
 ## Waiting on the owner
 
-- **Review the spec** [spec-resume-plugin.md](spec-resume-plugin.md) (branch `docs/resume-plugin-spec`): accept it or
-  change it, and answer its "Proposed, not yet confirmed" list (plugin ID `platform-resume`, `required: true`, the defaults, pushes straight to ntfy). Then push and open the PR
-  when the owner asks.
+- **Merge the spec PR** (branch `docs/resume-plugin-spec`; spec accepted 2026-12-17). After the merge: remove the
+  worktree `.worktrees/docs/resume-plugin-spec` and its branch, `git pull --ff-only` on `main`.
 
 ## Start of the next session
 
@@ -73,7 +72,7 @@ only (cache-hour and context-fill triggers are the next version); coverage is to
 on a limit, so they are reported, not resumed). Facts behind them: Paseo `b3872ba`, `public-docs/plugins/hooks.md`,
 `plugins/claude-usage-source`, `schedule/service.ts`.
 
-Next, once the owner accepts the spec: **the plan** (development-lifecycle spec and blueprint procedures, profile deep),
+Next: **the plan** (development-lifecycle spec and blueprint procedures, profile deep),
 with the plugin under `plugins/platform-resume/` in this repository, its CI, the skill and global instruction for state
 files (dotfiles: commit and push the state file at each milestone), a line in each repository's `AGENTS.md` naming
 where a branch's state file lives, and the image and daemon config changes (containers, home-ops). The spec's two technical open
