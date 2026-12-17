@@ -257,3 +257,14 @@ test("Paseo 0.21.5: a Claude failure that is not a limit stays a plain failure",
   assert.equal(detectLimitStop(failed("API Error: 500 Internal server error"), [prompt], observedAt), null);
   assert.equal(detectLimitStop({ kind: "failed", error: { message: "Claude run failed", code: "1" } }, [prompt], observedAt), null);
 });
+
+// Real notice from the trial (Paseo 0.21.5, Claude, 2026-12-17), copied by the owner from the chat.
+const TRIAL_NOTICE = "[System Error] You've hit your 5-hour limit · resets 2:10pm (UTC) · out of usage credits";
+
+test("trial notice: detected with the reset 14:10 UTC, as the failed turn's error or as a timeline message", () => {
+  const at = new Date("2026-12-17T13:40:00.000Z");
+  const expected = { resetAt: new Date("2026-12-17T14:10:00.000Z") };
+  assert.deepEqual(detectLimitStop(failed(TRIAL_NOTICE), [prompt], at), expected);
+  assert.deepEqual(detectLimitStop(failed(TRIAL_NOTICE.replace("[System Error] ", "")), [prompt], at), expected);
+  assert.deepEqual(detectLimitStop(completed, [prompt, { type: "assistant_message", text: TRIAL_NOTICE }], at), expected);
+});

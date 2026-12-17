@@ -315,7 +315,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 ## T15 — Trial results and fixes
 
 - Status: review (2026-12-17): results recorded; fix: the plugin logged nothing on the success path, so every decision
-  now leaves a log line (87 tests PASS). The real limit notice as a fixture waits for the owner to copy it from the chat.
+  now leaves a log line; the real Claude notice from the trial is a test (88 tests PASS).
 
 - Files: `docs/plans/resume-plugin/handoff.md` (results), fixtures from the real stop (redacted), fixes in
   `plugins/platform-resume/**`.

@@ -11,7 +11,7 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
     because the public image copies the plugin from it.
   - **T17:** the trial pod uses the image, with the plugin required. Then **T18** (egress note).
   - **Open checks for a later limit stop:** the fresh-agent path (a stop older than 55 minutes at the reset), Codex,
-    the snapshot's `model` value after `provider/`, and the real limit notice as a fixture.
+    the snapshot's `model` value after `provider/`.
 
 ## Trial results (H03, 2026-12-17)
 
@@ -34,7 +34,9 @@ every step but logged only when it ignored an agent or something failed, so a su
 reset and next check, usage not renewed or unknown, cancelled with reason, continued, fresh agent started or failed,
 old agent archived.
 
-**Still wanted:** the limit notice exactly as Claude showed it, as a test fixture.
+**The real notice**, as Paseo showed it in the chat: `[System Error] You've hit your 5-hour limit · resets 2:10pm (UTC) · out
+of usage credits`. The reset 14:10 UTC plus the 2-minute grace is 14:12, the minute the plugin resumed. It is now a test
+in `server/limit.test.ts`, checked as the failed turn's error and as a timeline message (88 tests PASS).
 
 ## Constraints found while building
 
