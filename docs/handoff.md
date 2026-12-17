@@ -61,11 +61,10 @@ plugin for auto resume and continuity**, installed from a directory in the image
 
 ## Waiting on the owner
 
-- **Review the plan** ([plan.md](plans/resume-plugin/plan.md), [tasks.md](plans/resume-plugin/tasks.md), branch
-  `docs/resume-plugin-plan`) and answer **D1** (Paseo, `agent-ntfy` and the plugin in `dev-workstation` or in a new
-  `agent-workstation` image) and **D2** (the image is public: make the plugin public, or install it privately from git
-  at pod start). Both are needed only from T16; the build and the trial can start before.
-- **H01:** run `paseo --version` in the trial pod (the plugin pins its SDK to that version).
+- **Give the go to build** the plan ([plan.md](plans/resume-plugin/plan.md), [tasks.md](plans/resume-plugin/tasks.md),
+  branch `docs/resume-plugin-plan`). Answered on 2026-12-17: D1, Paseo, `agent-ntfy` and the plugin go into
+  `dev-workstation`; D2, the plugin becomes public by making agent-platform public (after the audit T19; the switch is
+  the owner's, H05); H01, the trial pod runs Paseo 0.21.5.
 - Push the plan branch and open its PR when the owner asks.
 
 ## Start of the next session
@@ -73,7 +72,7 @@ plugin for auto resume and continuity**, installed from a directory in the image
 Session 6 (2026-12-17) wrote the spec ([spec.md](plans/resume-plugin/spec.md), accepted, PR #15), reorganised `docs/`
 (PR #16) and drafted the plan. The plan's state lives in `docs/plans/resume-plugin/` (checkboxes in `tasks.md`, and a
 `handoff.md` there once the build starts). Start from the plan's "Resume state" and "Status and next action": after
-the owner's go and H01, build T01–T03 (PR A), then T04–T11 (PR B), on branches `feat/resume-plugin-<suffix>`. While
+the owner's go, run T19 (public-readiness audit) and build T01–T03 (PR A), then T04–T11 (PR B), on branches `feat/resume-plugin-<suffix>`. While
 planning, spec open question 1 was partly answered from source (`listUsage` lists every discovered account; one login
 per provider per pod makes the choice unambiguous). Do not install or run Paseo in dev-workspace (memory limit); trials
 are the owner's steps in the trial pod.
