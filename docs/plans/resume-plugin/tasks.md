@@ -27,7 +27,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T12 Work-state skill (claude-plugins)
 - [x] T13 Global instruction and plugin pin (dotfiles)
 - [ ] T14 State line in each repository's `AGENTS.md`
-- [ ] H02 Install in the trial pod
+- [x] H02 Install in the trial pod
 - [ ] H03 Observe a real limit stop
 - [ ] T15 Trial results and fixes
 - [x] T19 Public-readiness audit of agent-platform
@@ -285,6 +285,10 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert per repository.
 
 ## H02 — Install in the trial pod
+
+- Status: complete (2026-12-17, owner): installed from `/workspaces/agent-platform/plugins/platform-resume`, not
+  required. It first showed `disabled` because the daemon-wide `pluginsEnabled` switch was off; after turning it on,
+  `paseo plugin logs platform-resume` showed `Loading plugin` and `Plugin ready` (14:02 UTC).
 
 - Owner: **owner**, over SSH, with the commit of merged PR B.
 - Steps: raise Paseo to the H01/T01 version if needed; `git clone` agent-platform to a directory on the home volume
