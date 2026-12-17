@@ -16,8 +16,8 @@ integrator: not applicable (solo)
 base_sha: 6e67d4a2919085e43dc02110d1c04356f77036d2
 branch: docs/resume-plugin-plan
 worktree: /workspaces/agent-platform/.worktrees/docs/resume-plugin-plan
-status: in_progress (T19 and T01 complete; see handoff.md)
-next_action: T02 (CI) and T03 (config) on feat/resume-plugin-scaffold; the owner picks a licence before H05
+status: in_progress (T19, T01, T03 complete; T02 waits for its first CI run on PR A)
+next_action: after PR A merges, T04 (limit detection) on a new branch feat/resume-plugin-behaviour
 ```
 
 A build session works on branches `feat/resume-plugin-<suffix>` (agent-platform `AGENTS.md`, "Where a branch's state
@@ -41,7 +41,7 @@ One server-only Paseo plugin (TypeScript, no client part) under `plugins/platfor
 
 | Module (`server/`) | Responsibility | Spec item |
 |---|---|---|
-| `config.ts` | Zod schema with defaults; reads the config file (path in the image, overridable by an env variable) | 12 |
+| `config.ts` | Zod schema with the defaults; an optional override file named by `PLATFORM_RESUME_CONFIG` (set by the image) | 12 |
 | `limit.ts` | Is this turn a usage-limit stop, and what reset time does the notice state; ported from Usage Auto Resume (MIT, with notice) | 1 |
 | `coverage.ts` | Is the agent covered: class switches, metadata override, provider, API-billed route | 9, 10 |
 | `store.ts` | Durable job store (one file, `0600`, serialized writes, claim before send) | 2 |
