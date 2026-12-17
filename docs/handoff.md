@@ -2,31 +2,33 @@
 
 Rewritten 2026-12-15 at the end of the second session and updated 2026-12-16 after the cluster trial, the
 self-starting daemon, the validation of the idea against Paseo, the Paseo security research and the plugin audit
-(session 5) and 2026-12-17 (session 6, the plugin spec), for the next session (Claude Code or Codex). Read
+(session 5) and 2026-12-17 (session 6, the plugin spec and the new `docs/` layout), for the next session (Claude Code or Codex). Read
 [idea.md](idea.md) first: it is the source of truth for goal, principles and decisions. This file says where the work
-stands, what waits for the owner, and how to continue. Replace it when the next phase has its own documents.
+stands, what waits for the owner, and how to continue. Replace it when the next phase has its own documents. [README.md](README.md) indexes
+the documents: `idea.md` and this file are the main documents, `research/` holds the finished research, `plans/<slug>/`
+one folder per piece of work.
 
 ## Where we are
 
-Phase: **the first spec is accepted** ([spec-resume-plugin.md](spec-resume-plugin.md), our own auto resume and continuity plugin, 2026-12-17); its plan is next. The idea is settled (all 12 principles confirmed by the
+Phase: **the first spec is accepted** ([spec.md](plans/resume-plugin/spec.md), our own auto resume and continuity plugin, 2026-12-17); its plan is next. The idea is settled (all 12 principles confirmed by the
 owner on 2026-12-15); Paseo is the chosen session client.
 
 | Document | Content | State |
 |---|---|---|
 | [idea.md](idea.md) | Goal, principles, scope, decisions, open questions | On `main` |
-| [research.md](research.md) | Q1 usage limits readable by programs (both CLIs, tested); Q2 Codex on a ChatGPT login (allowed for trusted private automation started by trusted authors, public repos included); Q4 platform survey | On `main` (PR #3) |
-| [research-sandbox-approvals.md](research-sandbox-approvals.md) | Q6 the pod is the sandbox; Q7 merges follow the Hermes ruleset pattern, mutations as structured requests, inbox as a view over existing sources | On `main` (PR #4) |
-| [evaluation.md](evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test; **cluster trial of Paseo with ntfy pushes (2026-12-16)** | On `main` (PRs #5, #6 and #9) |
+| [q1-q2-q4-usage-codex-platforms.md](research/q1-q2-q4-usage-codex-platforms.md) | Q1 usage limits readable by programs (both CLIs, tested); Q2 Codex on a ChatGPT login (allowed for trusted private automation started by trusted authors, public repos included); Q4 platform survey | On `main` (PR #3) |
+| [q6-q7-sandbox-approvals.md](research/q6-q7-sandbox-approvals.md) | Q6 the pod is the sandbox; Q7 merges follow the Hermes ruleset pattern, mutations as structured requests, inbox as a view over existing sources | On `main` (PR #4) |
+| [evaluation.md](research/evaluation.md) | Paper pass of Paseo with Hub, Sillage, Agent Canvas; local runs of Paseo and Sillage; Paseo phone test; **cluster trial of Paseo with ntfy pushes (2026-12-16)** | On `main` (PRs #5, #6 and #9) |
 | [../scripts/](../scripts/) | `agent-ntfy` (hook script for both CLIs), `paseo-start`, hook configuration | On `main` (PRs #9 and #10) |
-| [research-q3-q5-q8.md](research-q3-q5-q8.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | On `main` (PR #8); `idea.md` updated with the owner's answers |
-| [validation-paseo.md](validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
-| [research-paseo-security.md](research-paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | On `main` (PR #13); its five decisions are in `idea.md` |
-| [audit-paseo-plugins.md](audit-paseo-plugins.md) | Source audit of Continuity Plus and Usage Auto Resume; how to install our own plugins (directory in the image) | On `main` (PR #14); decision: our own resume and continuity plugin, in `idea.md` |
-| [spec-resume-plugin.md](spec-resume-plugin.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | Accepted 2026-12-17, PR from branch `docs/resume-plugin-spec`; the owner's four decisions of 2026-12-17 are in `idea.md` |
+| [q3-q5-q8-fallback-resume-push.md](research/q3-q5-q8-fallback-resume-push.md) | Q3 API fallback (owner on Pro: OpenRouter); Q5 resume costs and file memory; Q8 one client for both CLIs, hooks to ntfy | On `main` (PR #8); `idea.md` updated with the owner's answers |
+| [validation-paseo.md](research/validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
+| [paseo-security.md](research/paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | On `main` (PR #13); its five decisions are in `idea.md` |
+| [audit-paseo-plugins.md](research/audit-paseo-plugins.md) | Source audit of Continuity Plus and Usage Auto Resume; how to install our own plugins (directory in the image) | On `main` (PR #14); decision: our own resume and continuity plugin, in `idea.md` |
+| [spec.md](plans/resume-plugin/spec.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | On `main` (PR #15), accepted 2026-12-17; the owner's decisions of 2026-12-17 are in `idea.md` |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
-owner. Results: [evaluation.md](evaluation.md), "Cluster trial". Paseo worked as the client for both CLIs; pushes come
+owner. Results: [evaluation.md](research/evaluation.md), "Cluster trial". Paseo worked as the client for both CLIs; pushes come
 from the CLIs' hooks through ntfy; after a pod restart both agents continued from where they stopped once told to. The owner decided that Paseo stays the session client (`idea.md`, Decisions).
 
 Then the trial pod started Paseo by itself (home-ops #6749, merged and deployed 2026-12-16; plan archived in
@@ -37,7 +39,7 @@ every start, and signs through the ssh-agent socket without the key file. Memory
 SSH sessions, 4.5 GiB for the daemon and its agents (about 1.9 GiB measured with four idle agents). After the sync an
 agent was resumed from persistence, and dev-workspace and Hermes did not restart (`daemons: []` renders nothing).
 
-Then the idea was checked against Paseo ([validation-paseo.md](validation-paseo.md)). Verdict: Paseo holds as the
+Then the idea was checked against Paseo ([validation-paseo.md](research/validation-paseo.md)). Verdict: Paseo holds as the
 session layer (interactive and long-running work, schedules, the view of running agents); open are Paseo security,
 resuming after the cache hour (Continuity Plus), reactive work (Hub, untested), usage-limit pause and resume (Usage
 Auto Resume), the good-neighbour settings (no priority class, no agent cap) and alerts. The owner answered on
@@ -47,20 +49,21 @@ for alerts, the owner waits for the Hub research: the decision "Discord is not u
 Hub has no generic webhook trigger.
 
 Session 5 (2026-12-16): the Paseo security research from source and advisories (PR #13,
-[research-paseo-security.md](research-paseo-security.md)). One daemon is one trust domain: the password, the local
+[paseo-security.md](research/paseo-security.md)). One daemon is one trust domain: the password, the local
 socket, every agent and every plugin act as its owner. The owner revised the proposals for low upkeep and agent
 autonomy, and five decisions went into `idea.md`: agents keep Paseo's tools; settings drift is detected and reported,
 not restored; plugins are audited and pinned, or our own; Hub is self-hosted; Paseo is pinned in the image. **Hub has a
 generic webhook trigger**, so Discord stays out of agent events (the alert question is settled). Then the plugin
-audit (PR #14, [audit-paseo-plugins.md](audit-paseo-plugins.md)): neither plugin is malicious, but Usage Auto Resume
+audit (PR #14, [audit-paseo-plugins.md](research/audit-paseo-plugins.md)): neither plugin is malicious, but Usage Auto Resume
 uses undocumented usage endpoints and resumes into the old conversation after the cache hour, and Continuity Plus
 starts agents and writes transcript excerpts by default. The owner decided that **the platform writes its own Paseo
 plugin for auto resume and continuity**, installed from a directory in the image; the two plugins are references only.
 
 ## Waiting on the owner
 
-- **Merge the spec PR** (branch `docs/resume-plugin-spec`; spec accepted 2026-12-17). After the merge: remove the
-  worktree `.worktrees/docs/resume-plugin-spec` and its branch, `git pull --ff-only` on `main`.
+- **Merge the layout PR** (branch `docs/organise-docs`): research moved to `docs/research/`, the spec to
+  `docs/plans/resume-plugin/spec.md`, an index in `docs/README.md`, and an `AGENTS.md`. After the merge: remove the
+  worktree `.worktrees/docs/organise-docs` and its branch, `git pull --ff-only` on `main`.
 
 ## Start of the next session
 
@@ -72,8 +75,9 @@ only (cache-hour and context-fill triggers are the next version); coverage is to
 on a limit, so they are reported, not resumed). Facts behind them: Paseo `b3872ba`, `public-docs/plugins/hooks.md`,
 `plugins/claude-usage-source`, `schedule/service.ts`.
 
-Next: **the plan** (development-lifecycle spec and blueprint procedures, profile deep),
-with the plugin under `plugins/platform-resume/` in this repository, its CI, the skill and global instruction for state
+Next: **the plan** (development-lifecycle spec and blueprint procedures, profile deep), as
+`docs/plans/resume-plugin/plan.md` and `tasks.md` beside the spec, on a branch `docs/resume-plugin-<suffix>` (see
+"Where a branch's state lives" in `AGENTS.md`), with the plugin under `plugins/platform-resume/` in this repository, its CI, the skill and global instruction for state
 files (dotfiles: commit and push the state file at each milestone), a line in each repository's `AGENTS.md` naming
 where a branch's state file lives, and the image and daemon config changes (containers, home-ops). The spec's two technical open
 questions (`listUsage` scope, how a limit stop reaches `agent.turn.after`) are first tasks of the plan. Do not install
@@ -95,17 +99,17 @@ or run Paseo in dev-workspace (memory limit); trials belong in the trial pod and
 
 ## Next steps to offer the owner
 
-Follow "Research and tests to do" in [validation-paseo.md](validation-paseo.md), in this order unless the owner
+Follow "Research and tests to do" in [validation-paseo.md](research/validation-paseo.md), in this order unless the owner
 picks another:
 
-1. ~~Paseo security research~~, paper part done in session 5: [research-paseo-security.md](research-paseo-security.md).
+1. ~~Paseo security research~~, paper part done in session 5: [paseo-security.md](research/paseo-security.md).
    Its "Not checked" list holds what a trial pod run could still check.
-2. ~~Plugin source audit~~, done in session 5: [audit-paseo-plugins.md](audit-paseo-plugins.md). The spec for our own
-   plugin is drafted in session 6 ([spec-resume-plugin.md](spec-resume-plugin.md)); next: its plan, then the build.
+2. ~~Plugin source audit~~, done in session 5: [audit-paseo-plugins.md](research/audit-paseo-plugins.md). The spec for our own
+   plugin is drafted in session 6 ([spec.md](plans/resume-plugin/spec.md)); next: its plan, then the build.
 3. **Paseo Hub trial**, self-hosted in the cluster (decision 2026-12-16), on a scratch repository: a check on each new
    PR, an agent review of the owner's PRs, the allowlist, a `webhook.received` run from inside the cluster (later
    Alertmanager). Needs Hub with a database, a GitHub App and a public HTTPS route for GitHub only (home-ops PR,
-   owner's consent). Plan in [research-paseo-security.md](research-paseo-security.md), "Effects on the next steps".
+   owner's consent). Plan in [paseo-security.md](research/paseo-security.md), "Effects on the next steps".
 4. **Good neighbour** (home-ops): a low priority class for agent pods, memory per daemon, a cap on idle agents.
 
 Still open from before:
@@ -223,11 +227,4 @@ Still open from before:
 
 ## Working notes for this repository
 
-- Work in a linked worktree (`git worktree add .worktrees/<type>/<slug> -b <type>/<slug> origin/main`); the
-  `git-workflows` hook blocks writes in the primary checkout.
-- Push and open PRs only when the owner asks. No AI attribution. Commits are SSH-signed and show as Verified.
-- After a PR is merged: remove its worktree and branch, `git pull --ff-only` on `main`.
-- Record decisions in `idea.md` (Decisions table) only after the owner agrees; research documents propose, `idea.md`
-  decides.
-- The repository is private on GitHub Free, so `main` has no branch protection. It may become public: keep secrets,
-  private hostnames and Bitwarden IDs out of it.
+They are in [AGENTS.md](../AGENTS.md) (working rules, layout, where a branch's state lives).

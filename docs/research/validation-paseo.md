@@ -1,7 +1,7 @@
 # Validation: does the idea hold with Paseo?
 
 Written 2026-12-16, after the cluster trial and the self-starting daemon (home-ops #6749). It checks the goal, the
-principles and the scenarios of [idea.md](idea.md) against Paseo, the chosen session client, and records the owner's
+principles and the scenarios of [idea.md](../idea.md) against Paseo, the chosen session client, and records the owner's
 answers from the same day. Evidence: [evaluation.md](evaluation.md) (tested or read), the trial pod in home-ops
 (`cluster/apps/ai/agent-workspaces`), and the pages listed at the end. Items marked **untested** were not run.
 
@@ -72,7 +72,7 @@ several hosts **untested**). PRs waiting for a merge stay in GitHub; pushes from
 - **Outside the LAN**: phone and laptop use a VPN.
 - **Pushes and resumes** may rely on Paseo.
 
-Proposed as decisions in [idea.md](idea.md) (same PR, wording for the owner to confirm): schedules in Paseo with a
+Proposed as decisions in [idea.md](../idea.md) (same PR, wording for the owner to confirm): schedules in Paseo with a
 worktree per run; one Paseo pod per credential set and config; VPN outside the LAN; pushes and resumes may rely on
 Paseo.
 
@@ -109,7 +109,7 @@ Hub directly and Discord is not needed; without one, the amendment is reconsider
 ## Research and tests to do
 
 1. **Paseo security** (paper first, then the trial pod). Paper part done 2026-12-16:
-   [research-paseo-security.md](research-paseo-security.md); Hub has a generic webhook trigger.
+   [paseo-security.md](paseo-security.md); Hub has a generic webhook trigger.
    - daemon authentication, the API surface, CORS (`https://app.paseo.sh` allowed by default), `PASEO_HOSTNAMES`;
    - plugin trust: install, update and pinning; what the plugin API can do (start agents, answer prompts);
    - what an agent with prompts off can change: `~/.paseo` config and resume prompt, plugins, the CLIs' hooks,

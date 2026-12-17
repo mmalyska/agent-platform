@@ -1,6 +1,6 @@
 # Research: open questions 1, 2 and 4
 
-Started 2026-12-15, after the owner confirmed the principles in [idea.md](idea.md). This document answers open
+Started 2026-12-15, after the owner confirmed the principles in [idea.md](../idea.md). This document answers open
 questions 1 (reading usage limits from a program), 2 (unattended Codex on a ChatGPT subscription) and 4 (existing
 open-source platforms), with sources and dates. Conclusions that change the idea are proposed at the end; they go into
 `idea.md` only after the owner agrees.

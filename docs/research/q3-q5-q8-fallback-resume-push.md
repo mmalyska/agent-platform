@@ -1,7 +1,7 @@
 # Research: API fallback, resumable work, notifications (open questions 3, 5 and 8)
 
 Written 2026-12-16, after the evaluation of Paseo, Sillage and Agent Canvas ([evaluation.md](evaluation.md)) and before
-a trial pod. It answers the three questions left open in [idea.md](idea.md). Conclusions that change the idea are
+a trial pod. It answers the three questions left open in [idea.md](../idea.md). Conclusions that change the idea are
 proposed at the end; they go into `idea.md` only after the owner agrees.
 
 Evidence levels: **tested** (run on dev-workspace on 2026-12-16; help output and file layout only, no servers),

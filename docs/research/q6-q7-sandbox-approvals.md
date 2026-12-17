@@ -1,6 +1,6 @@
 # Research: sandboxing and approvals (open questions 6 and 7)
 
-Written 2026-12-15, after [research.md](research.md) (questions 1, 2 and 4), and before the hands-on evaluation of
+Written 2026-12-15, after [q1-q2-q4-usage-codex-platforms.md](q1-q2-q4-usage-codex-platforms.md) (questions 1, 2 and 4), and before the hands-on evaluation of
 Paseo with Hub, Sillage and OpenHands Agent Canvas. It answers what the platform needs from the cluster and from GitHub,
 so that the evaluation can judge what a candidate gives and what must come from elsewhere.
 
@@ -84,7 +84,7 @@ Hermes acts as `rudi-the-brain`, a second user account, and approves and merges 
 policy (`.agents/policy/hermes-merge-policy.md`): deterministic gates G1 to G5 (author, denylist, CI, same diff, ruleset
 present), judged gates G6 to G8 with cited evidence (diff shape, release notes, rendered impact), a switch, limits, and
 a denylist of critical paths. The policy is read from `main` only. Loki shows 390 completed kanban cards, apparently
-Renovate ones, and no blocks to 2026-12-15 ([idea.md](idea.md), Evidence). So principles 4 and 5 already run in production for one class of PR: the pushing identities
+Renovate ones, and no blocks to 2026-12-15 ([idea.md](../idea.md), Evidence). So principles 4 and 5 already run in production for one class of PR: the pushing identities
 (Renovate's bot `bendo-bot`, Hermes' worker `agent-rosie`) are separate from the approving identity, and GitHub enforces the split.
 
 Notes from the sources:
