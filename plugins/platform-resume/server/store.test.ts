@@ -138,7 +138,7 @@ test("resumes count for the daily cap and carry the stop chain to a fresh agent"
   await store.load();
   await store.put(job("old", { attempts: 1 }));
   await store.claim("old");
-  const resume = await store.finishResume("old", "fresh");
+  const resume = await store.finishResume("old", 1, "fresh");
   assert.equal(resume.attempts, 2);
   assert.equal(store.job("old"), undefined);
   assert.equal(store.resumesInLastDay("old"), 1);
@@ -146,6 +146,18 @@ test("resumes count for the daily cap and carry the stop chain to a fresh agent"
   clock = new Date("2026-12-18T10:00:01.000Z");
   assert.equal(store.resumesInLastDay("old"), 0, "older than a day");
   assert.equal(store.lastResume("nobody"), null);
+  await cleanup();
+});
+
+test("a stop recorded while a resume is being sent is not deleted by it", async () => {
+  const { path, cleanup } = await tempPath();
+  const store = createStore(path);
+  await store.load();
+  await store.put(job("a1"));
+  const claimed = await store.claim("a1");
+  await store.put(job("a1", { stoppedAt: "2026-12-17T10:05:00.000Z" }));
+  await store.finishResume("a1", claimed!.attempts);
+  assert.equal(store.job("a1")?.stoppedAt, "2026-12-17T10:05:00.000Z");
   await cleanup();
 });
 
