@@ -12,7 +12,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## Progress
 
-- [ ] H01 Paseo version in the trial pod
+- [x] H01 Paseo version in the trial pod
 - [ ] T01 Scaffold the plugin
 - [ ] T02 CI for the plugin
 - [ ] T03 Config
@@ -30,17 +30,21 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [ ] H02 Install in the trial pod
 - [ ] H03 Observe a real limit stop
 - [ ] T15 Trial results and fixes
-- [ ] T16 Image: Paseo, `agent-ntfy`, plugin (needs D1, D2)
+- [ ] T19 Public-readiness audit of agent-platform
+- [ ] H05 Make agent-platform public
+- [ ] T20 New-repository requirements for agent-platform
+- [ ] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 - [ ] T17 Trial pod from the image, plugin required (home-ops)
 - [ ] H04 Merge and verify T17
 - [ ] T18 Egress note
 
 ## H01 — Paseo version in the trial pod
 
-- Status: planned. Owner: **owner**, over SSH.
+- Status: complete. Owner: **owner**, over SSH.
 - Files: none (the answer goes into T01's evidence).
-- Step: `paseo --version` in the trial pod; say whether to raise it first (latest at planning: 0.21.5).
-- Done: the version T01 pins is known.
+- Step: `paseo --version` in the trial pod.
+- Evidence: PASS, 2026-12-17: `0.21.5`, the latest release and the version this plan was read against.
+- Done: T01 pins 0.21.5.
 
 ## T01 — Scaffold the plugin
 
@@ -173,7 +177,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Files: `plugins/platform-resume/README.md`, `docs/README.md` (plugins row), `docs/handoff.md`, this file.
 - Change: what it does, config keys, install from a directory, enable, logs (`paseo plugin logs platform-resume`),
   disable and rollback. Check the plugin tree for hostnames, Bitwarden IDs, tokens and private repository names
-  (needed if D2 (a)).
+  (the repository is public after H05).
 - Dependencies: T10.
 - Checks: link check; a grep for the private domain, `bws`, token patterns: no hits.
 - Done: README merged with PR B.
@@ -245,14 +249,46 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Done: every success criterion has PASS or a fix with a new trial; results in the handoff.
 - Rollback: revert fixes.
 
-## T16 — Image: Paseo, `agent-ntfy`, plugin (needs D1, D2)
+## T19 — Public-readiness audit of agent-platform
 
-- Files (D1 (a)): containers `apps/dev-workstation/{mise.toml or Dockerfile, ci/goss.yaml, README.md}`; (D1 (b)): a
-  new `apps/agent-workstation/` per containers `AGENTS.md`, "Adding a New Container App".
-- Change: Paseo pinned with a Renovate comment; `agent-ntfy` at a fixed path; with D2 (a) the plugin copied to
-  `/opt/paseo-plugins/platform-resume` (root-owned, from a pinned agent-platform commit or tag), its dependencies
-  resolved at build time; Goss checks for `paseo --version`, the plugin directory and its owner.
-- Dependencies: D1, D2, T15. Read containers `AGENTS.md` first.
+- Files: findings in `docs/plans/resume-plugin/handoff.md`; fixes anywhere in the tree.
+- Change: scan the working tree **and the full git history** for the private domain, hostnames, IP addresses,
+  Bitwarden IDs, tokens and keys, private repository names, and personal data beyond the owner's public GitHub
+  identity (for example `gitleaks detect` over history if available, plus targeted `git log -p` greps). Fix findings in
+  the tree by PR. List findings that live only in history for the owner.
+- Dependencies: none (best before T01's PRs add more history).
+- Checks: the scans' commands and outputs recorded; zero findings in the tree after fixes.
+- Done: the owner has the findings list and decides on history (rewrite or accept).
+- Rollback: revert fixes.
+
+## H05 — Make agent-platform public
+
+- Owner: **owner**. After T19: Settings → General → Change visibility → Public (or `gh repo edit mmalyska/agent-platform
+  --visibility public --accept-visibility-change-consequences`). Outward-facing and hard to undo (forks and caches may
+  keep copies), so only the owner does it.
+- Done: `gh repo view mmalyska/agent-platform --json visibility` prints `PUBLIC`.
+
+## T20 — New-repository requirements for agent-platform
+
+- Files: `.github/CODEOWNERS`, `.github/workflows/triage-label.yaml`, `.github/renovate.json5`,
+  `.github/workflows/scheduled-renovate.yaml`, `AGENTS.md` (no longer "private on GitHub Free").
+- Change: everything in home-ops `docs/src/contributing/new-repository.md` sections 1–5 (7 is done). The ruleset and
+  labels are repository settings: give the owner the exact `gh` commands, or apply them only with the owner's word.
+  Add `plugin-check` as a required status check.
+- Dependencies: H05 (rulesets on a free plan need a public repository).
+- Checks: `gh api repos/mmalyska/agent-platform/rules/branches/main` shows the rules; Renovate opens its onboarding or
+  first PR.
+- Done: Hermes' gate G5 would pass for the repository.
+- Rollback: revert files; delete the ruleset (owner).
+
+## T16 — Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
+
+- Files: containers `apps/dev-workstation/{mise.toml or Dockerfile, ci/goss.yaml, README.md}` (D1 (a)).
+- Change: Paseo pinned with a Renovate comment; `agent-ntfy` at a fixed path; the plugin copied from the public
+  agent-platform at a pinned commit or tag to `/opt/paseo-plugins/platform-resume` (root-owned), its dependencies
+  resolved at build time; Goss checks for `paseo --version`, the plugin directory and its owner. Paseo is inert in
+  dev-workspace and Hermes, which never start it.
+- Dependencies: T15, H05. Read containers `AGENTS.md` first.
 - Checks: `cue vet` if metadata changes; `task APP=<image> CHANNEL=stable test`; PR build green.
 - Done: PR merged and the image published (by containers CI).
 - Rollback: revert; the previous image stays pinned in home-ops until the owner merges its update.
@@ -260,13 +296,13 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 ## T17 — Trial pod from the image, plugin required (home-ops)
 
 - Files: `cluster/apps/ai/agent-workspaces/values.yaml` (daemon command uses the image's Paseo, plugin installed from
-  `/opt/paseo-plugins/platform-resume` or, with D2 (b), from git at a commit at start; `required: true` in the Paseo
-  config), `docs/src/k8s/agent-workspaces.md` (trial section without hand steps).
+  `/opt/paseo-plugins/platform-resume`; `required: true` in the Paseo config), `docs/src/k8s/agent-workspaces.md` (trial section without hand steps).
 - Change: the daemon no longer waits for a hand-installed Paseo; a new home volume works without steps. The settings
   drift check (decision 2026-12-16) can follow in the same PR or a later one.
 - Dependencies: T16, and the owner's merge of the image update.
 - Checks: `helm template` / `task lint:manifests -- agent-workspaces`; prettier and markdownlint on the doc; the PR
-  states that merging restarts the trial pod.
+  states that merging restarts the trial pod. The image update itself (Renovate PR in home-ops) restarts every
+  workspace on `dev-workstation`, dev-workspace and Hermes included: the owner merges it at a quiet time.
 - Done: PR open with an impact statement; merge is H04.
 - Rollback: revert the PR (owner merges the revert).
 

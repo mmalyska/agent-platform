@@ -1,9 +1,8 @@
 # Paseo plugin for auto resume and continuity: plan
 
 **Date:** 2026-12-17
-**Status:** Draft, waiting for the owner. The local validation pass is recorded at the end. Building starts only when
-the owner says go, and the two decisions under "Decisions for the owner" are needed before the tasks that depend on
-them.
+**Status:** Draft, waiting for the owner's go. D1 and D2 were answered and H01 done on 2026-12-17. The local
+validation pass is recorded at the end.
 **Spec:** [spec.md](spec.md), accepted 2026-12-17. Tasks: [tasks.md](tasks.md).
 
 ## Resume state
@@ -18,7 +17,7 @@ base_sha: 6e67d4a2919085e43dc02110d1c04356f77036d2
 branch: docs/resume-plugin-plan
 worktree: /workspaces/agent-platform/.worktrees/docs/resume-plugin-plan
 status: planned
-next_action: the owner reviews this plan and answers D1 and D2; then H01 (Paseo version in the trial pod) and T01
+next_action: on the owner's go, T19 (public-readiness audit) and T01 (pin Paseo 0.21.5)
 ```
 
 A build session works on branches `feat/resume-plugin-<suffix>` (agent-platform `AGENTS.md`, "Where a branch's state
@@ -66,15 +65,17 @@ that and fails safe (no resume, a push) if a provider has more than one report.
 **Spec open question 2 (how a limit stop arrives):** answered in T04 from the reference plugin's fixtures and Paseo's
 Claude and Codex providers, then checked against the real stop in the trial (H03).
 
-## Decisions for the owner
+## Decisions (answered by the owner on 2026-12-17)
 
-- **D1. Where Paseo, `agent-ntfy` and the plugin go in an image** (needed before T16).
+- **D1. Where Paseo, `agent-ntfy` and the plugin go in an image.** Owner: **(a), extend `dev-workstation`.**
   - (a) Add them to `dev-workstation` (recommended): one image and one Renovate stream (low upkeep). Paseo is installed
     but inert in dev-workspace and Hermes, which never start it. Each Paseo bump rebuilds the image, and the image
     update restarts every workspace.
   - (b) A new image `agent-workstation` built `FROM dev-workstation`: agent pods restart alone on a Paseo bump, at the
     cost of a second image to build and update.
-- **D2. The plugin source becomes public if it ships in the image** (needed before T16). `containers` and the GHCR
+- **D2. The plugin source becomes public if it ships in the image.** Owner: **(a), make the plugin public by making
+  agent-platform public** (not a separate repository). T19, H05 and T20 cover the audit, the switch and the
+  new-repository requirements. `containers` and the GHCR
   images are public; agent-platform is private.
   - (a) Make the plugin public (recommended): keep it in this repository and make the repository public, which
     `AGENTS.md` already prepares for, or move `plugins/` to a public repository. The plugin holds no secret.
@@ -82,7 +83,7 @@ Claude and Codex providers, then checked against the real stop in the trial (H03
     token to read agent-platform, and the code no longer sits at a root-owned path in the image, which the
     2026-12-16 decision chose so that agents cannot edit the plugin.
 
-Until D1 and D2 are answered, everything up to and including the trial (H03, T15) can go ahead.
+H01 (2026-12-17): the trial pod runs Paseo **0.21.5**, the version read for this plan; T01 pins it.
 
 ## Scope and ownership
 
@@ -90,6 +91,7 @@ Until D1 and D2 are answered, everything up to and including the trial (H03, T15
 |---|---|---|---|
 | agent-platform `plugins/platform-resume/**`, `.github/workflows/plugin-check.yaml` | The plugin, its tests and CI | build session | PRs on the owner's word |
 | agent-platform `docs/plans/resume-plugin/**`, `docs/handoff.md`, `docs/README.md` | State, trial results | build session | same PRs |
+| agent-platform whole tree and history; `AGENTS.md`, `.github/**` | Public-readiness audit and fixes; new-repository requirements | build session | PRs; **the visibility switch is the owner's** (H05) |
 | claude-plugins `plugins/development-lifecycle/**` | A work-state skill; version bump | build session | PR; accepted in dotfiles by a second PR |
 | dotfiles `home/AGENTS.md`, plugin pin | One line on state files; accept the new plugin version | build session | PR |
 | home-ops, containers, dotfiles, claude-plugins, talos-jetson-orin `AGENTS.md` | One line naming where a branch's state lives (new-repository section 7) | build session | one PR per repository |
@@ -106,12 +108,13 @@ H01 ─> T01 ─> T02
         T01 ─> T03 ─> T04 ─> T05 ─> T06 ─> T07 ─> T08 ─> T09 ─> T10 ─> T11 ─> H02 ─> H03 ─> T15
 T12 ─> T13            (independent of the plugin; before H03 so trial agents keep state files)
 T14                   (independent; any time)
-D1, D2, T15 ─> T16 ─> T17 ─> H04
+T19 ─> H05 ─> T20     (agent-platform goes public; before T16)
+T15, H05 ─> T16 ─> T17 ─> H04
 T18                   (independent; any time)
 ```
 
 Suggested PRs (agent-platform): PR A = T01–T03 (scaffold, CI, config); PR B = T04–T11 (behaviour). Then one PR each for
-T12, T13, every repository in T14, T16, T17, T18, and the trial results (T15).
+T19, T20, T12, T13, every repository in T14, T16, T17, T18, and the trial results (T15).
 
 ## Quality gates and evidence
 
@@ -137,7 +140,7 @@ Each check is recorded in `tasks.md` as PASS, FAIL, NOT RUN or NOT APPLICABLE, w
 - **Runtime:** none from this workspace. Steps in the trial pod are the owner's (H01–H04). Merging the home-ops PR
   (T17) syncs `agent-workspaces` and restarts the trial pod: the owner's action, with the impact stated in the PR. An
   image change reaches pods through the owner's Renovate merge in home-ops, which restarts every workspace using
-  that image (with D1 (a), dev-workspace and Hermes too).
+  that image (with D1 (a): dev-workspace and Hermes too).
 - **Missing capability:** no Paseo in dev-workspace (3 GiB limit), so nothing runs against a live daemon from here;
   live evidence comes only from the owner's trial.
 
@@ -161,10 +164,10 @@ Risks for the plan itself:
   (decision 2026-12-16).
 - Without a real limit stop, the trial cannot pass. On Pro the five-hour limit is reached in a few hours of heavy
   work, so the owner can provoke one.
-- D2 (a) makes code public: T11 includes a check for hostnames, IDs and secrets before the plugin leaves the
-  repository.
+- Going public exposes the whole repository and its history: T19 audits both before H05; a finding in history
+  that cannot stay public needs the owner's call (rewrite history or accept).
 
-Next action: the owner reviews the plan and answers D1 and D2, then reports the trial pod's Paseo version (H01).
+Next action: on the owner's go, T19 and T01.
 
 ## Plan validation (local pass by the author, not an independent review)
 
@@ -173,9 +176,9 @@ Draft checked on 2026-12-17 against the plan procedure:
 - **Paths:** every task names the files it writes, or Files none with a reason. Tasks that record findings (T04 on the
   stop shape, T15 trial results) name `docs/plans/resume-plugin/handoff.md` or `tasks.md` as output.
 - **Dependencies:** match the graph. T12–T13 come before H03 so trial agents already keep state files. T16 waits for
-  D1, D2 and T15.
-- **Decision branches:** D1 changes only T16 (image path) and the restart scope in T17. D2 (a) adds a public-readiness
-  check to T11 and a step in T16; D2 (b) replaces T16's plugin copy with an install at pod start in T17.
+  T15 and H05 (after T19), and T20 follows H05.
+- **Decision branches:** D1 changed only T16 (image path) and the restart scope in T17. D2 (a) added T19, H05 and T20
+  before T16. Both were answered on 2026-12-17, so no conditional branch is left.
 - **Commands and expected results:** given per task. Live checks are owner tasks (H) and say what evidence comes back.
 - **Done and rollback:** per task.
 - **Authority:** no task pushes, merges or changes the cluster without the owner. The home-ops merge and the trial pod
