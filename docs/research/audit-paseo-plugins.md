@@ -2,7 +2,7 @@
 
 Written 2026-12-16 (session 5), as item 2 of "Research and tests to do" in [validation-paseo.md](validation-paseo.md),
 under the decision that Paseo plugins are audited third-party code pinned to a commit, or our own
-([research-paseo-security.md](research-paseo-security.md)). Both plugins run as the daemon's owner: their server code
+([paseo-security.md](paseo-security.md)). Both plugins run as the daemon's owner: their server code
 has a full owner session on the Paseo API and the daemon user's file access.
 
 The source was read, not run. Two read-only subagents read each plugin in full against one checklist, and the main
@@ -86,7 +86,7 @@ answers prompts, changes modes, creates agents or writes Paseo config.
 - 24 continues is a high cap for a weekly limit.
 - `activeTurnBehavior: "steer"` injects into a turn that started in between.
 - **Unofficial endpoints.** `api.anthropic.com/api/oauth/usage` and `chatgpt.com/backend-api/wham/usage` are not
-  documented APIs. Research Q1 advised avoiding the OAuth usage endpoint ([research.md](research.md)) in favour of
+  documented APIs. Research Q1 advised avoiding the OAuth usage endpoint ([q1-q2-q4-usage-codex-platforms.md](q1-q2-q4-usage-codex-platforms.md)) in favour of
   the `rate_limits` the CLIs report inside a session. For Claude and Codex, every delivery needs a fresh, successful
   check there ("a timestamp alone never authorizes a continue", `docs/behavior.md:21`). If an endpoint changes, the
   plugin fails safe: jobs wait for verification and nothing resumes. An egress policy would have to allow both

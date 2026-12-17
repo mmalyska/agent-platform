@@ -6,9 +6,9 @@ end. Next: the plan.
 **Profile:** deep (a new automation that acts as the owner and spans this repository, the image and home-ops).
 **Topology:** solo.
 
-Read with [idea.md](idea.md) (Decisions, row of 2026-12-16 on this plugin), [audit-paseo-plugins.md](audit-paseo-plugins.md)
-(the two reference plugins), Q5 in [research-q3-q5-q8.md](research-q3-q5-q8.md) (resume costs, state files) and Q1 in
-[research.md](research.md) (usage limits). Facts about Paseo come from its source and `public-docs/` at commit
+Read with [idea.md](../../idea.md) (Decisions, row of 2026-12-16 on this plugin), [audit-paseo-plugins.md](../../research/audit-paseo-plugins.md)
+(the two reference plugins), Q5 in [q3-q5-q8-fallback-resume-push.md](../../research/q3-q5-q8-fallback-resume-push.md) (resume costs, state files) and Q1 in
+[q1-q2-q4-usage-codex-platforms.md](../../research/q1-q2-q4-usage-codex-platforms.md) (usage limits). Facts about Paseo come from its source and `public-docs/` at commit
 `b3872ba` (2026-12-17), read in a shallow clone. Evidence levels: **read** (seen in source or docs), **inferred**.
 
 ## Problem
@@ -231,6 +231,6 @@ Checked the file against the gate of the spec procedure on 2026-12-17:
 - Accepted decisions are separate from proposals.
 - Each open question says what happens for each outcome.
 - Repository evidence: the endpoint and scheduler claims were read in Paseo `b3872ba`; the reference plugin claims come
-  from [audit-paseo-plugins.md](audit-paseo-plugins.md). Correction made in this pass: the first draft let a failed
+  from [audit-paseo-plugins.md](../../research/audit-paseo-plugins.md). Correction made in this pass: the first draft let a failed
   usage check count as an attempt toward the cap. It now waits without counting, so an endpoint outage cannot use up
   the cap.

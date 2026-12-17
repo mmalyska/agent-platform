@@ -1,6 +1,6 @@
 # Evaluation: Paseo with Hub, Sillage, OpenHands Agent Canvas
 
-Open question 4 in [idea.md](idea.md). Two passes, agreed with the owner on 2026-12-15:
+Open question 4 in [idea.md](../idea.md). Two passes, agreed with the owner on 2026-12-15:
 
 1. **Paper pass** (this section, 2026-12-15): docs, READMEs, charts and release notes, against the criteria below.
 2. **Local test runs** on dev-workspace, with relays and hosted services off (see "Local test runs").
@@ -14,8 +14,8 @@ pages are at the end.
 
 ## Criteria
 
-From the goal, the principles and the research ([research.md](research.md),
-[research-sandbox-approvals.md](research-sandbox-approvals.md)):
+From the goal, the principles and the research ([q1-q2-q4-usage-codex-platforms.md](q1-q2-q4-usage-codex-platforms.md),
+[q6-q7-sandbox-approvals.md](q6-q7-sandbox-approvals.md)):
 
 | # | Criterion | Principle or decision |
 |---|---|---|
@@ -62,7 +62,7 @@ From the goal, the principles and the research ([research.md](research.md),
   service; Sillage through the browsers' Web Push services. Both are normal for mobile push, but the content of a
   notification leaves the cluster. The local test should check what a push carries.
 - **Usage limits:** only Sillage pauses and resumes on a limit. Paseo shows quotas. The quota-aware runner from
-  [research.md](research.md) is still needed in front of either for background work.
+  [q1-q2-q4-usage-codex-platforms.md](q1-q2-q4-usage-codex-platforms.md) is still needed in front of either for background work.
 - **Author filtering (principle 8):** Paseo Hub requires an allowlist for every GitHub trigger, which matches the
   principle directly. Sillage and Canvas can filter in code (JS, JMESPath), which works but is easier to get wrong.
   Every option needs a public HTTPS endpoint for GitHub webhooks (the cluster already exposes services through
@@ -117,7 +117,7 @@ Run on dev-workspace on 2026-12-15 by the agent, with the owner's agreement. Set
 | Restart mid-turn | Default: the running agent is closed and the turn is lost. `paseo send` to the closed agent reopens the same conversation and continues (tested with Codex). With `agents.resumeOnStartup` on, a Claude agent was still closed after restart; the test was muddied because Claude had moved its `sleep` to the background and ended the turn, so automatic resume is **not confirmed** |
 | Permission prompt | In `default` mode a Bash call waited as a pending permission, listed by `paseo permit ls` and denied by `paseo permit deny`; prompts are visible to any client |
 | Schedule | `paseo schedule create --every 1h --max-runs 1 --run-now` ran one Codex agent, then marked the schedule completed |
-| Usage | `paseo usage` showed Claude session and weekly use and Codex five-hour and weekly use, matching the CLIs' own reports in [research.md](research.md) |
+| Usage | `paseo usage` showed Claude session and weekly use and Codex five-hour and weekly use, matching the CLIs' own reports in [q1-q2-q4-usage-codex-platforms.md](q1-q2-q4-usage-codex-platforms.md) |
 | Web UI | Recorded as served at `http://127.0.0.1:6767/` (HTTP 200). **Corrected 2026-12-16:** the web UI is off by default (`PASEO_WEB_UI_ENABLED` / `features.webUi.enabled`, read in the 0.21.5 source); `/` answers 404 without it, so this check most likely hit another path. See "Cluster trial" |
 | Memory | Supervisor about 70 MB, daemon about 320 MB, each Claude agent process about 240 MB |
 
@@ -183,14 +183,14 @@ Paseo 0.21.5 in its own pod, run with the owner present. The pod and ntfy came f
 `agent-platform-trial`): a workspace pod from `agent-workspaces` with a 6 GiB memory limit, Paseo's port behind an
 `envoy-internal` route (LAN only), and a self-hosted ntfy on a public route with authentication (`deny-all` default,
 the agent may only publish to topic `agents`, the owner may only read it). Pushes come from hooks of both CLIs, not
-from Paseo: the script and hook configuration are in [scripts/](../scripts/).
+from Paseo: the script and hook configuration are in [scripts/](../../scripts/).
 
 ### Setup
 
 | Check | Result |
 |---|---|
 | Install | `npm install -g` fails: Node lives under the image's `/opt/mise`, which is read-only. `npm config set prefix ~/.local` puts it on the home volume, where it survives restarts |
-| tmux | Not in the image; the daemon runs with `nohup setsid paseo daemon run` ([scripts/paseo-start](../scripts/paseo-start)) and must be started again after every pod restart |
+| tmux | Not in the image; the daemon runs with `nohup setsid paseo daemon run` ([scripts/paseo-start](../../scripts/paseo-start)) and must be started again after every pod restart |
 | Host check | Behind the gateway every request got "403 Host not allowed" until `PASEO_HOSTNAMES` named the route's host name; IP addresses and `localhost` are allowed by default |
 | Web UI | Off by default; `/` answered 404 while `/api/health` answered 200. `PASEO_WEB_UI_ENABLED=true` serves it. The phone app does not need it |
 | Relay and dictation | Off (`PASEO_RELAY_ENABLED=false`, `PASEO_DICTATION_ENABLED=false`); no model download |
@@ -246,7 +246,7 @@ The owner restarted the pod (`kubectl rollout restart`) while a Claude and a Cod
 
 ### Open after the trial
 
-- ~~Whether Paseo stays the session client.~~ Decided 2026-12-16: it stays ([idea.md](idea.md), Decisions).
+- ~~Whether Paseo stays the session client.~~ Decided 2026-12-16: it stays ([idea.md](../idea.md), Decisions).
 - Start the daemon with the pod (image entrypoint or a small supervisor), with "Resume agents after restart" on; push
   when agents are resumed.
 - Make the worktree option the default for agents started from the phone, and "Always Ask" or "Default Permissions"

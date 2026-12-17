@@ -1,0 +1,26 @@
+# Documents
+
+| Where | What | Status |
+|---|---|---|
+| [idea.md](idea.md) | **Main document.** Goal, principles, scenarios, scope, the Decisions table, open questions | Source of truth: a decision counts only once it is here |
+| [handoff.md](handoff.md) | **Main document.** Where the whole initiative stands, what waits for the owner, how the next session starts | Current state |
+| [research/](research/) | Research, evaluations and audits done to answer the idea's questions | Finished; they propose, `idea.md` decides. Kept as evidence, not updated |
+| [plans/](plans/) | One folder per piece of work: `spec.md`, then `plan.md` and `tasks.md`, and a `handoff.md` while it is in progress | Active work |
+
+## Research
+
+| Document | Answers |
+|---|---|
+| [q1-q2-q4-usage-codex-platforms.md](research/q1-q2-q4-usage-codex-platforms.md) | Q1 usage limits readable by programs; Q2 Codex on a ChatGPT login; Q4 survey of existing platforms |
+| [q6-q7-sandbox-approvals.md](research/q6-q7-sandbox-approvals.md) | Q6 sandboxing on Kubernetes and Talos; Q7 approvals and merge policy |
+| [evaluation.md](research/evaluation.md) | Q4 hands-on: Paseo with Hub, Sillage, Agent Canvas; the cluster trial of Paseo |
+| [q3-q5-q8-fallback-resume-push.md](research/q3-q5-q8-fallback-resume-push.md) | Q3 API fallback; Q5 resume costs and state files; Q8 notifications and the phone |
+| [validation-paseo.md](research/validation-paseo.md) | The idea checked against Paseo |
+| [paseo-security.md](research/paseo-security.md) | Paseo and Hub security from source and advisories |
+| [audit-paseo-plugins.md](research/audit-paseo-plugins.md) | Source audit of the Continuity Plus and Usage Auto Resume plugins |
+
+## Plans
+
+| Folder | Work | Status |
+|---|---|---|
+| [resume-plugin/](plans/resume-plugin/) | Our own Paseo plugin for auto resume and continuity | Spec accepted 2026-12-17; plan next |
