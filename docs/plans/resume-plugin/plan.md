@@ -16,7 +16,7 @@ integrator: not applicable (solo)
 base_sha: 6e67d4a2919085e43dc02110d1c04356f77036d2
 branch: docs/resume-plugin-plan
 worktree: /workspaces/agent-platform/.worktrees/docs/resume-plugin-plan
-status: in_progress (T19, T01, T03 complete; T02 waits for its first CI run on PR A)
+status: in_progress (T19, T01, T02, T03 complete; PR A open)
 next_action: after PR A merges, T04 (limit detection) on a new branch feat/resume-plugin-behaviour
 ```
 
