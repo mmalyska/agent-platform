@@ -21,7 +21,7 @@ Plugin started 14:02:03 UTC (`Loading plugin`, `Plugin ready`). A Claude chat st
 |---|---|---|
 | A limit stop is recorded and pushed | PASS | The owner received the "usage limit" push |
 | The window's renewal is checked before acting | PASS | Resume only after the reset; no resume before it |
-| Within the cache window the same session continues | PASS | "continued" push; `state.json` `resumes` has one entry for agent `5e72da65…` at 14:12:03.669Z, attempt 1, and no `handovers` (a fresh start would have left one) |
+| Within the cache window the same session continues | PASS | The chat received the plugin's configured continue prompt word for word ("Your last turn was stopped by a usage limit, which has now renewed. Continue the unfinished work from where it stopped."); "continued" push; `state.json` `resumes` has one entry for agent `5e72da65…` at 14:12:03.669Z, attempt 1, and no `handovers` (a fresh start would have left one) |
 | Resumed within 10 minutes of the renewal | PASS | 14:12:03 is the plugin's 60-second tick after start; `jobs` empty afterwards |
 | Jobs survive a restart, never sent twice | NOT RUN in the trial | Unit tests only |
 | A fresh agent after the cache window, old one archived | NOT RUN in the trial | The stop was less than 55 minutes old at the reset; unit tests only |
