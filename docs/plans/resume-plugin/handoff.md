@@ -8,7 +8,7 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
   PR A (T01–T03), plus the MIT `LICENSE` the owner chose on 2026-12-17.
 - **T19 done** (findings below): nothing in the tree or the history needs a fix before the repository goes public. The
   owner chose MIT; the exposure judgement (point 2 below) is still the owner's before H05.
-- **T01 done**, **T03 done** (evidence below). **T02** waits for the workflow's first run on PR A.
+- **T01, T02, T03 done** (evidence below). PR A is #18.
 - Next: after PR A merges, T04 on `feat/resume-plugin-behaviour` (PR B is T04–T11).
 
 ## T19: public-readiness audit (2026-12-17, at `876ff45`)
@@ -55,7 +55,13 @@ Notes:
 
 | Check | Result |
 |---|---|
-| T02 workflow lint | NOT RUN: neither actionlint nor a YAML parser is installed in dev-workspace; the first run on PR A checks it |
+| T02 workflow lint | NOT RUN locally (no actionlint or YAML parser in dev-workspace) |
+| T02 first run | PASS: run 50044279874 on PR #18, every step green, 8 of 8 tests, 16 s |
 | T02 actions pinned | `actions/checkout` v7.0.1 `3d3c42e`, `actions/setup-node` v7.2.0 `8fccf15` (latest releases, 2026-12-17); Node from `.nvmrc` (26, as in the image) |
 | T03 `npm run typecheck` | PASS (exit 0) |
 | T03 `npm test` | PASS: 8 tests (defaults equal the spec's; nested partial overrides; 11 invalid inputs rejected; no file without the variable; file read and merged; missing, unparsable and invalid file errors; `config/example.json` equals the defaults) |
+
+## Lessons
+
+- `gh pr checks` fails in dev-workspace ("Resource not accessible by personal access token": the fine-grained token
+  cannot read the check rollup). Read CI with `gh run list` and `gh run view <id> --json jobs` instead.

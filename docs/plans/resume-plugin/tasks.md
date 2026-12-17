@@ -14,7 +14,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 - [x] H01 Paseo version in the trial pod
 - [x] T01 Scaffold the plugin
-- [ ] T02 CI for the plugin
+- [x] T02 CI for the plugin
 - [x] T03 Config
 - [ ] T04 Limit detection
 - [ ] T05 Coverage and gates
@@ -62,7 +62,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T02 — CI for the plugin
 
-- Status: review (workflow written 2026-12-17; done when its first run on PR A is green).
+- Status: complete (2026-12-17): first run on PR A green, run 50044279874 (npm ci, typecheck, 8 of 8 tests).
 
 - Files: `.github/workflows/plugin-check.yaml`.
 - Change: on pull requests and pushes to `main` that touch `plugins/**` or the workflow, run `npm ci` and
