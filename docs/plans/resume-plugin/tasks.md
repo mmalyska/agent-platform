@@ -16,7 +16,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T01 Scaffold the plugin
 - [x] T02 CI for the plugin
 - [x] T03 Config
-- [ ] T04 Limit detection
+- [x] T04 Limit detection
 - [ ] T05 Coverage and gates
 - [ ] T06 Job store
 - [ ] T07 Usage check
@@ -92,6 +92,9 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert the files.
 
 ## T04 — Limit detection
+
+- Status: complete (2026-12-17; the answer to open question 2 and the evidence are in [handoff.md](handoff.md)). The
+  reference has no limit fixtures (only overload ones), so its limit tests were adapted instead of fixture files.
 
 - Files: `server/limit.ts`, `server/limit.test.ts`, `server/fixtures/**`, `THIRD_PARTY_NOTICES.md`;
   findings in `docs/plans/resume-plugin/handoff.md`.

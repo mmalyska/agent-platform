@@ -4,12 +4,33 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-- Branch `feat/resume-plugin-scaffold` (worktree `.worktrees/feat/resume-plugin-scaffold`), from `main` at `876ff45`:
-  PR A (T01–T03), plus the MIT `LICENSE` the owner chose on 2026-12-17.
-- **T19 done** (findings below): nothing in the tree or the history needs a fix before the repository goes public. The
-  owner chose MIT; the exposure judgement (point 2 below) is still the owner's before H05.
-- **T01, T02, T03 done** (evidence below). PR A is #18.
-- Next: after PR A merges, T04 on `feat/resume-plugin-behaviour` (PR B is T04–T11).
+- PR A (#18) merged 2026-12-17. PR B (T04–T11) in progress on `feat/resume-plugin-behaviour` (worktree
+  `.worktrees/feat/resume-plugin-behaviour`), from `main` at `6dcd4c6`.
+- Done in PR B so far: T04. Next: T05.
+- H05 still waits for the owner's judgement on what the documents reveal (T19, point 2).
+
+## Constraints found while building
+
+- **Run-time imports:** Paseo gives a server plugin only `@getpaseo/plugin`, its `/server*` entries and `zod`
+  (`public-docs/plugins/reference.md`, "Server runtime"), plus Node's own modules. Types from other packages must be
+  derived from `@getpaseo/plugin` (`server/paseo-types.ts`), never imported at run time.
+
+## T04: how a limit stop arrives (spec open question 2, answered)
+
+In Paseo 0.21.5 both providers report a usage-limit stop as a **failed turn whose error message is the provider's
+notice**. The plugin receives `outcome: { kind: "failed", error: { message, code } }`
+(`packages/server/src/server/plugins/lifecycle/index.ts:396`).
+
+- Claude Code ends such a turn with a `result` of subtype `success` and `is_error`. Paseo turns it into `turn_failed`
+  with the result text (`providers/claude/agent.ts`, `appendTurnOutcomeEvents`). `code` is set only when the text
+  contains "code N".
+- Codex ends it with turn status `failed`. Paseo emits `turn_failed` with the turn's `errorMessage`
+  (`providers/codex-app-server-agent.ts`, near line 7550).
+- Detection therefore reads the outcome first, then the turn's error and notice items, then a short closing assistant
+  text (older Paseo versions reported Claude's notice that way; the case stays covered).
+
+T04 evidence: `npm run typecheck` PASS; `npm test` PASS, 31 tests (23 limit cases: 21 adapted from the reference, 2
+for the 0.21.5 shape). The real notices from the trial (H03) become fixtures in T15.
 
 ## T19: public-readiness audit (2026-12-17, at `876ff45`)
 
