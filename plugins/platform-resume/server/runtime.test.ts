@@ -73,6 +73,7 @@ async function setup(configInput: unknown = {}) {
   const dir = await mkdtemp(join(tmpdir(), "platform-resume-rt-"));
   const paseo = fakePaseo();
   const pushes: Array<[string, NotifyEvent]> = [];
+  const logs: string[] = [];
   const store = createStore(join(dir, "state.json"), { now: () => paseo.clock.now });
   const runtime = createRuntime({
     store,
@@ -81,10 +82,11 @@ async function setup(configInput: unknown = {}) {
     git: async () => null,
     envFor: () => ({}),
     now: () => paseo.clock.now,
+    log: (message) => logs.push(message),
   });
   await runtime.recover();
   runtime.attach(paseo.api);
-  return { runtime, store, paseo, pushes, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { runtime, store, paseo, pushes, logs, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
 const stopEvent = (agentId = "a1", extra: Partial<TurnAfterEvent["agent"]> = {}): TurnAfterEvent => ({
@@ -104,6 +106,39 @@ test("a limit stop becomes a job and a push; nothing happens before it is due", 
   assert.deepEqual(pushes.map(([s, e]) => [s, e.kind]), [["Fix the parser", "limit-seen"]]);
   await runtime.tick();
   assert.equal(paseo.calls.length, 0);
+  await cleanup();
+});
+
+test("every decision leaves a log line (the trial's empty log was a gap)", async () => {
+  const { runtime, paseo, logs, cleanup } = await setup();
+  assert.match(logs[0]!, /^started: 0 waiting jobs, 0 handovers, 0 uncertain$/);
+  await runtime.onTurnAfter(stopEvent());
+  assert.match(logs.at(-1)!, /^a1 stopped on a limit \(claude\); reset 2026-12-17T14:00:00\.000Z, next check 2026-12-17T14:02:00\.000Z, attempt 1$/);
+  paseo.clock.now = new Date("2026-12-17T14:03:00.000Z");
+  await runtime.tick();
+  assert.match(logs.at(-1)!, /^a1: usage not renewed \(five_hour\); next check /);
+  paseo.setUsage(renewed);
+  paseo.clock.now = new Date("2026-12-17T16:10:00.000Z");
+  await runtime.tick();
+  assert.ok(logs.some((l) => /^a1: window renewed after the cache window; fresh agent fresh-1 started$/.test(l)));
+  await runtime.onTurnBefore("fresh-1");
+  assert.match(logs.at(-1)!, /^archived a1, continued by fresh-1$/);
+  assert.ok(logs.every((l) => !l.startsWith("platform-resume:")), "no duplicate prefix");
+  await cleanup();
+});
+
+test("a continue and a cancel are logged too", async () => {
+  const { runtime, paseo, logs, cleanup } = await setup();
+  paseo.setUsage(renewed);
+  await runtime.onTurnAfter({ ...stopEvent(), outcome: { kind: "failed", error: { message: "You've hit your session limit." } } });
+  paseo.clock.now = new Date("2026-12-17T10:16:00.000Z");
+  await runtime.tick();
+  assert.match(logs.at(-1)!, /^a1: window renewed; continued the same session$/);
+  await runtime.onTurnAfter(stopEvent());
+  paseo.agents.set("a1", { ...paseo.agents.get("a1")!, lastUserMessageAt: "2026-12-17T13:00:00.000Z" });
+  paseo.clock.now = new Date("2026-12-17T14:03:00.000Z");
+  await runtime.tick();
+  assert.match(logs.at(-1)!, /^a1 not resumed \(owner-wrote\)$/);
   await cleanup();
 });
 

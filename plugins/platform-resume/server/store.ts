@@ -85,7 +85,7 @@ export function createStore(path = defaultStorePath(), options: StoreOptions = {
     for (const row of rows) {
       const parsed = schema.safeParse(row);
       if (parsed.success) out.push(parsed.data);
-      else log(`platform-resume: dropped an unreadable ${kind} row from ${path}`);
+      else log(`dropped an unreadable ${kind} row from ${path}`);
     }
     return out;
   }
@@ -124,7 +124,7 @@ export function createStore(path = defaultStorePath(), options: StoreOptions = {
         try {
           file = FileSchema.parse(JSON.parse(text));
         } catch {
-          log(`platform-resume: ${path} is unreadable; starting with an empty state`);
+          log(`${path} is unreadable; starting with an empty state`);
           return { uncertain: [] };
         }
         const jobs = parseRows(file.jobs, JobSchema, "job");
