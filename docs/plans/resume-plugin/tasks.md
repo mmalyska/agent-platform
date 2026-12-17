@@ -1,0 +1,287 @@
+# Tasks: Paseo plugin for auto resume and continuity
+
+Belongs to [plan.md](plan.md); the behaviour is defined in [spec.md](spec.md). T tasks are agent work in a linked
+worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace). Unless a task says otherwise:
+
+- **Owner:** the build session, solo, in a worktree on `feat/resume-plugin-<suffix>` (or the target repository's own
+  branch rule).
+- **Authority:** commits only; push and PR when the owner asks.
+- **Plugin checks:** `npm run typecheck` and `npm test` in `plugins/platform-resume`, each in its own call, with the
+  exit status recorded.
+- **Status values:** planned, in_progress, review, blocked, complete. Evidence: PASS, FAIL, NOT RUN, NOT APPLICABLE.
+
+## Progress
+
+- [ ] H01 Paseo version in the trial pod
+- [ ] T01 Scaffold the plugin
+- [ ] T02 CI for the plugin
+- [ ] T03 Config
+- [ ] T04 Limit detection
+- [ ] T05 Coverage and gates
+- [ ] T06 Job store
+- [ ] T07 Usage check
+- [ ] T08 Continue or fresh, archive
+- [ ] T09 ntfy pushes
+- [ ] T10 Wiring
+- [ ] T11 Plugin README and public-readiness check
+- [ ] T12 Work-state skill (claude-plugins)
+- [ ] T13 Global instruction and plugin pin (dotfiles)
+- [ ] T14 State line in each repository's `AGENTS.md`
+- [ ] H02 Install in the trial pod
+- [ ] H03 Observe a real limit stop
+- [ ] T15 Trial results and fixes
+- [ ] T16 Image: Paseo, `agent-ntfy`, plugin (needs D1, D2)
+- [ ] T17 Trial pod from the image, plugin required (home-ops)
+- [ ] H04 Merge and verify T17
+- [ ] T18 Egress note
+
+## H01 — Paseo version in the trial pod
+
+- Status: planned. Owner: **owner**, over SSH.
+- Files: none (the answer goes into T01's evidence).
+- Step: `paseo --version` in the trial pod; say whether to raise it first (latest at planning: 0.21.5).
+- Done: the version T01 pins is known.
+
+## T01 — Scaffold the plugin
+
+- Files: `plugins/platform-resume/{paseo-plugin.json,package.json,package-lock.json,tsconfig.json,.gitignore,index.server.ts,server/.gitkeep}`.
+- Change: a server-only project in the layout `paseo plugin init --server-only` produces, written by hand (Paseo is not
+  installed in dev-workspace). Manifest `id: platform-resume`, `name`, `description`, `requirements.paseo: ">=<H01
+  version>"`. `devDependencies` pin `@getpaseo/plugin` and `@getpaseo/protocol` to the H01 version, plus `typescript`,
+  `tsx`, `zod`, `@types/node`. Scripts `typecheck`, `test`, `check`. `index.server.ts` returns a no-op cleanup.
+- Dependencies: H01.
+- Checks: `npm ci`; `npm run typecheck`; `npm test` (no tests yet: the runner exits 0).
+- Done: all three exit 0; the lockfile is committed.
+- Rollback: delete the directory.
+
+## T02 — CI for the plugin
+
+- Files: `.github/workflows/plugin-check.yaml`.
+- Change: on pull requests and pushes to `main` that touch `plugins/**` or the workflow, run `npm ci` and
+  `npm run check` in each plugin directory, on `ubuntu-latest` with the Node version from `.nvmrc` or `package.json`
+  `engines`. Actions are pinned by SHA. Read-only `contents` permission.
+- Dependencies: T01.
+- Checks: the workflow passes on the PR that adds it.
+- Done: a green run linked in the evidence.
+- Rollback: delete the workflow.
+
+## T03 — Config
+
+- Files: `plugins/platform-resume/server/config.ts`, `server/config.test.ts`, `config/default.json`.
+- Change: a Zod schema with every default from the spec (class switches: interactive on, scheduled, background and
+  subagents off; cache window 55 min; grace 2 min; backoff 15 min doubling to 2 h; caps 3 per stop and 4 per agent per
+  day; usage-failure push after 3 failed checks; prompt templates; ntfy topic). Loaded from
+  `PLATFORM_RESUME_CONFIG`, else `config/default.json` beside the plugin. A missing or invalid file fails plugin start
+  with a clear error, so with `required` the daemon stops visibly.
+- Dependencies: T01.
+- Checks: tests for defaults from `{}`, override merge, invalid values rejected, missing file error.
+- Done: tests pass; the defaults equal the spec's.
+- Rollback: revert the files.
+
+## T04 — Limit detection
+
+- Files: `server/limit.ts`, `server/limit.test.ts`, `server/fixtures/**`, `THIRD_PARTY_NOTICES.md`;
+  findings in `docs/plans/resume-plugin/handoff.md`.
+- Change: port `server/limit.ts` and its timeline helper from Usage Auto Resume `4314d20` (MIT; notice and licence
+  text kept) and keep its fixtures for Claude and Codex. Drop providers other than Claude and Codex. Read in Paseo's
+  Claude and Codex providers how a stopped turn reaches `agent.turn.after` (`failed` with a code, or `completed` with a
+  notice) and write the answer (spec open question 2) into the handoff.
+- Dependencies: T03.
+- Checks: tests for every fixture: limit with a reset time, limit without one, context overflow and billing are not
+  limits, a long text quoting a limit is not one, a canceled turn is not one.
+- Done: tests pass; the answer to open question 2 is recorded with file and line.
+- Rollback: revert the files.
+
+## T05 — Coverage and gates
+
+- Files: `server/coverage.ts`, `server/gates.ts` and their tests.
+- Change: pure functions. Coverage by class (parent, `background`, `paseo.schedule-id` label), provider (Claude,
+  Codex), API-billed route (OpenRouter environment of the agent), and the metadata override
+  `platform-resume.enabled`. Gates as listed in the spec (owner wrote after the stop, pending permission, archived or
+  gone, provider/model/login changed, API-billed, switched off, caps). Each returns a reason code used in pushes.
+- Dependencies: T04.
+- Checks: one test per class, per gate and per override; a scheduled run gives "report only".
+- Done: tests pass.
+- Rollback: revert the files.
+
+## T06 — Job store
+
+- Files: `server/store.ts`, `server/store.test.ts`.
+- Change: one JSON file under `$PASEO_HOME/plugin-data/platform-resume/` (default `~/.paseo`), written to a temp file
+  and renamed, mode `0600`. Writes serialized in-process. One open job per agent. A job is claimed (state `sending`)
+  before any prompt or agent creation, so a crash never sends twice; a `sending` job found at start is marked
+  `uncertain` and reported, not resent. Unreadable rows are dropped one by one, with a log line.
+- Dependencies: T05.
+- Checks: tests for round trip, file mode, concurrent writes, restart recovery, claim semantics, a corrupt row.
+- Done: tests pass.
+- Rollback: revert the files.
+
+## T07 — Usage check
+
+- Files: `server/usage.ts`, `server/usage.test.ts`.
+- Change: at due time call `context.paseo` `listUsage`, select the report for the agent's provider, and decide
+  renewed, not yet (with the reported reset time) or unknown. Unknown when the call fails, the report is
+  `unavailable` or `error`, or more than one report matches the provider (planning finding: `listUsage` is not scoped to
+  an agent). Unknown waits with backoff and does not count toward the cap; after the configured number of failures in
+  a row, one push.
+- Dependencies: T06.
+- Checks: tests with a fake SDK for each outcome, including two reports for one provider.
+- Done: tests pass; the result shape matches the pinned `@getpaseo/plugin` types (typecheck).
+- Rollback: revert the files.
+
+## T08 — Continue or fresh, archive
+
+- Files: `server/resume.ts`, `server/prompt.ts` and their tests.
+- Change: if the stopped turn ended less than the cache window ago, `agent.send(<continue prompt>)`. Otherwise create a
+  fresh agent in the same workspace (`workspaces.ref(id).agents.create`) with the old agent's provider, model, mode and
+  thinking option, labels linking both, and the fresh-start prompt: repository and branch, last user request
+  (truncated), `git status --short`, branch and last 5 commits read with `execFile("git", …)` in the cwd (timeout,
+  no shell), old agent ID and title, and the instruction to read the repository's instructions and the branch's state
+  file. After the fresh agent's first turn starts (`agent.turn.before` for it, or its `activeTurn`), set metadata on
+  both and archive the old agent. If creation fails, the old agent stays and a push says so.
+- Dependencies: T07.
+- Checks: tests with a fake SDK and a temporary git repository: both paths, prompt content and truncation, archive only
+  after the first turn, failure path, a non-git cwd.
+- Done: tests pass.
+- Rollback: revert the files.
+
+## T09 — ntfy pushes
+
+- Files: `server/notify.ts`, `server/notify.test.ts`.
+- Change: POST to `NTFY_URL` with `Authorization: Bearer $NTFY_TOKEN`, title and tags per event (limit seen, resume
+  planned, continued, fresh started, cancelled with reason, scheduled run cut, usage checks failing, uncertain job),
+  5 s timeout, no redirects. Without the variables, log only. A failed push never blocks a resume.
+- Dependencies: T08.
+- Checks: tests with a fake `fetch`: headers, body per event, timeout, missing variables.
+- Done: tests pass; no token appears in logs (test asserts it).
+- Rollback: revert the files.
+
+## T10 — Wiring
+
+- Files: `index.server.ts`, `server/runtime.ts`, `server/runtime.test.ts`.
+- Change: register `agent.turn.after` (detect, check coverage, record or report) and `agent.turn.before` (archive
+  step), a 60 s timer for due jobs, recovery of the store at start, and cleanup that removes hooks and the timer. Logs
+  hold IDs and decisions, never prompts, tokens or file contents.
+- Dependencies: T09.
+- Checks: an end-to-end test with a fake `PluginServerContext`: a limit stop leads to a job, a due job with a renewed
+  window leads to a continue or a fresh agent, a gate cancels, a restart recovers. Typecheck.
+- Done: tests and typecheck pass; CI green on PR B.
+- Rollback: revert the files.
+
+## T11 — Plugin README and public-readiness check
+
+- Files: `plugins/platform-resume/README.md`, `docs/README.md` (plugins row), `docs/handoff.md`, this file.
+- Change: what it does, config keys, install from a directory, enable, logs (`paseo plugin logs platform-resume`),
+  disable and rollback. Check the plugin tree for hostnames, Bitwarden IDs, tokens and private repository names
+  (needed if D2 (a)).
+- Dependencies: T10.
+- Checks: link check; a grep for the private domain, `bws`, token patterns: no hits.
+- Done: README merged with PR B.
+- Rollback: revert.
+
+## T12 — Work-state skill (claude-plugins)
+
+- Files: `plugins/development-lifecycle/skills/work-state/SKILL.md`, the plugin's manifests (version bump by
+  `scripts/bump_version.py development-lifecycle minor`), fixtures it refreshes.
+- Change: a skill for both CLIs. Find the branch's state file through the repository's `AGENTS.md` line; keep it
+  current (where the work stands, decisions, what waits for the owner, the exact next step); update it at each
+  milestone, commit it and push the branch, because a limit stop leaves no quota to write it; when there is no line,
+  use the repository's handoff convention or ask.
+- Dependencies: none. Read claude-plugins `README.md` and `docs/codex.md` first (no `AGENTS.md` there).
+- Checks: the repository's CI and `tests/`; version bump check.
+- Done: PR merged; tag `ai-workflow-vX.Y.Z` exists.
+- Rollback: revert; bump again.
+
+## T13 — Global instruction and plugin pin (dotfiles)
+
+- Files: `home/AGENTS.md`, `home/.chezmoidata/ai-workflow.yaml` (pins the claude-plugins `ai-workflow-vX.Y.Z`
+  revision; Renovate may already propose the bump), tests if a golden file changes.
+- Change: one line: keep the branch's state file current and pushed (skill `work-state`); accept the T12 version per
+  the release sequence in claude-plugins `docs/workflow/compatibility.md`.
+- Dependencies: T12. Read dotfiles `docs/remote-workspace.md` first.
+- Checks: `bash tests/ai/run.sh`; no private names (public repository).
+- Done: PR merged; after `chezmoi apply`, the line is in `~/AGENTS.md` (owner applies in pods that use dotfiles).
+- Rollback: revert.
+
+## T14 — State line in each repository's `AGENTS.md`
+
+- Files: `AGENTS.md` in home-ops, containers, talos-jetson-orin (if it gets one), dotfiles and claude-plugins (both
+  have none: create a minimal one or put the line in their `README.md`, owner's choice at that PR).
+- Change: the one line of home-ops new-repository section 7, for example home-ops: "a branch `<type>/<slug>` working on
+  a plan keeps its state in `.plans/<slug>/`". Each repository's own instructions are read first, and its existing
+  convention wins over the example.
+- Dependencies: none.
+- Checks: each repository's own checks (home-ops: prettier, markdownlint, `.agents` instruction tests).
+- Done: one merged PR per repository; agent-platform already has it.
+- Rollback: revert per repository.
+
+## H02 — Install in the trial pod
+
+- Owner: **owner**, over SSH, with the commit of merged PR B.
+- Steps: raise Paseo to the H01/T01 version if needed; `git clone` agent-platform to a directory on the home volume
+  and check out the commit; `paseo plugin install <dir>/plugins/platform-resume`; `pluginsEnabled: true` if not yet;
+  do **not** mark it required; set `PLATFORM_RESUME_CONFIG` only if the defaults need changing; `paseo plugin ls`
+  shows it running; `paseo plugin logs platform-resume` shows the start line.
+- Dependencies: T11; T12–T13 merged so trial agents keep state files.
+- Done: the plugin runs; the owner sends the `plugin ls` line and the start log.
+- Rollback: `paseo plugin disable platform-resume`, then `remove`.
+
+## H03 — Observe a real limit stop
+
+- Owner: **owner**.
+- Steps: work with one Claude agent (and later one Codex agent) on a scratch task until a usage limit stops it, or
+  wait for one in normal work. Keep the pushes. After the reset, check that the plugin continued or started fresh as
+  the spec says, and that the old agent was archived.
+- Dependencies: H02.
+- Done: the owner sends the pushes and `paseo plugin logs platform-resume` around the stop and the resume.
+
+## T15 — Trial results and fixes
+
+- Files: `docs/plans/resume-plugin/handoff.md` (results), fixtures from the real stop (redacted), fixes in
+  `plugins/platform-resume/**`.
+- Change: record what happened against each success criterion; add the real limit notice as a fixture; fix what broke.
+- Dependencies: H03.
+- Checks: plugin checks; CI.
+- Done: every success criterion has PASS or a fix with a new trial; results in the handoff.
+- Rollback: revert fixes.
+
+## T16 — Image: Paseo, `agent-ntfy`, plugin (needs D1, D2)
+
+- Files (D1 (a)): containers `apps/dev-workstation/{mise.toml or Dockerfile, ci/goss.yaml, README.md}`; (D1 (b)): a
+  new `apps/agent-workstation/` per containers `AGENTS.md`, "Adding a New Container App".
+- Change: Paseo pinned with a Renovate comment; `agent-ntfy` at a fixed path; with D2 (a) the plugin copied to
+  `/opt/paseo-plugins/platform-resume` (root-owned, from a pinned agent-platform commit or tag), its dependencies
+  resolved at build time; Goss checks for `paseo --version`, the plugin directory and its owner.
+- Dependencies: D1, D2, T15. Read containers `AGENTS.md` first.
+- Checks: `cue vet` if metadata changes; `task APP=<image> CHANNEL=stable test`; PR build green.
+- Done: PR merged and the image published (by containers CI).
+- Rollback: revert; the previous image stays pinned in home-ops until the owner merges its update.
+
+## T17 — Trial pod from the image, plugin required (home-ops)
+
+- Files: `cluster/apps/ai/agent-workspaces/values.yaml` (daemon command uses the image's Paseo, plugin installed from
+  `/opt/paseo-plugins/platform-resume` or, with D2 (b), from git at a commit at start; `required: true` in the Paseo
+  config), `docs/src/k8s/agent-workspaces.md` (trial section without hand steps).
+- Change: the daemon no longer waits for a hand-installed Paseo; a new home volume works without steps. The settings
+  drift check (decision 2026-12-16) can follow in the same PR or a later one.
+- Dependencies: T16, and the owner's merge of the image update.
+- Checks: `helm template` / `task lint:manifests -- agent-workspaces`; prettier and markdownlint on the doc; the PR
+  states that merging restarts the trial pod.
+- Done: PR open with an impact statement; merge is H04.
+- Rollback: revert the PR (owner merges the revert).
+
+## H04 — Merge and verify T17
+
+- Owner: **owner**. Merge, sync if needed, then in the pod: `paseo plugin ls` shows `platform-resume` running and
+  required; the "daemon started" push arrives.
+- Done: the owner reports both; the build session records them in the handoff and marks the plan done.
+
+## T18 — Egress note
+
+- Files: home-ops `.plans/TODO.md` (or the Cilium egress plan, if its owner agrees).
+- Change: Paseo pods need `api.anthropic.com` (Claude Code and Paseo's usage source), `chatgpt.com` (Codex and Paseo's
+  usage source) and the ntfy route; record it where the egress policy for AI workspaces will be written.
+- Dependencies: none.
+- Checks: home-ops prettier.
+- Done: PR merged.
+- Rollback: revert.

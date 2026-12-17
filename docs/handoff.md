@@ -10,7 +10,7 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **the first spec is accepted** ([spec.md](plans/resume-plugin/spec.md), our own auto resume and continuity plugin, 2026-12-17); its plan is next. The idea is settled (all 12 principles confirmed by the
+Phase: **the plan for the first spec is drafted** ([plan.md](plans/resume-plugin/plan.md), our own auto resume and continuity plugin; spec accepted 2026-12-17) and waits for the owner. The idea is settled (all 12 principles confirmed by the
 owner on 2026-12-15); Paseo is the chosen session client.
 
 | Document | Content | State |
@@ -24,7 +24,7 @@ owner on 2026-12-15); Paseo is the chosen session client.
 | [validation-paseo.md](research/validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
 | [paseo-security.md](research/paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | On `main` (PR #13); its five decisions are in `idea.md` |
 | [audit-paseo-plugins.md](research/audit-paseo-plugins.md) | Source audit of Continuity Plus and Usage Auto Resume; how to install our own plugins (directory in the image) | On `main` (PR #14); decision: our own resume and continuity plugin, in `idea.md` |
-| [spec.md](plans/resume-plugin/spec.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | On `main` (PR #15), accepted 2026-12-17; the owner's decisions of 2026-12-17 are in `idea.md` |
+| [spec.md](plans/resume-plugin/spec.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | On `main` (PR #15), accepted 2026-12-17; plan and tasks drafted beside it (branch `docs/resume-plugin-plan`) |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
@@ -61,27 +61,22 @@ plugin for auto resume and continuity**, installed from a directory in the image
 
 ## Waiting on the owner
 
-- **Merge the layout PR** (branch `docs/organise-docs`): research moved to `docs/research/`, the spec to
-  `docs/plans/resume-plugin/spec.md`, an index in `docs/README.md`, and an `AGENTS.md`. After the merge: remove the
-  worktree `.worktrees/docs/organise-docs` and its branch, `git pull --ff-only` on `main`.
+- **Review the plan** ([plan.md](plans/resume-plugin/plan.md), [tasks.md](plans/resume-plugin/tasks.md), branch
+  `docs/resume-plugin-plan`) and answer **D1** (Paseo, `agent-ntfy` and the plugin in `dev-workstation` or in a new
+  `agent-workstation` image) and **D2** (the image is public: make the plugin public, or install it privately from git
+  at pod start). Both are needed only from T16; the build and the trial can start before.
+- **H01:** run `paseo --version` in the trial pod (the plugin pins its SDK to that version).
+- Push the plan branch and open its PR when the owner asks.
 
 ## Start of the next session
 
-Session 6 (2026-12-17) settled the spec's open points with the owner (all four now in `idea.md`): the renewal is checked
-with Paseo's own usage data (Paseo's built-in usage sources already call the undocumented endpoints); the agent keeps
-its state file current and the plugin never writes it; the state file is committed and pushed on the work branch where the
-repository's `AGENTS.md` says (no pointer); the old agent is archived after a fresh start; v1 handles usage limits
-only (cache-hour and context-fill triggers are the next version); coverage is top-level interactive agents by default (scheduled runs are archived by Paseo when they end, even
-on a limit, so they are reported, not resumed). Facts behind them: Paseo `b3872ba`, `public-docs/plugins/hooks.md`,
-`plugins/claude-usage-source`, `schedule/service.ts`.
-
-Next: **the plan** (development-lifecycle spec and blueprint procedures, profile deep), as
-`docs/plans/resume-plugin/plan.md` and `tasks.md` beside the spec, on a branch `docs/resume-plugin-<suffix>` (see
-"Where a branch's state lives" in `AGENTS.md`), with the plugin under `plugins/platform-resume/` in this repository, its CI, the skill and global instruction for state
-files (dotfiles: commit and push the state file at each milestone), a line in each repository's `AGENTS.md` naming
-where a branch's state file lives, and the image and daemon config changes (containers, home-ops). The spec's two technical open
-questions (`listUsage` scope, how a limit stop reaches `agent.turn.after`) are first tasks of the plan. Do not install
-or run Paseo in dev-workspace (memory limit); trials belong in the trial pod and are the owner's steps.
+Session 6 (2026-12-17) wrote the spec ([spec.md](plans/resume-plugin/spec.md), accepted, PR #15), reorganised `docs/`
+(PR #16) and drafted the plan. The plan's state lives in `docs/plans/resume-plugin/` (checkboxes in `tasks.md`, and a
+`handoff.md` there once the build starts). Start from the plan's "Resume state" and "Status and next action": after
+the owner's go and H01, build T01–T03 (PR A), then T04–T11 (PR B), on branches `feat/resume-plugin-<suffix>`. While
+planning, spec open question 1 was partly answered from source (`listUsage` lists every discovered account; one login
+per provider per pod makes the choice unambiguous). Do not install or run Paseo in dev-workspace (memory limit); trials
+are the owner's steps in the trial pod.
 
 ## Current reading of the evaluation
 
