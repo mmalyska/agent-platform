@@ -4,9 +4,16 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-- PR A (#18) merged 2026-12-17. PR B (T04–T11) in progress on `feat/resume-plugin-behaviour` (worktree
-  `.worktrees/feat/resume-plugin-behaviour`), from `main` at `6dcd4c6`.
-- Done in PR B so far: T04. Next: T05.
+- PR A (#18) merged 2026-12-17. PR B (T04–T11) on `feat/resume-plugin-behaviour` (worktree
+  `.worktrees/feat/resume-plugin-behaviour`), from `main` at `6dcd4c6`: the plugin's whole behaviour, 84 tests.
+- Next after PR B merges:
+  - **H02, the owner's step:** install it in the trial pod, not required. Commands in `plugins/platform-resume/README.md`.
+  - **T12 and T13**, so that trial agents keep state files.
+  - **T14:** the state-file line in the other repositories.
+- To check in the trial (H03), beyond the success criteria:
+  - the snapshot's `model` is the ID Paseo expects after `provider/` (T08);
+  - the real Claude and Codex limit notices, which become fixtures in T15;
+  - that hooks arrive soon after a restart, so the timer gets its client.
 - H05 still waits for the owner's judgement on what the documents reveal (T19, point 2).
 
 ## Constraints found while building

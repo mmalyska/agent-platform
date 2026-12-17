@@ -16,8 +16,8 @@ integrator: not applicable (solo)
 base_sha: 6e67d4a2919085e43dc02110d1c04356f77036d2
 branch: docs/resume-plugin-plan
 worktree: /workspaces/agent-platform/.worktrees/docs/resume-plugin-plan
-status: in_progress (T19, T01, T02, T03 complete; PR A open)
-next_action: after PR A merges, T04 (limit detection) on a new branch feat/resume-plugin-behaviour
+status: in_progress (T01–T11 and T19 complete; PR B open)
+next_action: after PR B merges, the owner installs the plugin in the trial pod (H02); in parallel T12 (work-state skill)
 ```
 
 A build session works on branches `feat/resume-plugin-<suffix>` (agent-platform `AGENTS.md`, "Where a branch's state
