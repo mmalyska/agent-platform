@@ -19,7 +19,6 @@ const events: NotifyEvent[] = [
   { kind: "continued" },
   { kind: "fresh-started", newAgentId: "fresh-1" },
   { kind: "fresh-failed", error: "provider unavailable" },
-  { kind: "archived-old", newAgentId: "fresh-1" },
   { kind: "cancelled", reason: "owner-wrote" },
   { kind: "scheduled-cut", scheduleId: "s1" },
   { kind: "usage-failing", failures: 3, detail: "listUsage timed out" },
@@ -46,7 +45,7 @@ test("each event is one POST with bearer token, title, priority and tags", async
   const titles = calls.map((c) => (c.init.headers as Record<string, string>).Title);
   assert.ok(titles.includes("platform-resume - Fix the parser: usage limit"));
   assert.ok(titles.includes("platform-resume - Fix the parser: not resumed"));
-  assert.match(String(calls[5]!.init.body), /owner-wrote/);
+  assert.match(String(calls[4]!.init.body), /owner-wrote/);
 });
 
 test("problems get high priority", async () => {

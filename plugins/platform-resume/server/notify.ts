@@ -11,7 +11,6 @@ export type NotifyEvent =
   | { kind: "continued" }
   | { kind: "fresh-started"; newAgentId: string }
   | { kind: "fresh-failed"; error: string }
-  | { kind: "archived-old"; newAgentId: string }
   | { kind: "cancelled"; reason: string }
   | { kind: "scheduled-cut"; scheduleId: string | null }
   | { kind: "usage-failing"; failures: number; detail: string }
@@ -44,8 +43,6 @@ function render(event: NotifyEvent): Rendered {
       };
     case "fresh-failed":
       return { what: "fresh agent failed", priority: "high", tags: "x", body: `Could not start a fresh agent; the old one stays open. ${event.error}` };
-    case "archived-old":
-      return { what: "archived", priority: "default", tags: "file_cabinet", body: `Archived; continued by ${event.newAgentId}.` };
     case "cancelled":
       return { what: "not resumed", priority: "default", tags: "no_entry", body: `Not resumed: ${event.reason}.` };
     case "scheduled-cut":
