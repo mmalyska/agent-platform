@@ -4,12 +4,12 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-- Branch `feat/resume-plugin-scaffold` (worktree `.worktrees/feat/resume-plugin-scaffold`), from `main` at `876ff45`.
-- **T19 done** (findings below): nothing in the tree or the history needs a fix before the repository goes public. Two
-  points wait for the owner.
-- **T01 done**: `plugins/platform-resume/` scaffolded by hand in the layout of Paseo's `paseo plugin init --server-only`
-  (read in `packages/cli/src/commands/plugin/scaffold.ts` at `b3872ba`), pinned to Paseo 0.21.5.
-- Next: T02 (CI), T03 (config); then PR A (T01–T03) when the owner asks.
+- Branch `feat/resume-plugin-scaffold` (worktree `.worktrees/feat/resume-plugin-scaffold`), from `main` at `876ff45`:
+  PR A (T01–T03), plus the MIT `LICENSE` the owner chose on 2026-12-17.
+- **T19 done** (findings below): nothing in the tree or the history needs a fix before the repository goes public. The
+  owner chose MIT; the exposure judgement (point 2 below) is still the owner's before H05.
+- **T01 done**, **T03 done** (evidence below). **T02** waits for the workflow's first run on PR A.
+- Next: after PR A merges, T04 on `feat/resume-plugin-behaviour` (PR B is T04–T11).
 
 ## T19: public-readiness audit (2026-12-17, at `876ff45`)
 
@@ -29,9 +29,8 @@ Nothing to fix in the tree, and nothing found only in history, so no history rew
 
 **For the owner before H05:**
 
-1. **No licence.** A public repository without a `LICENSE` file is "all rights reserved". The plugin will port code
-   from Usage Auto Resume (MIT), which any common licence allows with its notice kept. Pick one (for example MIT or
-   Apache-2.0) or keep none; T20 adds the file.
+1. **Licence:** the owner chose **MIT** (2026-12-17); `LICENSE` is added with PR A. Code ported from Usage Auto
+   Resume (MIT) keeps its notice.
 2. **What a public reader learns** (no fix needed, a judgement): the documents describe the trial setup's security
    posture (Paseo on a LAN-only route behind one password, one daemon as one trust domain, the egress gaps), the
    bot account names (already public in home-ops) and that the owner uses Claude Pro and ChatGPT Plus. No hostname,
@@ -51,3 +50,12 @@ Notes:
   package, so nothing is approved.
 - Imports are extensionless, as in Paseo's examples.
 - `zod` is pinned to 4.6.7, the exact peer version of `@getpaseo/plugin` 0.21.5.
+
+## T02 and T03: evidence
+
+| Check | Result |
+|---|---|
+| T02 workflow lint | NOT RUN: neither actionlint nor a YAML parser is installed in dev-workspace; the first run on PR A checks it |
+| T02 actions pinned | `actions/checkout` v7.0.1 `3d3c42e`, `actions/setup-node` v7.2.0 `8fccf15` (latest releases, 2026-12-17); Node from `.nvmrc` (26, as in the image) |
+| T03 `npm run typecheck` | PASS (exit 0) |
+| T03 `npm test` | PASS: 8 tests (defaults equal the spec's; nested partial overrides; 11 invalid inputs rejected; no file without the variable; file read and merged; missing, unparsable and invalid file errors; `config/example.json` equals the defaults) |

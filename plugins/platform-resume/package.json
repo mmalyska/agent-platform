@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "description": "Paseo plugin: auto resume and continuity after subscription usage limits",
+  "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22" },
   "files": ["paseo-plugin.json", "index.server.ts", "server/", "config/"],

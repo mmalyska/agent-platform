@@ -15,7 +15,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] H01 Paseo version in the trial pod
 - [x] T01 Scaffold the plugin
 - [ ] T02 CI for the plugin
-- [ ] T03 Config
+- [x] T03 Config
 - [ ] T04 Limit detection
 - [ ] T05 Coverage and gates
 - [ ] T06 Job store
@@ -62,6 +62,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T02 — CI for the plugin
 
+- Status: review (workflow written 2026-12-17; done when its first run on PR A is green).
+
 - Files: `.github/workflows/plugin-check.yaml`.
 - Change: on pull requests and pushes to `main` that touch `plugins/**` or the workflow, run `npm ci` and
   `npm run check` in each plugin directory, on `ubuntu-latest` with the Node version from `.nvmrc` or `package.json`
@@ -72,6 +74,11 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: delete the workflow.
 
 ## T03 — Config
+
+- Status: complete (2026-12-17). Deviation, with reason: the defaults live in the schema in code, and the file is an
+  optional override named by `PLATFORM_RESUME_CONFIG` (the image sets it). Paseo compiles the plugin into a bundle, so a
+  file "beside the plugin" cannot be found reliably at run time. `config/example.json` documents every key; a test keeps
+  it equal to the defaults.
 
 - Files: `plugins/platform-resume/server/config.ts`, `server/config.test.ts`, `config/default.json`.
 - Change: a Zod schema with every default from the spec (class switches: interactive on, scheduled, background and

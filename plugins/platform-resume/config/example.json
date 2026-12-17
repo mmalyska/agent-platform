@@ -1,0 +1,28 @@
+{
+  "coverage": {
+    "interactive": true,
+    "scheduled": false,
+    "background": false,
+    "subagents": false
+  },
+  "providers": [
+    "claude",
+    "codex"
+  ],
+  "cacheWindowMinutes": 55,
+  "graceMinutes": 2,
+  "backoff": {
+    "initialMinutes": 15,
+    "maxMinutes": 120
+  },
+  "caps": {
+    "perStop": 3,
+    "perAgentPerDay": 4
+  },
+  "usageFailuresBeforePush": 3,
+  "prompts": {
+    "continue": "Your last turn was stopped by a usage limit, which has now renewed. Continue the unfinished work from where it stopped.",
+    "fresh": "You continue work that another agent started; it was stopped by a usage limit and its prompt cache has expired.\nRepository: {repository}. Branch: {branch}.\nRead the repository's instructions (AGENTS.md) first, then the state file they name for this branch, and continue\nfrom its next step. If there is no state file, say so and work from the git state below.\n\nThe stopped agent: {oldAgentTitle} ({oldAgentId}). Its last request from the owner:\n{lastRequest}\n\ngit status --short:\n{gitStatus}\n\nLast commits:\n{recentCommits}"
+  },
+  "ntfy": {}
+}
