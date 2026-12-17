@@ -18,7 +18,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T03 Config
 - [x] T04 Limit detection
 - [x] T05 Coverage and gates
-- [ ] T06 Job store
+- [x] T06 Job store
 - [ ] T07 Usage check
 - [ ] T08 Continue or fresh, archive
 - [ ] T09 ntfy pushes
@@ -125,6 +125,10 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert the files.
 
 ## T06 — Job store
+
+- Status: complete (2026-12-17): typecheck PASS, 51 tests PASS. Added beyond the task text: resumes carry the stop
+  chain's attempt count and a fresh agent inherits it, so a fresh → limit → fresh loop still ends at `caps.perStop`;
+  pending handovers (old agent to archive) are stored too, so a restart does not lose them.
 
 - Files: `server/store.ts`, `server/store.test.ts`.
 - Change: one JSON file under `$PASEO_HOME/plugin-data/platform-resume/` (default `~/.paseo`), written to a temp file
