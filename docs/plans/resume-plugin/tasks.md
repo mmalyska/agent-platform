@@ -17,7 +17,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T02 CI for the plugin
 - [x] T03 Config
 - [x] T04 Limit detection
-- [ ] T05 Coverage and gates
+- [x] T05 Coverage and gates
 - [ ] T06 Job store
 - [ ] T07 Usage check
 - [ ] T08 Continue or fresh, archive
@@ -109,6 +109,10 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert the files.
 
 ## T05 — Coverage and gates
+
+- Status: complete (2026-12-17): typecheck PASS, 41 tests PASS. The tests caught a mismatch between the class name
+  `subagent` and the config key `subagents` (fixed with an explicit map). A login change is not a gate of its own: with
+  one login per provider in a pod, T07's one-report-per-provider check covers it.
 
 - Files: `server/coverage.ts`, `server/gates.ts` and their tests.
 - Change: pure functions. Coverage by class (parent, `background`, `paseo.schedule-id` label), provider (Claude,
