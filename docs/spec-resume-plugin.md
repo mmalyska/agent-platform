@@ -67,17 +67,20 @@ limit there is a budget stop, not a window that renews.
    the same agent. Otherwise start a fresh agent in the same workspace with the same provider, model, mode and thinking
    option, and the fresh-start prompt (item 7). The cache window is a setting; default 55 minutes, under the one-hour
    cache of Claude on a subscription. The same rule applies to Codex, for which no cache data exists (Q5).
-6. **Find the state file through a pointer** (owner's decision 2026-12-17). Each repository keeps its own convention
-   (home-ops `.plans/<slug>/`, this repository `docs/handoff.md`). The agent writes a pointer that names the state
-   file. The plugin reads the pointer, checks that the path stays inside the worktree and exists, and names it in the
-   prompt. It does not read or copy the state file's content.
-7. **Fresh-start prompt.** Built by the plugin without a model from: the state file path (or "no state file found"),
+6. **The state file lives on the work branch** (owner's decision 2026-12-17, option A). It is committed on the
+   agent's own work branch, the one its PR comes from, and pushed with it, as `docs/handoff.md` is today. Each
+   repository's `AGENTS.md` says where a branch's state file lives (home-ops `.plans/<slug>/`, this repository
+   `docs/handoff.md`). There is no pointer and nothing machine-local: the same branch can be continued from a new pod
+   or the owner's laptop. The plugin neither looks for the file nor reads it; it passes the repository, branch and
+   worktree, and the fresh agent finds the state file through the repository's instructions. The state file shows in
+   the PR diff, as the handoff rule already asks ("handoff in every PR with work left").
+7. **Fresh-start prompt.** Built by the plugin without a model from: the repository and branch,
    the old agent's last user request (truncated), the git state of the worktree (branch, short status, last few
-   commits, read with `git` run without a shell), the old agent's ID and title, and the instruction to read the state
-   file and the repository's instructions first. No transcript excerpts.
+   commits, read with `git` run without a shell), the old agent's ID and title, and the instruction to read the repository's
+   instructions first and then the branch's state file they name (or to say so when there is none). No transcript excerpts.
 8. **The agent keeps its state file current** (owner's decision 2026-12-17). A skill and a short global instruction
-   tell agents to update the state file and the pointer at each milestone or commit, because nothing can be written
-   at the stop itself (the quota is gone). This part ships with the agent configuration, not with the plugin.
+   tell agents to update the state file at each milestone, commit it and push the branch, because nothing can be
+   written at the stop itself (the quota is gone), and only a pushed file survives the loss of the pod's volume. This part ships with the agent configuration, not with the plugin.
 9. **Coverage** (owner's decision 2026-12-17). By default: top-level agents (no parent, not background, no
    `paseo.schedule-id` label) on the Claude and Codex providers with a subscription login. Off by default: scheduled
    runs, background helpers, subagents. Each class is a switch in the plugin's config file. One agent can be switched
@@ -142,8 +145,9 @@ retrying with backoff. It never resumes without a positive check.
   endpoints `api.anthropic.com/api/oauth/usage` and `chatgpt.com/backend-api/wham/usage` (read,
   `plugins/claude-usage-source/server/usage.ts:859`, `plugins/codex-usage-source/server/usage.ts:357`), so Paseo
   depends on them already. This replaces Q1's advice to avoid that endpoint, for this use only.
-- 2026-12-17: the agent keeps its state file current while it works; the plugin only reads.
-- 2026-12-17: the state file follows each repository's convention; a pointer written by the agent names it.
+- 2026-12-17: the agent keeps its state file current while it works; the plugin never writes it.
+- 2026-12-17: the state file is committed and pushed on the agent's work branch, at the place the repository's
+  `AGENTS.md` names (option A). No pointer.
 - 2026-12-17: after a fresh start the plugin archives the old agent, once the fresh agent's first turn has started
   (Must have 14).
 - 2026-12-17: v1 handles usage limits only; the other continuity triggers are the next version (Out of scope).
@@ -152,9 +156,6 @@ retrying with backoff. It never resumes without a positive check.
 
 ### Proposed, not yet confirmed
 
-- **Pointer as a file.** A one-line file `.agent-state` at the worktree root holding a repository-relative path,
-  ignored by git through the global gitignore in dotfiles. Metadata set by the agent through its Paseo tools would
-  also work, if those tools can set an agent's own metadata (not checked); the file works with any tool.
 - **Plugin ID and name:** `platform-resume`.
 - **`required: true`** in the daemon config, so a daemon without the plugin refuses to start rather than silently not
   resuming.
@@ -175,8 +176,12 @@ retrying with backoff. It never resumes without a positive check.
   the decision avoids. Rejected 2026-12-17.
 - Plugin writes a fallback state stub: more code, the stub would live outside the repository. Rejected 2026-12-17; the
   fresh-start prompt carries the last request and git state instead.
-- Fixed state path in every worktree (committed noise in PRs) or a state file outside the repository (lost with the
-  volume, against the files-in-git decision). Rejected 2026-12-17.
+- A pointer file naming the state file: machine-local, so lost with the pod's volume and absent on the laptop; a
+  committed pointer adds a file to every PR. Rejected 2026-12-17.
+- State in the PR description (B: out of the diff, but needs an early draft PR and ties continuity to GitHub) or on a
+  sidecar branch `state/<branch>` (C: an extra branch to delete after each merge). Rejected 2026-12-17 for option A.
+- A fixed state path in every worktree (a new convention beside the existing ones) or a state file outside the
+  repository (lost with the volume, against the files-in-git decision). Rejected 2026-12-17.
 - Resuming scheduled runs: needs "Archive on finish" off and the plugin to archive runs itself. Rejected 2026-12-17.
 
 ## Risks
@@ -192,11 +197,12 @@ retrying with backoff. It never resumes without a positive check.
   trial and the CLIs' own stop pushes. Patterns are tested against fixtures and updated by PR.
 - **A resume spends the new window before the owner's interactive work.** Impact: less quota for the owner. Mitigation:
   daily cap per agent, interactive agents only by default; quota-aware limits come with principle 10.
-- **Stale or missing state file.** Impact: a fresh agent redoes or misses work. Mitigation: the skill and instruction,
-  git state and last request in the prompt; the push tells the owner a fresh agent started.
+- **Stale, missing or unpushed state file.** Impact: a fresh agent redoes or misses work; an unpushed file is lost
+  with the pod's volume. Mitigation: the skill and instruction (commit and push at each milestone), git state and last
+  request in the prompt; the push tells the owner a fresh agent started.
 - **The plugin acts as the owner** (one daemon is one trust domain). Impact: a bug can send prompts or start agents.
-  Mitigation: small code, reviewed by PR, no network host besides ntfy, no shell, caps, tests; the old agent is never
-  closed or changed except its metadata.
+  Mitigation: small code, reviewed by PR, no network host besides ntfy, no shell, caps, tests; the old agent is
+  only archived (a soft delete) and only after its replacement runs.
 - **Paseo API changes on upgrade** (hooks, timeline, usage result shape). Impact: the plugin fails to load or misreads.
   Mitigation: Paseo is pinned in the image and raised on purpose; `requirements.paseo` in the manifest; the unit
   tests run against the pinned SDK types; with `required: true`, a load failure stops the daemon visibly.
@@ -211,7 +217,7 @@ retrying with backoff. It never resumes without a positive check.
       with a notice. Either way detection reads the timeline; the fixtures for the tests need real samples, from the
       trial pod logs or the reference plugin's fixtures.
 - [ ] Still unclear: whether the owner accepts the proposals above. Each one, if rejected, changes only its own item
-      (pointer form, old agent handling, ID, `required`, defaults, push path).
+      (ID, `required`, defaults, push path).
 
 ## Verification pass (local, by the author; not an independent review)
 

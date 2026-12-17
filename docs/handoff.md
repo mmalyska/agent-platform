@@ -22,7 +22,7 @@ owner on 2026-12-15); Paseo is the chosen session client.
 | [validation-paseo.md](validation-paseo.md) | The goal, principles and scenarios checked against Paseo; the owner's answers; first look at the Continuity Plus plugin; research and tests to do | On `main` (PR #12); its four decisions are in `idea.md` |
 | [research-paseo-security.md](research-paseo-security.md) | Paseo and Hub security from source and advisories (session 5): one daemon is one trust domain, what an agent can change, plugins run as owner, outbound calls, Hub webhook checks, a generic webhook trigger exists | On `main` (PR #13); its five decisions are in `idea.md` |
 | [audit-paseo-plugins.md](audit-paseo-plugins.md) | Source audit of Continuity Plus and Usage Auto Resume; how to install our own plugins (directory in the image) | On `main` (PR #14); decision: our own resume and continuity plugin, in `idea.md` |
-| [spec-resume-plugin.md](spec-resume-plugin.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file pointer, coverage, risks | Branch `docs/resume-plugin-spec`, Draft; the owner's four decisions of 2026-12-17 are in `idea.md` |
+| [spec-resume-plugin.md](spec-resume-plugin.md) | Spec of our own Paseo plugin for auto resume and continuity (session 6): detection, usage check through Paseo, gates, continue or fresh agent, state file on the work branch, archiving, coverage, next version, risks | Branch `docs/resume-plugin-spec`, Draft; the owner's four decisions of 2026-12-17 are in `idea.md` |
 
 All open questions are answered. Session 3 (2026-12-16): research for Q3, Q5 and Q8 (PR #8), then the trial pod in
 home-ops (PR #6746, merged and deployed: Paseo in its own pod on a LAN route, self-hosted ntfy), then the trial with the
@@ -60,22 +60,23 @@ plugin for auto resume and continuity**, installed from a directory in the image
 ## Waiting on the owner
 
 - **Review the spec** [spec-resume-plugin.md](spec-resume-plugin.md) (branch `docs/resume-plugin-spec`): accept it or
-  change it, and answer its "Proposed, not yet confirmed" list (pointer as a `.agent-state` file, the old agent stays
-  open, plugin ID `platform-resume`, `required: true`, the defaults, pushes straight to ntfy). Then push and open the PR
+  change it, and answer its "Proposed, not yet confirmed" list (plugin ID `platform-resume`, `required: true`, the defaults, pushes straight to ntfy). Then push and open the PR
   when the owner asks.
 
 ## Start of the next session
 
 Session 6 (2026-12-17) settled the spec's open points with the owner (all four now in `idea.md`): the renewal is checked
 with Paseo's own usage data (Paseo's built-in usage sources already call the undocumented endpoints); the agent keeps
-its state file current and the plugin only reads it; the state file follows each repository's convention, named by a
-pointer; coverage is top-level interactive agents by default (scheduled runs are archived by Paseo when they end, even
+its state file current and the plugin never writes it; the state file is committed and pushed on the work branch where the
+repository's `AGENTS.md` says (no pointer); the old agent is archived after a fresh start; v1 handles usage limits
+only (cache-hour and context-fill triggers are the next version); coverage is top-level interactive agents by default (scheduled runs are archived by Paseo when they end, even
 on a limit, so they are reported, not resumed). Facts behind them: Paseo `b3872ba`, `public-docs/plugins/hooks.md`,
 `plugins/claude-usage-source`, `schedule/service.ts`.
 
 Next, once the owner accepts the spec: **the plan** (development-lifecycle spec and blueprint procedures, profile deep),
 with the plugin under `plugins/platform-resume/` in this repository, its CI, the skill and global instruction for state
-files (dotfiles), and the image and daemon config changes (containers, home-ops). The spec's two technical open
+files (dotfiles: commit and push the state file at each milestone), a line in each repository's `AGENTS.md` naming
+where a branch's state file lives, and the image and daemon config changes (containers, home-ops). The spec's two technical open
 questions (`listUsage` scope, how a limit stop reaches `agent.turn.after`) are first tasks of the plan. Do not install
 or run Paseo in dev-workspace (memory limit); trials belong in the trial pod and are the owner's steps.
 
