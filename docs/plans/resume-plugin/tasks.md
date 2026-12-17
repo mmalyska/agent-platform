@@ -21,7 +21,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T06 Job store
 - [x] T07 Usage check
 - [x] T08 Continue or fresh, archive
-- [ ] T09 ntfy pushes
+- [x] T09 ntfy pushes
 - [ ] T10 Wiring
 - [ ] T11 Plugin README and public-readiness check
 - [ ] T12 Work-state skill (claude-plugins)
@@ -180,6 +180,10 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Rollback: revert the files.
 
 ## T09 — ntfy pushes
+
+- Status: complete (2026-12-17): typecheck PASS, 73 tests PASS. Titles follow `scripts/agent-ntfy`
+  (`platform-resume - <agent>: <event>`); non-ASCII titles are RFC 2047 encoded because `fetch` refuses them otherwise;
+  error messages are not logged verbatim, so a token in one cannot leak.
 
 - Files: `server/notify.ts`, `server/notify.test.ts`.
 - Change: POST to `NTFY_URL` with `Authorization: Bearer $NTFY_TOKEN`, title and tags per event (limit seen, resume
