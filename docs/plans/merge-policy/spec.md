@@ -1,180 +1,179 @@
-# Merge policy for agent PRs: spec
+# Governance and merge policy for agents: spec
 
-**Date:** 2026-12-18
+**Date:** 2026-12-18 (second draft; the first one, with risk classes per PR, was replaced the same day)
 **Status:** Draft, waiting for the owner's review. Nothing is built.
-**Profile:** deep (a new automation that approves and merges as a person would, across several repositories).
+**Profile:** deep (a new automation that approves, merges and deploys, across all repositories).
 
 ## Problem
 
-Every PR an agent opens waits for the owner, whatever it changes. On 2026-12-18 one session's work took 14 PRs in three
-repositories, and the owner merged each by hand with the admin bypass. The design already says that low-risk changes may
-merge by policy (`idea.md`, principle 4; decision of 2026-12-15: "merges follow the Hermes pattern"), but only Renovate
-PRs have such a policy.
+The owner wants agents that work on their own: the owner governs by approving specs and plans, and two agent accounts do
+the rest, from the change to the merge (owner, 2026-12-18). Today every PR waits for the owner. On 2026-12-18 one
+session's work took 14 PRs in three repositories, each merged by hand.
 
-The present setup also does not hold agents back. All agent PRs in the five main repositories were opened **and** merged
-as `mmalyska` (122 of the last 122), because agents in dev-workspace use the owner's token. That account is a
-repository admin and may bypass the ruleset, so only the agents' instructions keep them from merging. The owner cannot
-approve such a PR either, since GitHub allows no approval of one's own PR.
+The accounts are not used that way either. Outside Hermes, agents work with the owner's own token. All 122 recent
+non-Renovate PRs in the five main repositories were opened and merged as `mmalyska`, a repository admin who may bypass the
+ruleset. So only instructions hold those agents back, and the owner cannot approve their PRs, since they count as the
+owner's own.
 
-## Users
+## Roles
 
-**Primary:** the owner, who wants fewer interruptions without losing control over what reaches the cluster.
-**Also:** agents (Claude Code and Codex) working on a plan the owner approved.
-**Not for:** Renovate PRs (the Hermes policy stays), PRs by other people, forks, and repositories the owner does not own.
+| Account | Role | Can | Cannot, enforced by GitHub |
+|---|---|---|---|
+| `mmalyska` (owner) | Governs | Approve specs, plans and rules; stop everything; merge anything | |
+| `agent-rosie` | Does the work | Branches, changes, PRs, answers to reviews, fixes, reverts | Approve as a code owner, push to `main` |
+| `rudi-the-brain` | Validates and merges | Review, approve, merge, check the result after the merge; judge Renovate PRs | Approve specs, plans and rules; approve its own PRs |
+
+The two agent accounts already have write access in every repository checked, and rudi is a code owner. Both run the real
+`claude` and `codex` CLIs (principle 1). Hermes plays the same roles today for Renovate only.
+
+**Not for:** other people's PRs, forks, and repositories the owner does not own.
+
+## How work flows
+
+1. The owner or an agent has an idea. An agent writes the spec and the plan and opens a PR as rosie.
+2. **The owner approves that PR. That is the approval of the work.** The plan names its repositories and paths, the secrets
+   it uses, what restarts or deploys, the checks, and how to go back.
+3. rosie does the tasks and opens the PRs, each naming its task.
+4. rudi, in a session of its own, checks each PR against the plan on `main`: does it do the task, stay inside the named
+   scope, and do the checks pass? Then it approves and merges, or sends it back to rosie with findings.
+5. After a merge rudi watches the result: the checks on `main`, the published image, Argo CD, the pods. If it breaks, rosie
+   opens the revert and rudi merges it.
+6. The owner hears about it when the plan is done, when something broke, or when a decision is needed.
+
+## What stays with the owner
+
+Enforced by `CODEOWNERS`: these paths list only `@mmalyska`, so an approval by rudi does not count for them.
+
+- specs and plans (`spec.md`, `plan.md`) and `docs/idea.md`;
+- the agents' rules: `AGENTS.md`, policies, permission settings, the merge policy, plugin rules and hooks;
+- `CODEOWNERS`, workflows, repository settings and rulesets;
+- in home-ops: the nodes (`provision/`), the core apps, the guardrails and access control.
+
+By nature also: creating secrets, logins, and deleting data. A plan can prepare these but not include them.
+
+**Everything else an approved plan names is the agents' to merge, restarts and cluster changes included.** A change outside
+the plan's scope goes back to the owner as a change of the plan, not as a question about a PR.
+
+## Work without a plan
+
+| Work | Who decides |
+|---|---|
+| Renovate PRs | rudi by the written policy, as Hermes does today: merge, or leave it to the owner with a recommendation |
+| A fix for something an approved plan broke | Covered by that plan |
+| A small repair (a typo, a broken link, a failing check on `main`) | A standing plan, approved once, that names what counts as small |
+| Anything else | An agent writes a plan first |
 
 ## What the numbers say
 
-The draft classes below, applied to the merged non-Renovate PRs since 2026-11-18 (paths only, a script of 2026-12-18):
+The model applied to the 80 merged non-Renovate PRs since 2026-11-18 (by paths, a script of 2026-12-18):
 
-| Repository | PRs | A: documents | B: tested code | C: owner |
-|---|---|---|---|---|
-| agent-platform | 27 | 9 | 3 | 15 |
-| containers | 7 | 0 | 4 | 3 |
-| home-ops | 18 | 4 | 0 | 14 |
-| claude-plugins | 6 | 0 | 0 | 6 |
-| dotfiles | 18 | 0 | 2 | 16 |
-| **Total** | **76** | **13** | **9** | **54** |
+| | PRs | Share |
+|---|---|---|
+| Agents could merge within a plan | 28 | 35 % |
+| Specs, plans, decisions, rules, workflows | 44 | 55 % |
+| Critical parts and secrets in home-ops, rules in dotfiles and plugins | 8 | 10 % |
 
-So a careful policy merges **22 of 76 PRs (29 %)** without the owner, and 3 of the 14 of 2026-12-18. Auto-merge alone does
-not remove most of the waiting. Making class C cheap (one tap on the phone, merged when the checks pass) matters as much.
-
-Two habits push PRs into class C without need: recording a decision in `idea.md` in the same PR as code, and a Renovate
-rule in `.github/` beside the dependency it is for.
+The share is low for two reasons that do not last. The month went into building the rules themselves. And plan files were
+edited for mere progress: 21 of the 29 agent-platform PRs touched a plan, a decision, a rule or a workflow.
+With progress kept in `tasks.md` and `handoff.md`, a plan needs the owner once. Of the 14 PRs of 2026-12-18, the
+five that built and rolled out the images would have merged without the owner.
 
 ## Success criteria
 
-- [ ] No PR by an agent is opened or merged with an account that can bypass the ruleset.
-- [ ] Every class A and B PR that passes its gates merges without the owner, within 15 minutes of its last check.
-- [ ] No class C PR ever merges without the owner's approval of its latest push.
-- [ ] The owner can approve a class C PR from the phone in one step; it then merges by itself when the checks pass.
-- [ ] For every automatic merge the owner can see what merged, why it was allowed and how to revert it.
-- [ ] After 30 days: at most 1 in 20 automatic merges needed a revert or a fix PR, and none caused an outage, a restart or
-  a change of permissions.
+- [ ] No agent holds a token of the owner's account, in any workspace.
+- [ ] GitHub refuses a merge that changes a plan or a rule without the owner's approval. Shown by a test PR.
+- [ ] An approved plan runs to its end with no question to the owner, unless its scope changes or something breaks.
+- [ ] Every merge can be traced to a plan or to the Renovate policy, with rudi's reasons.
+- [ ] A broken merge is found and reverted within 30 minutes, without the owner.
+- [ ] One switch stops all merging by agents at once.
+- [ ] After 30 days: no outage, data loss or wider permissions caused by an agent's merge.
 
-## Scope
+## Must have (v1)
 
-### Must have (v1)
+1. **Accounts.** Work runs as rosie, validation and merging as rudi, each in its own pod with its own token and signing
+   key. dev-workspace moves to rosie.
+2. **`CODEOWNERS` per repository,** as above, with the owner's paths in the new-repository requirements.
+3. **The scope in the plan,** in a form a script can read: repositories, paths, secrets by name, restarts, checks, rollback.
+4. **A gate script before every merge by rudi:** the PR is by rosie; its plan is approved and on `main`; the changed files
+   are inside its scope; all checks of the latest commit passed; the ruleset is in place; the switch is on. The script
+   decides whether rudi may merge; rudi decides whether it should.
+5. **An independent check.** rudi does not see rosie's chat, only the plan, the diff and the results. Where possible it
+   runs on the other provider (Codex checks Claude's work and the reverse).
+6. **The watch after a merge, and the revert.** A failed check on `main`, a failed image or an unhealthy app stops further
+   merges of that plan.
+7. **Timing of restarts.** rudi restarts a workspace only when no agent is working in it.
+8. **Reports.** ntfy for "plan done", "broke and reverted" and "needs you"; a daily summary of what was merged.
 
-1. **Agent identity.** Agents push and open PRs as an account without admin or code-owner rights (`agent-rosie` exists).
-   It holds in every workspace, dev-workspace included.
-2. **Classes by path.** A script decides the class from the changed files alone. A PR takes the strictest class of any of
-   its files; a file that no rule names is class C.
-
-   | Class | What | Merged by |
-   |---|---|---|
-   | A | Documents and plan state (`*.md` outside the owner's list) | Policy, after the gates |
-   | B | Code with tests, in a repository where a merge neither deploys nor changes an agent's rules | Policy, after the gates and an independent review |
-   | C | Everything else | Owner |
-
-   Always C, in every repository: agent instructions, policies and permissions (`AGENTS.md`, `.agents/`, `.claude/`),
-   `.github/` (workflows, Renovate, CODEOWNERS), `docs/idea.md` and other decision records. In home-ops also
-   `cluster/`, `charts/` and `provision/`: secrets, permissions and anything that deploys or restarts. In claude-plugins
-   and dotfiles, whatever is installed into sessions, because it is the agents' rules (principle 6).
-3. **Gates for A and B.** All must hold when the merge happens, not only when the PR was opened:
-   - opened by the agent account from a work branch of the same repository; not a draft; no `do-not-merge` label;
-   - it belongs to a plan the owner approved, and names it. The plan is read from `main`;
-   - every check on the latest commit passed; nothing is pending. A repository without checks never auto-merges;
-   - the branch has the required ruleset;
-   - the class is computed from the policy on `main`, never from a copy in the PR;
-   - under the size limit and the daily limit.
-4. **Independent review for B.** A fresh agent session that did not write the change, with no access to the author's
-   chat, checks the diff against the plan's task and returns a verdict with file and line evidence. It is read-only. Any
-   finding it calls a defect, or no verdict in time, moves the PR to the owner. The verdict is bound to the commit: a new
-   push needs a new one.
-5. **Separate approver.** Approval comes from an account that is neither the author's nor the reviewer's, and is given
-   only after the gates are checked by a script. A model's text alone never merges anything.
-6. **Class C made cheap.** The PR arrives as a push with what, why, impact and checks. The owner's approval enables the
-   merge, and GitHub merges when the checks pass. A PR whose merge restarts pods says so first, and stays manual.
-7. **After a merge** the default branch's checks are watched. If they fail, automatic merges stop in that repository,
-   a revert PR is opened, and the owner gets a push. The revert is not merged automatically.
-8. **Switch and record.** One setting turns automatic merging off everywhere; it starts in a "would merge" mode that
-   only reports. Every decision is logged with its class, gates and verdict.
-
-### Out of scope
-
-- Renovate PRs and any change to the Hermes policy. Joining both policies comes when Hermes is replaced.
-- Automatic merges in `cluster/`, whatever the change. Reconsider with 30 days of "would merge" reports.
-- Cluster mutations outside git (a sync, a restart): the mutation requests of principle 4 are separate work.
-- A new inbox app: the phone gets ntfy and GitHub (decision 2026-12-15).
-- Making builds faster, for example publishing the image a PR already tested. Worth doing, but a containers task.
+**Out of scope:** a new inbox app; cluster mutations outside git; alerts as a source of work (later, with a standing plan);
+replacing Hermes before this runs (its Renovate part moves last).
 
 ## Decisions
 
 ### Accepted by the owner
 
-- 2026-12-15: merges follow the Hermes pattern: separate approver identity, written policy read from `main`, rulesets.
-- 2026-12-15: pushing and approving are separate accounts, enforced by GitHub (principle 5).
-- 2026-12-18: agents may open PRs without asking for work in a plan the owner approved.
-- 2026-12-18: squash merging only and signed commits, in the default settings for new repositories.
+- 2026-12-18: the owner governs by approving specs and plans. rosie and rudi do the work: changes, PRs, validation,
+  merging, and Renovate PRs, which they merge or leave for the owner's decision.
+- 2026-12-15: pushing and approving are separate accounts, enforced by GitHub (principle 5). Agents do not change their own
+  rules (principle 6).
 
 ### Proposed, not yet confirmed
 
-- The three classes and the owner's list above, with class B limited to agent-platform and containers at first.
-- dev-workspace gets the agent account's token and signing key in place of the owner's.
-- The reviewer runs on the other provider than the author where possible (Codex reviews Claude's work and the reverse).
-- `rudi-the-brain` stays the approver for this policy too, so no third account is needed.
-- Limits: 400 changed lines without lock files, 10 automatic merges per repository and day.
-- Two weeks in "would merge" mode, class A live first, class B after 10 correct reports.
-- Decisions go into `idea.md` in a PR of their own, so that the code beside them does not wait.
+- The list "What stays with the owner".
+- rosie writes and rudi merges, never swapped, so that GitHub can enforce it.
+- Restarts and cluster changes belong to a plan when it names them.
+- A secret may be *used* by a plan that names it; creating it stays with the owner.
+- Order: accounts and `CODEOWNERS`; then rudi in "would merge" mode on one plan; then merging in repositories that do not
+  deploy; then home-ops; then Renovate from Hermes.
+
+This changes principle 4 in `idea.md` ("everything else waits for the owner"). It is updated when this spec is accepted.
 
 ## Alternatives considered
 
-- **Agents merge their own PRs once the checks pass.** Rejected: the author would approve its own work, and an agent
-  misled by something it read could merge it. On 2026-12-18 a PR with green checks broke the release build (containers#856)
-  and one with green checks blocked Argo CD (home-ops#6784).
-- **Only GitHub auto-merge, no policy.** Rejected as the whole answer: it needs an approval for every PR, which is today's
-  waiting. It is part of the solution for class C.
-- **Let Hermes judge these PRs too.** Rejected: its policy excludes implementation PRs, it does not run the real CLIs
-  (principle 1) and it is to be replaced.
-- **Risk judged by a model instead of by path.** Rejected for deciding who merges: it can be talked into a lower class. The
-  review may only raise a class.
-- **palantir/policy-bot.** Not now: deterministic rules only, and one more service to run. It stays an option for the gates.
-- **Remove the approval from the ruleset for some repositories.** Rejected: any leaked agent token could then merge.
+- **Risk classes per PR** (the first draft). Rejected: the owner would still decide most PRs one by one, 29 % would have
+  merged alone, and it asks the wrong question. Whether a change is wanted is decided in the plan.
+- **One agent account that does everything.** Rejected: GitHub does not let an account approve its own PR, and an agent
+  misled by something it read could merge it.
+- **No fixed limits, the agents judge.** Rejected: an agent could then change the rules that bind it.
+- **The owner approves the plan in a chat.** Rejected: it leaves nothing to check against. A merged PR does.
 
 ## Risks
 
-- **A PR carries text that steers the reviewer** (from a web page or a dependency). Impact: a bad change passes class B.
-  Mitigation: the class comes from paths, the reviewer is read-only and sees PR text as data, and the plan comes from
-  `main`. Remaining risk accepted for B, where nothing deploys.
-- **The approver's token leaks.** Impact: it can approve anything, class C too, because GitHub does not know the classes.
-  Mitigation: only the merging step holds it, never an author's or reviewer's session. Detection: every approval without
-  a matching record raises a push. This also holds for Hermes today.
-- **Class B reaches the cluster after all.** A merged containers image goes live only through a home-ops PR, which is
-  class C. If that ever becomes automatic, containers moves to C.
-- **Green checks, broken result,** as twice on 2026-12-18. Mitigation: watching the default branch after the merge, and
-  stopping. The Argo CD case was class C and needs a check of its own in home-ops.
-- **The owner approves class C without reading,** because it is one tap. Mitigation: impact first, restarts stay manual.
-- **More subscription use** through reviews. Mitigation: class B only, a size limit, and no review when the quota is low;
-  the PR then waits for the owner.
-- **The switch to the agent account breaks work** that needs the owner's rights. Detection: in the "would merge" weeks.
+- **A plan is approved without being read closely,** and now it carries more weight. Mitigation: the scope block is short and
+  comes first; it names restarts, secrets and the way back.
+- **rosie is misled by text it reads, and rudi follows.** Both are models. Mitigation: separate sessions and providers, the
+  gate script, paths that rudi cannot approve. Remaining risk: a harmful change inside an approved scope. The watch and the
+  revert limit it; data is protected by the owner's paths and backups.
+- **rudi's token leaks.** It can approve and merge everything outside the owner's paths. Mitigation: only rudi's pod has it,
+  and that pod runs no other work. Detection: a merge without a record of the gate script raises a push.
+- **A merge breaks the cluster while the owner sleeps.** Mitigation: the watch and the revert; core apps stay with the owner.
+- **Green checks, broken result,** as twice on 2026-12-18 (containers#856, home-ops#6784). Both were found by looking at the
+  result after the merge, which is now a duty of rudi and not a favour.
+- **The agents run out of subscription quota mid-plan.** The resume plugin continues the work; merges wait.
 
 ## Failure behaviour
 
 | What happens | Result |
 |---|---|
-| A gate fails or cannot be read | No merge; the PR goes to the owner with the reason |
-| New push after the review | The approval is dismissed (ruleset); class and review start again |
-| The reviewer gives no verdict within 30 minutes, or a usage limit stops it | The PR goes to the owner |
-| Two PRs are ready at once | One at a time; the second is checked again on the new `main` |
-| The policy file is missing or does not parse | Nothing merges anywhere; one push |
-| The checks on `main` fail after a merge | Stop in that repository, revert PR, push |
+| The PR changes files outside the plan's scope | No merge; rosie reduces it or proposes a change of the plan |
+| rudi finds a defect | Back to rosie; after three rounds it goes to the owner |
+| The gate script or the plan cannot be read | Nothing merges; one push |
+| `main` or the app is unhealthy after a merge | The plan stops, the revert is merged, the owner gets a push |
+| The revert fails too | All merging stops; the owner gets an urgent push |
 
 ## Open questions
 
-- [ ] **Where do the gate script and the approver's token run?** (a) A GitHub Actions workflow in `github-workflows`: little
-  to run, logs on GitHub, but the token becomes a repository secret that a changed workflow could read. (b) A pod in the
-  cluster with its own credential: the token stays apart from the repositories, at the cost of one more workload. I lean
-  to (b), as a small job without a model.
-- [ ] **Where does the reviewer run?** In a Paseo pod started by Hub's GitHub trigger (Hub is untested), or as a job the
-  gate script starts. The outcome changes the plan's order: with Hub, its trial comes first.
-- [ ] **Does GitHub's "extra approval for unattributed changes"** (on in every ruleset) ask for a second approval on agent
-  PRs? If it does, it is turned off where the agent account is the author, or that account's email is linked. To be tried
-  on one PR.
-- [ ] **Is A plus B worth building at 29 %?** If not, items 1 and 6 alone (agent account, one-tap approval) give much of the
-  benefit for little work, and the rest waits. They come first in either case.
+- [ ] **How much of home-ops may a plan cover?** (a) Everything except the owner's paths, as written here. (b) At first only
+  the workspaces and apps without data, and the rest later. With (b) the first weeks are safer and the owner still merges
+  for databases, storage and networking.
+- [ ] **Who starts rosie and rudi?** Paseo can run both, but they need separate daemons, since one daemon is one trust
+  domain. rudi could be started by Hub on each new PR (untested) or by a schedule every few minutes. The schedule is
+  simpler and works today.
+- [ ] **Does "extra approval for unattributed changes"** (on in every ruleset) ask for more than rudi's approval? To be tried
+  on one PR; the owner turns it off if so.
 
 ## Verification of this draft
 
-A local pass by the author on 2026-12-18, not an independent review. Found and corrected: the first estimate ("roughly
-half of the PRs") was wrong, measured 29 %; the first class B included claude-plugins, whose content is agent rules
-(principle 6); the risk of the approver's token was missing. The status stays Draft until the owner accepts it.
+A local pass by the author on 2026-12-18, not an independent review. Checked against the repositories: the accounts and
+their roles, `CODEOWNERS` in eight repositories, and the numbers. Not tried: that GitHub blocks a merge when only rudi
+approved a path owned by the owner alone; the first task of the plan is a test PR for that. The status stays Draft until the
+owner accepts it.

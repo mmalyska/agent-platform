@@ -23,5 +23,5 @@
 
 | Folder | Work | Status |
 |---|---|---|
-| [merge-policy/](plans/merge-policy/) | Which agent PRs may merge without the owner, and how the others get cheaper to approve | [Spec](plans/merge-policy/spec.md), draft |
+| [merge-policy/](plans/merge-policy/) | The owner approves specs and plans; agent-rosie does the work, rudi-the-brain validates and merges | [Spec](plans/merge-policy/spec.md), draft |
 | [resume-plugin/](plans/resume-plugin/) | Our own Paseo plugin for auto resume and continuity | v1 complete (2026-12-18): plugin in [plugins/platform-resume](../plugins/platform-resume/README.md); state in [handoff](plans/resume-plugin/handoff.md) and [tasks](plans/resume-plugin/tasks.md) |
