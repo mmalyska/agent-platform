@@ -13,7 +13,8 @@ one folder per piece of work.
 Phase: **the first piece is done; the merge policy is next.** Our own Paseo plugin for auto resume and continuity
 (`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
 the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
-owner approves specs and plans, `agent-rosie` works, `rudi-the-brain` validates and merges. Its first stage is a trial of Paseo Hub. The repository is
+owner approves specs and plans; an orchestrator as `agent-rosie` carries them out and merges what `rudi-the-brain` approved.
+Its first stage is a trial of the orchestrator and of Paseo Hub. The repository is
 **public** (MIT). The idea is settled (all 12 principles confirmed by the
 owner on 2026-12-15); Paseo is the chosen session client.
 
@@ -85,8 +86,9 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The merge policy, stage 1 (Hub trial):** the [plan](plans/merge-policy/plan.md) is approved by merging its PR. Then H01
-  (secrets, GitHub App) and H02 (scratch repository) in [tasks.md](plans/merge-policy/tasks.md).
+- **The merge policy, stage 1 (orchestrator and Hub trial):** the [plan](plans/merge-policy/plan.md) is approved by merging its
+  PR. Then in [tasks.md](plans/merge-policy/tasks.md): H01 (dev-workspace gets rosie's token, with the PR of T01), H02
+  (secrets, GitHub App) and H03 (scratch repository).
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).
@@ -96,7 +98,7 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 ## Start of the next session
 
 1. Read [plans/merge-policy/plan.md](plans/merge-policy/plan.md) and [tasks.md](plans/merge-policy/tasks.md). Once the plan is
-   on `main`, continue with the first open task; T01 needs nothing from the owner.
+   on `main`, continue with the first open task; T01 and T02 need nothing from the owner.
 2. Work on it on branches `<type>/merge-policy-<suffix>`. Push your own
    branch at milestones. PRs need no question once the plan is approved (`AGENTS.md`).
 3. If a usage limit stops an agent, look at "Open checks" in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md).

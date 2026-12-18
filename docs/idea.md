@@ -76,9 +76,12 @@ and the approvals waiting for the owner.
 - **Idea to execution.** An idea is written down, groomed (upsides, downsides, improvements), turned into specs and
   plans that are groomed too, over as many days as needed, without lost context or expensive resumes. Then either
   executed together hands-on or dispatched.
-- **Dispatch and validate.** An approved plan is dispatched, carried out by one agent and checked by another for
-  compliance, security and sense, and comes back as a finished result without babysitting. The owner is asked only when
-  the plan has to change or something broke.
+- **Carry out a plan.** The owner tells an agent in a chat to carry out an approved plan. It orchestrates: a sub-agent per
+  task, blockers brought to the owner, every PR reviewed by the other account for compliance, security and sense, then
+  merged and its result checked, until the plan is done. The owner can look in or speak to it at any time, but is asked
+  only when the plan has to change or something broke.
+- **Own change.** The owner opens a PR and gets a review automatically. The merge stays with the owner alone.
+- **Renovate.** Its PRs are reviewed, merged by the written policy or left to the owner, and checked after the merge.
 - **Glance.** From a phone: what runs, what is blocked, what needs approval.
 - **Quiet neighbour.** No other cluster service is starved, and the platform needs little maintenance.
 
@@ -138,6 +141,9 @@ Not part of the platform:
 | 2026-12-18 | **The owner governs, agents carry out** (principle 4). The owner (`mmalyska`) approves specs and plans; `agent-rosie` does the work and opens the PRs; `rudi-the-brain` validates and merges them, and merges Renovate PRs or leaves them for the owner. The owner keeps, for now and enforced by GitHub: specs, plans and decisions; the agents' rules, workflows and merge settings; in home-ops the nodes, core apps and access control; creating secrets and deleting data. More may go to the agents later. See the [spec](plans/merge-policy/spec.md). |
 | 2026-12-18 | Paseo Hub is tested before the agents' merging is built. If it works, it starts `agent-rosie` and `rudi-the-brain` on GitHub events, and Hermes is removed once they have taken over its Renovate work, in one step and without a period side by side. |
 | 2026-12-18 | **The model follows the work, not the account** (changes principle 1, which asked for the same model class everywhere). Both agent accounts can use Claude Code and Codex. Each task has a grade, standard or strong, approved with its plan; validation is always strong and runs on the provider that did not write the change. See "Models" in the [spec](plans/merge-policy/spec.md). |
+| 2026-12-18 | **An orchestrator carries out a plan** (changes who merges and what Hub starts, in the two governance rows above). It is a Paseo chat as `agent-rosie`, with a sub-agent per task. Hub starts only `rudi-the-brain`, which reviews; after its approval the orchestrator merges and checks the result. rudi merges only Renovate PRs. PRs by the owner get a review, and only the owner merges them. |
+| 2026-12-18 | Agents in dev-workspace work as `agent-rosie`. The owner's own GitHub token is used only in the local container on the laptop, so a PR by `mmalyska` is always the owner's own. |
+| 2026-12-18 | The owner's interactive sessions move from dev-workspace to Paseo at some point, after the paths stage of the merge policy and with a plan of its own. What becomes of dev-workspace is decided there. |
 
 ## Private repositories
 
