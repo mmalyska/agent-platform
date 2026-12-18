@@ -35,8 +35,9 @@ and the approvals waiting for the owner.
 ## Principles
 
 1. **Same harness for interactive and background work.** Background agents run the real `claude` and `codex` CLIs, with
-   the same model class, the same base image, the same `AGENTS.md`, skills and plugins as interactive sessions. No
-   separate agent framework calls the models directly. Hermes failed exactly where this did not hold.
+   the same base image, the same `AGENTS.md`, skills and plugins as interactive sessions. No separate agent framework
+   calls the models directly. Hermes failed exactly where this did not hold. The model follows the work: a standard
+   model carries out tasks that an approved plan describes exactly; planning, hard tasks and validation get a strong one.
 2. **Memory lives in files, not chats.** Ideas, specs, plans, decisions and progress notes in a repository are the source
    of truth. A session can be thrown away: any agent on any day picks the work up from the files. This, not keeping
    chats alive, answers cache expiry and compaction.
@@ -75,11 +76,67 @@ and the approvals waiting for the owner.
 - **Idea to execution.** An idea is written down, groomed (upsides, downsides, improvements), turned into specs and
   plans that are groomed too, over as many days as needed, without lost context or expensive resumes. Then either
   executed together hands-on or dispatched.
-- **Dispatch and validate.** An approved plan is dispatched, carried out by one agent and checked by another for
-  compliance, security and sense, and comes back as a finished result without babysitting. The owner is asked only when
-  the plan has to change or something broke.
+- **Carry out a plan.** The owner tells an agent in a chat to carry out an approved plan. It orchestrates: a sub-agent per
+  task, blockers brought to the owner, every PR reviewed by the other account for compliance, security and sense, then
+  merged and its result checked, until the plan is done. The owner can look in or speak to it at any time, but is asked
+  only when the plan has to change or something broke.
+- **Own change.** The owner opens a PR and gets a review automatically. The merge stays with the owner alone.
+- **Renovate.** Its PRs are reviewed, merged by the written policy or left to the owner, and checked after the merge.
 - **Glance.** From a phone: what runs, what is blocked, what needs approval.
 - **Quiet neighbour.** No other cluster service is starved, and the platform needs little maintenance.
+
+## Target setup
+
+What the platform looks like when the [governance and merge policy](plans/merge-policy/spec.md) is built and interactive work
+has moved to Paseo (2026-12-18). Everything in the cluster is a pod on the existing nodes.
+
+```text
+ OWNER'S DEVICES (home network; VPN when away)
+ ┌──────────────────────────┐   ┌──────────────────┐
+ │ Laptop                   │   │ Phone            │
+ │ Paseo, browser           │   │ Paseo, ntfy      │
+ │ local devcontainer       │   └──┬────────────▲──┘
+ │ (the owner's token)      │      │            │ pushes
+ └──┬────────────────────┬──┘      │            │
+    │ chats              │ Hub's   │ chats      │
+    │                    │ web UI  │            │
+ ═══╪════════════════════╪═════════╪════════════╪═══ CLUSTER
+    ▼                    │         │            │
+ ┌──────────────────┐ ◄──┼─────────┘      ┌─────┴─────┐
+ │ rosie pod        │    │                │ ntfy      │
+ │ Paseo daemon     ├────┼───────────────►│           │
+ │ chats, plans     │    │                └─────▲─────┘
+ │ + sub-agents     │    ▼                      │
+ └──┬───────────────┘ ┌───────────┐   ┌─────────┴────────┐
+    │                 │ Paseo Hub │◄──┤ rudi pod         │
+    │                 │ triggers  ├──►│ Paseo daemon     │
+    │                 └─────▲─────┘   │ reviews only     │
+    │                       │         └─────────┬────────┘
+ ═══╪═══════════════════════╪═══════════════════╪═══ INTERNET
+    │ branches, PRs,        │ signed events     │ reviews,
+    │ merges                │ via Cloudflare    │ approvals
+    ▼                       │                   ▼
+ ┌──────────────────────────┴───────────────────────────┐
+ │ GitHub                                               │
+ └──────────────────────────────────────────────────────┘
+```
+
+| Part | What it does | GitHub account | State on 2026-12-18 |
+|---|---|---|---|
+| Laptop devcontainer | The owner's own PRs; the fallback when Paseo is down | `mmalyska` | Exists |
+| rosie pod | The owner's chats, the orchestrator of a plan and its sub-agents | `agent-rosie` | Exists as the trial pod |
+| rudi pod | Reviews PRs; merges Renovate PRs | `rudi-the-brain` | Planned |
+| Paseo Hub | Turns GitHub events into reviews by rudi | A GitHub App of its own | Planned |
+| ntfy | Pushes to the phone | None | Exists |
+| dev-workspace | Interactive sessions until they move to Paseo | `agent-rosie` (planned; today `mmalyska`) | Removed after the move |
+| Hermes and its two workspaces | Renovate until rudi takes over | Both agent accounts | Removed at the end |
+
+- **Interactive work:** the owner connects Paseo on the laptop or phone to the daemon in the rosie pod. Chats go on when the
+  laptop is closed. Agents there act as rosie. Whether chats and plans share one pod for good is still open.
+- **From the internet,** only GitHub reaches Hub, on one webhook path. Hub's web UI and both daemons stay on the home network.
+- **Hub and rudi are connected, Hub and rosie are not.** The rudi pod opens the connection, and Hub starts reviews through
+  it. rosie and rudi work together only through PRs.
+- **Claude and Codex** are called by the CLIs in both pods, with the owner's subscriptions.
 
 ## Scope
 
@@ -136,6 +193,10 @@ Not part of the platform:
 | 2026-12-18 | Agents may open PRs without asking for work in a plan the owner approved: its tasks, and the fixes they turn out to need. This replaces "no PR without the owner's word" of 2026-12-17 for such work. Merging and enabling auto-merge stay with the owner until the merge policy is decided ([spec](plans/merge-policy/spec.md), draft). |
 | 2026-12-18 | **The owner governs, agents carry out** (principle 4). The owner (`mmalyska`) approves specs and plans; `agent-rosie` does the work and opens the PRs; `rudi-the-brain` validates and merges them, and merges Renovate PRs or leaves them for the owner. The owner keeps, for now and enforced by GitHub: specs, plans and decisions; the agents' rules, workflows and merge settings; in home-ops the nodes, core apps and access control; creating secrets and deleting data. More may go to the agents later. See the [spec](plans/merge-policy/spec.md). |
 | 2026-12-18 | Paseo Hub is tested before the agents' merging is built. If it works, it starts `agent-rosie` and `rudi-the-brain` on GitHub events, and Hermes is removed once they have taken over its Renovate work, in one step and without a period side by side. |
+| 2026-12-18 | **The model follows the work, not the account** (changes principle 1, which asked for the same model class everywhere). Both agent accounts can use Claude Code and Codex. Each task has a grade, standard or strong, approved with its plan; validation is always strong and runs on the provider that did not write the change. See "Models" in the [spec](plans/merge-policy/spec.md). |
+| 2026-12-18 | **An orchestrator carries out a plan** (changes who merges and what Hub starts, in the two governance rows above). It is a Paseo chat as `agent-rosie`, with a sub-agent per task. Hub starts only `rudi-the-brain`, which reviews; after its approval the orchestrator merges and checks the result. rudi merges only Renovate PRs. PRs by the owner get a review, and only the owner merges them. |
+| 2026-12-18 | Agents in dev-workspace work as `agent-rosie`. The owner's own GitHub token is used only in the local container on the laptop, so a PR by `mmalyska` is always the owner's own. |
+| 2026-12-18 | The owner's interactive sessions move from dev-workspace to Paseo at some point, after the paths stage of the merge policy and with a plan of its own. dev-workspace is then removed. The way in when Paseo is down is the local devcontainer on the owner's laptop, which uses the same image. |
 
 ## Private repositories
 

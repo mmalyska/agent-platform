@@ -23,5 +23,5 @@
 
 | Folder | Work | Status |
 |---|---|---|
-| [merge-policy/](plans/merge-policy/) | The owner approves specs and plans; agent-rosie does the work, rudi-the-brain validates and merges | [Spec](plans/merge-policy/spec.md) accepted 2026-12-18; the plan is next |
+| [merge-policy/](plans/merge-policy/) | The owner approves specs and plans; agent-rosie carries them out, rudi-the-brain reviews | [Spec](plans/merge-policy/spec.md) accepted 2026-12-18; [plan](plans/merge-policy/plan.md) and [tasks](plans/merge-policy/tasks.md) for stage 1, the trial of the orchestrator and Hub |
 | [resume-plugin/](plans/resume-plugin/) | Our own Paseo plugin for auto resume and continuity | v1 complete (2026-12-18): plugin in [plugins/platform-resume](../plugins/platform-resume/README.md); state in [handoff](plans/resume-plugin/handoff.md) and [tasks](plans/resume-plugin/tasks.md) |

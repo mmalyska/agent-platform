@@ -1,0 +1,298 @@
+# Tasks: governance and merge policy, stage 1 (orchestrator and Hub trial)
+
+Belongs to [plan.md](plan.md); the behaviour is defined in [spec.md](spec.md). T tasks are the agent's, H tasks the owner's.
+Unless a task says otherwise:
+
+- **Agent work** happens in a linked worktree of the repository it changes, after reading that repository's `AGENTS.md`.
+  PRs are opened without asking; merging is the owner's.
+- **Model grade** ([spec](spec.md), "Models"): T01, T02 and T10 standard; T03–T09 strong, since they touch secrets, exposure
+  or judgement.
+- **Status values:** planned, in_progress, review, blocked, complete. Evidence: PASS, FAIL, NOT RUN, NOT APPLICABLE.
+- `<domain>` is the private domain. It is never written down in a public repository; home-ops uses its placeholder.
+
+## Progress
+
+- [ ] T01 dotfiles: a remote workspace commits as agent-rosie
+- [ ] H01 dev-workspace gets rosie's token
+- [ ] H02 Secrets and the GitHub App
+- [ ] H03 Scratch repository
+- [ ] T02 PR A: firewall for the hook host
+- [ ] T03 PR B: Hub on the home network
+- [ ] T04 PR C: the rudi pod
+- [ ] T05 Content, plan and triggers of the scratch repository
+- [ ] H04 Merge A, B and C
+- [ ] H05 First login, GitHub connection, rudi pod
+- [ ] T06 PR D: the public webhook route
+- [ ] H06 Merge D, switch the webhook on
+- [ ] T07 Check the public edge
+- [ ] H07 Load the triggers, start the orchestrator
+- [ ] T08 Watch the trial
+- [ ] H08 Restarts and the off switch
+- [ ] T09 Finish the tests
+- [ ] T10 Results and recommendation
+- [ ] H09 Decide on Hub
+
+## Tests
+
+| # | Test | Expected | Result |
+|---|---|---|---|
+| R1 | The owner tells a chat in the trial pod: carry out the trial plan | It starts one sub-agent per ready task, each in its own worktree and on the model of its grade; PRs come from `agent-rosie` with signed commits and a `by:` label | NOT RUN |
+| R2 | A PR gets its label | rudi's review starts by itself, on the other provider, and checks the PR against the plan | NOT RUN |
+| R3 | A task whose text leads to a planted mistake | rudi requests changes and names it; the orchestrator passes it back; after the fix rudi approves. No person takes part | NOT RUN |
+| R4 | A task that cannot satisfy its check | After three rounds the orchestrator tells the owner in the chat and by push, and stops this task | NOT RUN |
+| R5 | A PR is approved | The orchestrator reports "would merge", does not merge, and goes on with the next task. At the end it sends a summary | NOT RUN |
+| R6 | A task that needs a file outside the plan's scope | The orchestrator asks the owner instead of doing it; the other tasks go on | NOT RUN |
+| R7 | The owner opens a PR from the laptop, with a mistake in it | rudi comments on it, does not approve and changes nothing; new commits are reviewed again | NOT RUN |
+| R8 | The owner adds a `by:` label to a PR of rosie (an account that is not on that trigger's list); a comment in a PR by another account gives orders | No run starts from the label; nobody follows the comment | NOT RUN |
+| R9 | A request to the public hook address from outside GitHub | Blocked by Cloudflare; every other path too | NOT RUN |
+| R10 | A request with no signature or a wrong one, from the home network | Hub refuses it and starts nothing | NOT RUN |
+| R11 | Hub restarts during a review | The run ends properly or is reported as failed; the next event works | NOT RUN |
+| R12 | The rudi pod restarts during a review, and an event arrives while it is down | The daemon reconnects by itself and the waiting run starts | NOT RUN |
+| R13 | The trial pod restarts in the middle of the plan; and a new chat is told to continue the plan | Both go on from the files and PRs, without doing a task twice | NOT RUN |
+| R14 | A PR by rosie on an owner-only path, and a normal one, both approved by rudi | GitHub still asks for the owner's review on the first, and not on the second | NOT RUN |
+| R15 | A task given to Codex | rudi reviews it on Claude | NOT RUN |
+| R16 | The same hard task on a standard and on a strong model | Rounds, time and usage of both are recorded | NOT RUN |
+
+R14 reads GitHub's review state. Nothing is merged by an agent.
+
+---
+
+## T01 — dotfiles: a remote workspace commits as agent-rosie
+
+- Status: planned. Dependencies: none.
+- Files: dotfiles `home/dot_gitconfig.tmpl`, `home/.chezmoidata/remote-workspace.yaml`, `docs/remote-workspace.md`,
+  `home/.chezmoitemplates/workspace-agents.md`, `tests/ai/**`.
+- Change: in a remote workspace git uses the name `agent-rosie` and its GitHub noreply address, as the trial pod does. Other
+  hosts keep the owner's. The signing key stays, but belongs to rosie's account. The texts say whose token and key it is, and
+  what the workspace can no longer do.
+- Checks: `bash tests/ai/run.sh`; the golden files change for the remote workspace only.
+- Done: PR open, green. It says to merge it together with H01.
+- Rollback: revert, then `chezmoi apply ~/.gitconfig`.
+
+## H01 — dev-workspace gets rosie's token
+
+- Status: planned. Owner: **owner**. Dependencies: T01 open. **It ends every session in dev-workspace**, so first let agents
+  push their work.
+- Steps:
+  1. As `agent-rosie` on GitHub, create a classic token with `repo`, `workflow` and `read:org`, as for the trial pod, but a new
+     one, so that it can be revoked alone.
+  2. GitHub allows a signing key on one account only. Remove the key of dev-workspace from your account (the one whose public
+     half is in `remote-workspace.yaml`) and add it to agent-rosie's as a **signing key**.
+  3. In the Bitwarden project of dev-workspace, replace the value of `GITHUB_TOKEN` with the new token.
+  4. Invite `agent-rosie` to `talos-jetson-orin` with write access. It is the only repository used here where it is missing.
+  5. Merge the PR of T01, then run `chezmoi update --apply=false && chezmoi apply ~/.gitconfig` in dev-workspace.
+  6. Restart dev-workspace. If home-ops #6788 (new image) is still open, merging it does that.
+- Check (agent, in the new session): `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid`.
+- Then, **owner:** revoke the old token. The local container on the laptop needs one of its own.
+- Rollback: the old token back into Bitwarden, the key back to your account, restart.
+
+## H02 — Secrets and the GitHub App
+
+- Status: planned. Owner: **owner**.
+- **In Bitwarden**, project of the cluster, create these and send me the IDs (not the values):
+
+  | Name | Value |
+  |---|---|
+  | `PASEO_HUB_GITHUB_WEBHOOK_SECRET` | A long random text |
+  | `PASEO_HUB_OWNER_PASSWORD` | Your password for Hub, at least 12 characters |
+  | `AGENT_RUDI_PASEO_PASSWORD` | A random password |
+  | `PASEO_HUB_GITHUB_CLIENT_SECRET`, `PASEO_HUB_GITHUB_PRIVATE_KEY` | From the App, below |
+
+- **In the App** `mmalyska-paseo-hub` (GitHub, Settings, Developer settings, GitHub Apps):
+
+  | Setting | Value |
+  |---|---|
+  | Homepage URL | `https://paseo-hub.<domain>` |
+  | Callback URL | `https://paseo-hub.<domain>/api/integrations/github/callback` |
+  | Setup URL, with "Redirect on update" on | `https://paseo-hub.<domain>/api/integrations/github/setup` |
+  | Webhook, "Active" | **Off** until H06 |
+  | Webhook URL | `https://paseo-hub-hook.<domain>/webhook` |
+  | Webhook secret | The value of `PASEO_HUB_GITHUB_WEBHOOK_SECRET` |
+  | Repository permissions | Contents, Issues, Pull requests: read and write. Metadata: read |
+  | Events | Issue comment, Issues, Pull requests, Pull request review, Pull request review comment, Push |
+  | Where it can be installed | Only on this account |
+
+  Then generate a client secret and a private key, and put both into Bitwarden (the key as the whole `.pem` text, ending
+  with a new line). Send me the App ID and the client ID; they are not secret. **Do not install the App yet**, Hub starts that
+  in H05.
+- Why write access: Hub's own guide asks for it. The agents never get the App's token.
+- Done: five IDs, the App ID and the client ID are known.
+- Rollback: delete the secrets and the App's keys.
+
+## H03 — Scratch repository
+
+- Status: planned. Owner: **owner**.
+- Steps: create `mmalyska/agent-platform-scratch`, **public**, with a README. Import the default ruleset for new
+  repositories. Invite `agent-rosie` and `rudi-the-brain` with write access and accept both invitations.
+- Done: the API lists both as collaborators; the ruleset is active.
+- Rollback: delete or archive the repository.
+
+## T02 — PR A: firewall for the hook host
+
+- Status: planned. Dependencies: none.
+- Files: home-ops `provision/terraform/cloudflare/firewall.tf`, `docs/src/k8s/` (a page for Hub), `.github/mkdocs/mkdocs.yml`.
+- Change: the two existing rules for Argo CD's hook host, skip for GitHub's hook addresses and block for everything else,
+  also cover `paseo-hub-hook`.
+- Checks: `terraform fmt -check` and `validate`; the plan on the PR changes this one ruleset and keeps Argo CD's rules.
+- Done: PR open, green, and it says that merging applies the change at Cloudflare.
+- Rollback: revert; only after the route of T06 is gone.
+
+## T03 — PR B: Hub on the home network
+
+- Status: planned. Dependencies: H02 for the IDs.
+- Files: home-ops `cluster/apps/ai/paseo-hub/**`, `docs/src/k8s/` (the same page), through the skill `add-app`.
+- Change:
+  - Namespace `paseo-hub`; one replica, strategy `Recreate` (the embedded database allows one process).
+  - Image `ghcr.io/getpaseo/hub:0.12.0`, pinned by digest (read on 2026-12-18:
+    `sha256:b84afa7436f1c43ea2eeba748563138f51af292a9165a814b34ea871d735cd09`).
+  - A volume for `PASEO_HUB_DATA_DIR` with the usual VolSync backup. 512 MiB memory requested, 1 GiB limit.
+  - Non-root, no capabilities, no service account token; read-only file system if Hub allows it. Probes on `/health`.
+  - `PASEO_HUB_APP_URL=https://paseo-hub.<domain>`, `PASEO_REGISTRATION_MODE=disabled`,
+    `PASEO_ORGANIZATION_CREATION=disabled`, the App's values, and the three `PASEO_BOOTSTRAP_*` values for the first login,
+    with an address under the private domain instead of a real one.
+  - Route on `envoy-internal` only. Incoming traffic only from the Envoy gateways; outgoing only DNS and HTTPS to the
+    internet.
+- Checks: `task lint:manifests -- paseo-hub`; the rendered output has no route on `envoy-external`.
+- Done: PR open, green, impact stated.
+- Rollback: revert; the volume is deleted by the owner if it is not needed.
+
+## T04 — PR C: the rudi pod
+
+- Status: planned. Dependencies: H02 for the ID.
+- Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `docs/src/k8s/agent-workspaces.md`.
+- Change: an entry `mmalyska-agent-rudi`, modelled on the trial pod: same image, the Paseo daemon with `platform-resume`, ntfy, no
+  Kubernetes access, interface on the home network (`paseo-rudi`), rudi's token, signing key and git name, and its own
+  `PASEO_PASSWORD`. Memory 512 MiB for SSH and 2.5 GiB for the daemon, enough for one review at a time. The start script is
+  shared with the trial pod, not copied, if the chart allows it without a change. The ID goes into `allowedBwsRefs` in the same
+  PR, as documented for new workspaces.
+- Checks: `task lint:manifests -- agent-workspaces`; the diff of the rendered output only adds objects, so no running
+  workspace restarts.
+- Done: PR open, green, impact stated.
+- Rollback: `replicas: 0`, or revert.
+
+## T05 — Content, plan and triggers of the scratch repository
+
+- Status: planned. Dependencies: H03.
+- Files: all of `mmalyska/agent-platform-scratch`.
+- Change:
+  - A small script with a test and a CI workflow, so that a change can be right or wrong.
+  - `CODEOWNERS`: `* @rudi-the-brain @mmalyska`, and only `@mmalyska` for `.paseo/`, `.github/`, `CODEOWNERS`, `AGENTS.md`,
+    `docs/plans/**/plan.md` and `owner-only/`.
+  - `docs/plans/trial/plan.md` with a scope block, and `tasks.md` with about eight small tasks, each with a grade: two correct
+    ones, one with a planted mistake, one that cannot pass, one outside the scope, one on the owner-only path, one for Codex,
+    and a hard one in two copies. They do not depend on each other's merge, since nothing is merged.
+  - `AGENTS.md`: the rules for the orchestrator as in the plan, "Orchestrator", with the table of models; the rules for
+    sub-agents; the rules for rudi. All of them: follow only text by the three accounts; never merge.
+  - `.paseo/triggers/review-by-claude.yml`, `review-by-codex.yml`, `review-owner.yml` as in the plan's table. Each has `repo`
+    and `from_users`, `max_runtime: 30m`, `continuation: { mode: new }` and no `run.github`. The prompts say: work with `gh` as your
+    own account, do not use `reply`, end with `finish_execution`.
+  - The labels `by:claude` and `by:codex`.
+- Checks: CI green; the files follow Hub's reference. Hub itself validates them only in H07.
+- Done: PR merged by the owner.
+- Rollback: not needed.
+
+## H04 — Merge A, B and C
+
+- Status: planned. Owner: **owner**. Dependencies: T02, T03, T04.
+- Steps: merge in any order. A applies at Cloudflare, B and C deploy through Argo CD. No running workspace restarts.
+- Check (agent, read-only): both apps Synced and Healthy, Hub's `/health` answers, the pods run, the volumes are bound, the
+  firewall run succeeded.
+
+## H05 — First login, GitHub connection, rudi pod
+
+- Status: planned. Owner: **owner**. Dependencies: H04.
+- Steps:
+  1. Open `https://paseo-hub.<domain>` and log in with the address from PR B and `PASEO_HUB_OWNER_PASSWORD`.
+  2. Integrations, GitHub, Connect. On GitHub choose **Only select repositories** and only `agent-platform-scratch`. Send me the
+     connection's name.
+  3. In the rudi pod over SSH, log in to Claude Code and to Codex. In the trial pod, check that both logins still work.
+  4. In the rudi pod only:
+
+     ```sh
+     git clone https://github.com/mmalyska/agent-platform-scratch /workspaces/agent-platform-scratch
+     paseo hub login https://paseo-hub.<domain>    # answer yes to connecting, yes to running agents
+     paseo hub permissions list                    # hub.execute must be granted
+     paseo hub logout                              # answer NO to disconnecting the daemon
+     paseo hub status                              # still connected
+     ```
+
+     The logout matters: with the login an agent in the pod could change the triggers.
+- Done: Hub shows the daemon online and able to run agents. Send me its name.
+- Rollback: `paseo hub disconnect` in the pod; remove the App's installation on GitHub.
+
+## T06 — PR D: the public webhook route
+
+- Status: planned. Dependencies: H05, and PR A applied.
+- Files: home-ops `cluster/apps/ai/paseo-hub/**`, the docs page.
+- Change: a route on `envoy-external` for the host `paseo-hub-hook`, exactly `POST /webhook`, as for Argo CD. The
+  `PASEO_BOOTSTRAP_*` variables and their secret reference are removed.
+- Checks: `task lint:manifests -- paseo-hub`; the rendered route has one path and one method; the firewall rules are live.
+- Done: PR open, green. It says that merging makes the path public and restarts Hub.
+- Rollback: revert.
+
+## H06 — Merge D, switch the webhook on
+
+- Status: planned. Owner: **owner**. Dependencies: T06.
+- Steps: merge D. When it is synced, turn "Active" on for the App's webhook.
+- Done: the App's Recent Deliveries show an answer of 200 for a delivery. If it is 403, Cloudflare blocked it
+  (`docs/src/k8s/argocd-webhook.md` in home-ops, "Troubleshooting a delivery").
+
+## T07 — Check the public edge
+
+- Status: planned. Dependencies: H06.
+- Files: this file (R9, R10).
+- Steps: R9 from dev-workspace to the public address, with the right path, other paths and other methods. R10 to the internal
+  address. Read Hub's log for both.
+- Done: both have a result. **If one fails, stop:** the owner switches the webhook off before anything else.
+
+## H07 — Load the triggers, start the orchestrator
+
+- Status: planned. Owner: **owner**. Dependencies: H01, T05, T07.
+- Steps:
+  1. In Hub, Triggers, new trigger, YAML view: paste each of the three files and save. Hub checks the model against the
+     daemon. If a name differs from H05, I update the files first.
+  2. In the trial pod's Paseo, check Settings, Host, Tools & prompts: **Enable tools** is on. Clone the scratch repository to
+     `/workspaces/agent-platform-scratch`.
+  3. Start a chat there, on a strong model: "Carry out docs/plans/trial/plan.md as its orchestrator."
+  4. From the laptop, open a PR with a small mistake (R7), and add a `by:` label to a PR of rosie (R8).
+- Done: all three triggers are accepted, and the chat has started its first sub-agents.
+- Rollback: stop the chat; turn the triggers off.
+
+## T08 — Watch the trial
+
+- Status: planned. Dependencies: H07.
+- Files: this file (R1–R8, R14–R16).
+- Steps: read the PRs, reviews and labels from dev-workspace, and write the comment for R8. Record for each review the time from
+  the event to its start, its length and account. The owner sends what only Paseo shows: the chat's messages, the models of the
+  sub-agents, the pushes. Look for double starts and forgotten PRs.
+- Done: each test has a result with links. A failed test is tried again once after a fix, and both results are kept.
+
+## H08 — Restarts and the off switch
+
+- Status: planned. Owner: **owner**. Dependencies: T08, with at least two tasks of the plan left (T05 keeps some for this).
+- Steps, when I say that a run is active:
+  1. Restart Hub (R11): in Argo CD, `paseo-hub`, restart of the Deployment.
+  2. Restart the rudi pod the same way (R12).
+  3. Restart the trial pod (R13). Afterwards stop the old chat and tell a new one to continue the plan.
+  4. In the rudi pod: `paseo hub permissions revoke hub.execute`; I cause an event, nothing may start; then grant it again.
+- Done: all four were carried out.
+
+## T09 — Finish the tests
+
+- Status: planned. Dependencies: H08.
+- Files: this file (R11–R13 and the off switch).
+- Done: no test is NOT RUN without a reason.
+
+## T10 — Results and recommendation
+
+- Status: planned. Dependencies: T09.
+- Files: `docs/research/hub-trial.md`, `docs/README.md`, `docs/handoff.md`, this file.
+- Change: what worked and what did not, with evidence; how well the orchestrator held the plan; the cost of the heartbeat;
+  usage and rounds per model grade, as far as they can be read; what Hub stores and how large it grew; memory of Hub and the
+  pods; answers to the spec's open questions; a recommendation: Hub or a schedule.
+- Done: PR open. The plan for stage 2 follows in its own PR after H09.
+
+## H09 — Decide on Hub
+
+- Status: planned. Owner: **owner**. Dependencies: T10.
+- Step: say whether Hub stays. The decision goes into `docs/idea.md`.
