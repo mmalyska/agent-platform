@@ -5,7 +5,7 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 ## Where it stands
 
 Updated 2026-12-18, session 7. T20 is complete. In progress: **T16**, pushed on the containers branch
-`feat/resume-plugin-image`, no PR yet. Its image build can only run in the PR's CI (no Docker in dev-workspace).
+`feat/resume-plugin-image` as mmalyska/containers#855: CI is green on both platforms, waiting for the owner's merge.
 
 - **Done:**
   - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
@@ -14,8 +14,8 @@ Updated 2026-12-18, session 7. T20 is complete. In progress: **T16**, pushed on 
   - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
   - H05: the repository is public, MIT.
 - **Next:**
-  - **T16:** open the containers PR (owner's word), get both platform builds and the Goss tests green, merge. Details
-    in "T16: image" below.
+  - **T16:** the owner merges mmalyska/containers#855; check that the image is published. Details in "T16: image"
+    below.
   - Then **T17** (home-ops: the trial pod's daemon from the image, plugin required, docs without hand steps), **H04**
     (the owner merges and verifies), and **T18** (egress note, any time).
 - **The owner's next small step:** `git -C /workspaces/agent-platform pull && paseo plugin reload platform-resume` in
@@ -35,7 +35,7 @@ Updated 2026-12-18, session 7. T20 is complete. In progress: **T16**, pushed on 
 | `agent-ntfy` | `/usr/local/bin/agent-ntfy` | `AGENT_PLATFORM_SHA`, weekly with the other tools |
 | The plugin, root-owned | `/opt/paseo-plugins/platform-resume` | the same commit |
 
-Checked in the source of Paseo 0.21.5 and its packages, not by running it:
+Checked in the source of Paseo 0.21.5 and its packages:
 
 - Plugins are compiled in memory, so a read-only directory works and no `npm install` is needed.
 - `node-pty` ships prebuilt binaries for x64 and arm64; mise runs no install scripts and the image has no compiler.
@@ -48,7 +48,7 @@ Checked in the source of Paseo 0.21.5 and its packages, not by running it:
 |---|---|
 | `cue vet`, Renovate config validator, `gitleaks` | PASS |
 | Fetching the plugin and `agent-ntfy` by commit | PASS (in a scratch directory) |
-| Image build and Goss on amd64 and arm64 | NOT RUN: needs the PR. One test starts a daemon with the plugin required |
+| Image build and Goss on amd64 and arm64 | PASS: containers run 50283264013, 114 checks on each platform, 0 failed. One of them starts a Paseo daemon with the plugin required from its read-only directory: `platform-resume` is `running` |
 
 For T17: hooks point to `/usr/local/bin/agent-ntfy` (change [hooks.md](../../../scripts/hooks.md) too; Codex must trust
 the changed hook again), and the Paseo on the trial pod's home volume (`~/.local`) must be removed, or it may shadow the

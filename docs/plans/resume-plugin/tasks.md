@@ -366,8 +366,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T16 — Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 
-- Status: in_progress (2026-12-18). Implemented on containers branch `feat/resume-plugin-image`; the image build has
-  not run yet, see "T16: image" in [handoff.md](handoff.md).
+- Status: review (2026-12-18). mmalyska/containers#855, CI green; waiting for the owner's merge. See "T16: image" in
+  [handoff.md](handoff.md).
 - Files: containers `apps/dev-workstation/{mise.toml or Dockerfile, ci/goss.yaml, README.md}` (D1 (a)).
 - Change: Paseo pinned with a Renovate comment; `agent-ntfy` at a fixed path; the plugin copied from the public
   agent-platform at a pinned commit or tag to `/opt/paseo-plugins/platform-resume` (root-owned), its dependencies

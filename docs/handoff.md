@@ -83,7 +83,7 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The T16 PR** (containers `feat/resume-plugin-image`): the word to open it, then the merge. State in
+- **Merge the T16 PR** (mmalyska/containers#855, CI green). State in
   [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md), "T16: image".
 - **Update the plugin in the trial pod** to get the new decision logging:
   `git -C /workspaces/agent-platform pull && paseo plugin reload platform-resume`.
