@@ -85,6 +85,8 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 - **T17** (home-ops `feat/agent-trial-image-paseo`): the merge, then the steps of H04 in the trial pod. State and
   commands in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md), "T17 and H04: trial pod".
+- **T22, where the Paseo password comes from:** Bitwarden as an environment variable (agents can read it), by hand as
+  today, or a mounted secret. Trade-offs in [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md), T22.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).
@@ -95,7 +97,7 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 1. Read [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md) ("Where it stands") and the open checkboxes in
    [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md). Done: T01–T15, T16, T19–T21, H01–H03, H05. Open:
-   T17, T18, H04.
+   T17, T18, H04, T22.
 2. Continue with T17 and H04 from their section in that handoff.
 3. Work on branches `<type>/resume-plugin-<suffix>`, so the state stays in that plan folder (`AGENTS.md`). Push your
    own branch at milestones; open PRs only on the owner's word.
