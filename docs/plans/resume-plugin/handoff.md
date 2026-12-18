@@ -14,7 +14,8 @@ Updated 2026-12-18, session 7. T20 and T16 are complete. In progress: **T17** wi
   - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
   - H05: the repository is public, MIT.
 - **Next:**
-  - **T17:** put the digest of the new image into the branch, then the PR (owner's word) and the owner's merge.
+  - **T17:** the branch holds the published image (`sha256:96373ee9…`). Left: the PR (owner's word) and the owner's merge,
+    which restarts the trial pod and both Hermes workspaces.
   - **H04:** the owner's steps in "T17 and H04: trial pod" below.
 - **Open checks for a later limit stop:**
   - the fresh-agent path (a stop more than 55 minutes old at the reset);
