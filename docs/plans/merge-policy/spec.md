@@ -147,7 +147,8 @@ Each stage ends with a result the owner can look at. The next one starts only if
 | 6. Without Hermes | Hermes is removed from the cluster | Nothing it did is missing |
 
 **If Hub fails the trial,** a schedule in Paseo starts both agents every few minutes instead. The agents
-react later, and Hermes can still be replaced. Schedules are part of Paseo but not tried in the trial pod yet.
+react later, and Hermes can still be replaced. Paseo's cron schedules were tried once
+([validation-paseo.md](../../research/validation-paseo.md)).
 
 **What Hermes does today,** and who takes it: the daily Renovate chain (checks, verdicts, merges, post-merge checks,
 reverts, summary): rudi, with rosie for fixes and reverts. Carrying out plans: rosie. The chat on Discord: Paseo. Its
