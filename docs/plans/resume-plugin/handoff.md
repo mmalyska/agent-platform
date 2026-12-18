@@ -83,13 +83,13 @@ Then run `codex`, `/hooks`, and trust the changed hooks: until then Codex skips 
 | Part | Where | State |
 |---|---|---|
 | Hook files, quiet `agent-ntfy`, the decision for an image of its own in the next version | #29 | Merged |
-| Hooks installed in the image, Goss tests | containers#856 | Merged; the image is being published |
+| Hooks installed in the image, Goss tests | containers#856 | Merged, with the test fix #857; published as `sha256:23c9aa4e…` |
 | `PASEO_PASSWORD` from Bitwarden | home-ops#6784, #6785, #6786 | Merged; in the pod's Secret since 12:28 UTC, used from the next pod start |
 
 Left:
 
-1. The image update of `agent-workspaces` in home-ops (Renovate's PR, or one by hand). It restarts the trial pod and both
-   Hermes workspaces.
+1. ~~The image update of `agent-workspaces`~~: home-ops#6787, merged 13:02 UTC; all pods on the new image, the daemon runs
+   with the required plugin and password authentication.
 2. After the restart: the daemon runs, the login works with the new password, a push arrives from Claude Code and Codex.
 3. In the trial pod, the owner removes the hooks from `~/.codex/hooks.json` (else Codex pushes twice) and, optionally, the
    equal ones from `~/.claude/settings.json`.

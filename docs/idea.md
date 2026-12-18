@@ -131,6 +131,7 @@ Not part of the platform:
 | 2026-12-17 | Agents may push **their own work branch** to keep its state file safe, without asking each time: never the default branch, never a force push, and no PR, merge or other delivery without the owner's word. A repository's own rules still win until they are changed (home-ops: task T21 of the resume plugin plan). See the `work-state` skill in claude-plugins. |
 | 2026-12-18 | A Paseo pod gets its password from Bitwarden as the environment variable `PASEO_PASSWORD`, one password per pod and used nowhere else. The pod's agents can read it; that is accepted, because they already act as the owner of their daemon. |
 | 2026-12-18 | With the next version of the resume plugin, the agent platform gets its own container image, built on `dev-workstation`. Until then its parts (Paseo, the plugin, `agent-ntfy`, system-wide hooks) ship in `dev-workstation`, where they do nothing unless a pod uses them. |
+| 2026-12-18 | Agents may open PRs without asking for work in a plan the owner approved: its tasks, and the fixes they turn out to need. This replaces "no PR without the owner's word" of 2026-12-17 for such work. Merging and enabling auto-merge stay with the owner until the merge policy is decided ([spec](plans/merge-policy/spec.md), draft). |
 
 ## Private repositories
 
