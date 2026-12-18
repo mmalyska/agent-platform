@@ -15,6 +15,33 @@ non-Renovate PRs in the five main repositories were opened and merged as `mmalys
 ruleset. So only instructions hold those agents back, and the owner cannot approve their PRs, since they count as the
 owner's own.
 
+## Relation to idea.md
+
+`idea.md` is the core document: a change of direction is made there first, and this spec follows it. The new model changes
+the direction in three places. This spec can be accepted only together with them.
+
+| In `idea.md` | Today | Proposed text |
+|---|---|---|
+| Principle 4 | "**Approvals by risk, in one place.** [...] low-risk changes that pass a written policy [...] may merge automatically; everything else waits for the owner." | "**The owner governs, agents carry out.** The owner approves specs, plans and the agents' rules. Within an approved plan, agents change, open PRs, validate, merge and check the result without asking. Work without an approved plan follows a written policy (for example app upgrades) or waits for the owner. Outside git the cluster is read-only; a mutation there needs the owner's approval for that action." The point on the one inbox stays. |
+| Goal, mode "Dispatched" | "A groomed plan is executed to a PR, then validated together with the owner and an agent" | "An approved plan is executed, validated by a second agent, merged and checked; the owner hears of the result" |
+| Scenario "Dispatch and validate" | "[...] comes back as one or more PRs without babysitting, and is validated by the owner with an agent checking compliance, security and sense." | "[...] is carried out by one agent and checked by another for compliance, security and sense, and comes back as a finished result. The owner is asked only when the plan has to change or something broke." |
+
+What already carries the model, and what this spec adds to it:
+
+| Principle or decision | In this spec |
+|---|---|
+| 1, same harness | Both agents run the real CLIs. That is why Hermes' merge role moves here last instead of growing |
+| 2, memory in files | The approval is a merged plan, not a chat; rudi reads the plan, not rosie's session |
+| 5, one identity per role | The base of the model. New: the owner is a third role that GitHub enforces too |
+| 6, agents never rewrite their own rules | New: enforced by `CODEOWNERS`, not only by instruction |
+| 7, compact coordination | rosie and rudi work together through PRs and the plan's files |
+| 8, trusted input only | Unchanged: both act only on PRs and plans of the three accounts, and on Renovate's |
+| 9 and 10, good neighbour, subscription first | Validation costs quota. It ranks below interactive work and waits when a limit is near |
+| 11, little upkeep | Custom code is limited to the gate script; accounts, approvals and blocking are GitHub's |
+| 2026-12-15, cluster mutations are structured requests | Unchanged. "Cluster changes" in this spec are changes merged in git |
+| 2026-12-15, Codex: one login state per serialized job stream | rosie's and rudi's pods each need a Codex login of their own |
+| 2026-12-16, one pod per credential set | rosie and rudi get a pod each |
+
 ## Roles
 
 | Account | Role | Can | Cannot, enforced by GitHub |
@@ -51,7 +78,7 @@ Enforced by `CODEOWNERS`: these paths list only `@mmalyska`, so an approval by r
 
 By nature also: creating secrets, logins, and deleting data. A plan can prepare these but not include them.
 
-**Everything else an approved plan names is the agents' to merge, restarts and cluster changes included.** A change outside
+**Everything else an approved plan names is the agents' to merge, including merges that restart or deploy something.** A change outside
 the plan's scope goes back to the owner as a change of the plan, not as a question about a PR.
 
 ## Work without a plan
@@ -125,7 +152,8 @@ replacing Hermes before this runs (its Renovate part moves last).
 - Order: accounts and `CODEOWNERS`; then rudi in "would merge" mode on one plan; then merging in repositories that do not
   deploy; then home-ops; then Renovate from Hermes.
 
-This changes principle 4 in `idea.md` ("everything else waits for the owner"). It is updated when this spec is accepted.
+- The three changes in "Relation to idea.md". They go into `idea.md` with a row in its Decisions table, in the same PR that
+  accepts this spec.
 
 ## Alternatives considered
 
@@ -173,7 +201,8 @@ This changes principle 4 in `idea.md` ("everything else waits for the owner"). I
 
 ## Verification of this draft
 
-A local pass by the author on 2026-12-18, not an independent review. Checked against the repositories: the accounts and
+A local pass by the author on 2026-12-18, not an independent review. Compared with `idea.md` in full: principles, modes,
+scenarios, scope and decisions. Checked against the repositories: the accounts and
 their roles, `CODEOWNERS` in eight repositories, and the numbers. Not tried: that GitHub blocks a merge when only rudi
 approved a path owned by the owner alone; the first task of the plan is a test PR for that. The status stays Draft until the
 owner accepts it.
