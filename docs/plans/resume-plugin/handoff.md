@@ -4,9 +4,8 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-Updated 2026-12-18, session 7. In progress: **T20** on branch `chore/resume-plugin-repo-requirements`. Its files are
-done and its settings too, except the ruleset, which follows the merge ("T20: repository settings" below). The owner
-chose T20 before T16.
+Updated 2026-12-18, session 7. T20 is complete. In progress: **T16**, pushed on the containers branch
+`feat/resume-plugin-image` as mmalyska/containers#855: CI is green on both platforms, waiting for the owner's merge.
 
 - **Done:**
   - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
@@ -15,15 +14,8 @@ chose T20 before T16.
   - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
   - H05: the repository is public, MIT.
 - **Next:**
-  - **T20:** the owner merges the PR; then the ruleset and the checks at the end of "T20: repository settings".
-  - **T16:** containers `apps/dev-workstation`:
-    - Paseo pinned with a Renovate comment;
-    - `agent-ntfy` at a fixed path;
-    - the plugin copied from public agent-platform at a pinned commit to `/opt/paseo-plugins/platform-resume`,
-      root-owned;
-    - Goss checks.
-
-    Read containers `AGENTS.md` first. Paseo is inert in dev-workspace and Hermes.
+  - **T16:** the owner merges mmalyska/containers#855; check that the image is published. Details in "T16: image"
+    below.
   - Then **T17** (home-ops: the trial pod's daemon from the image, plugin required, docs without hand steps), **H04**
     (the owner merges and verifies), and **T18** (egress note, any time).
 - **The owner's next small step:** `git -C /workspaces/agent-platform pull && paseo plugin reload platform-resume` in
@@ -35,56 +27,44 @@ chose T20 before T16.
   - the snapshot's `model` value after `provider/`;
   - hooks arriving soon after a daemon restart.
 
+## T16: image (containers, `apps/dev-workstation`)
+
+| What | Where in the image | Pin |
+|---|---|---|
+| Paseo (`npm:@getpaseo/cli` through mise) | `paseo` on `PATH` | 0.21.5, the trialled version; Renovate opens a PR only when ticked in the dashboard |
+| `agent-ntfy` | `/usr/local/bin/agent-ntfy` | `AGENT_PLATFORM_SHA`, weekly with the other tools |
+| The plugin, root-owned | `/opt/paseo-plugins/platform-resume` | the same commit |
+
+Checked in the source of Paseo 0.21.5 and its packages:
+
+- Plugins are compiled in memory, so a read-only directory works and no `npm install` is needed.
+- `node-pty` ships prebuilt binaries for x64 and arm64; mise runs no install scripts and the image has no compiler.
+- The Claude Agent SDK brings its own Claude Code binary (371 MB per libc variant). Paseo always starts the `claude` it
+  finds and fails without one, so the build deletes the bundled ones. The rest of Paseo is about 330 MB unpacked.
+- Paseo's self-update cannot write to `/opt/mise`.
+- No published advisory affects 0.21.5 (read 2026-12-18); 0.21.6 lists fixes only.
+
+| Check | Result |
+|---|---|
+| `cue vet`, Renovate config validator, `gitleaks` | PASS |
+| Fetching the plugin and `agent-ntfy` by commit | PASS (in a scratch directory) |
+| Image build and Goss on amd64 and arm64 | PASS: containers run 50283264013, 114 checks on each platform, 0 failed. One of them starts a Paseo daemon with the plugin required from its read-only directory: `platform-resume` is `running` |
+
+For T17: hooks point to `/usr/local/bin/agent-ntfy` (change [hooks.md](../../../scripts/hooks.md) too; Codex must trust
+the changed hook again), and the Paseo on the trial pod's home volume (`~/.local`) must be removed, or it may shadow the
+image's.
+
 ## T20: repository settings
 
-Done on 2026-12-18, before the merge (which starts Renovate):
+Complete on 2026-12-18:
 
-- `rudi-the-brain` has write access (checked), so its code-owner approval counts.
-- The `bendo-bot` app is installed and the secrets `BOT_APP_CLIENT_ID` and `BOT_APP_PRIVATE_KEY` are set (the owner's
-  word; the workspace token cannot read either).
-- Dependabot security updates are off (the owner's word). Keep the alerts on: Renovate reads them.
-- The labels `triage/needed`, `triage/clean` and `triage/owner` exist (checked).
-
-Left:
-
-1. **Ruleset, after merging the T20 PR.** Until then a PR that touches no plugin would wait forever for the check. It is
-   the `hermes-protection` ruleset of the sibling repositories plus the required check, with rebase as the only merge
-   method, as in the repository's settings. `5` is the admin role (the only bypass), `15368` is GitHub Actions.
-
-   ```sh
-   gh api --method POST repos/mmalyska/agent-platform/rulesets --input - <<'EOF'
-   {
-     "name": "hermes-protection",
-     "target": "branch",
-     "enforcement": "active",
-     "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
-     "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }],
-     "rules": [
-       { "type": "deletion" },
-       { "type": "non_fast_forward" },
-       { "type": "pull_request", "parameters": {
-         "required_approving_review_count": 1,
-         "require_code_owner_review": true,
-         "require_last_push_approval": true,
-         "dismiss_stale_reviews_on_push": true,
-         "required_review_thread_resolution": false,
-         "allowed_merge_methods": ["rebase"] } },
-       { "type": "required_status_checks", "parameters": {
-         "strict_required_status_checks_policy": false,
-         "required_status_checks": [
-           { "context": "Typecheck and test (platform-resume)", "integration_id": 15368 }] } }
-     ]
-   }
-   EOF
-   ```
-
-   A new plugin in the `plugin-check` matrix needs its own entry in `required_status_checks`.
-
-File checks (2026-12-18): `renovate-config-validator --strict --no-global` (Renovate 45.41.4) PASS; the workflows and
-the ruleset JSON parse PASS; `gitleaks dir` PASS; creating the ruleset and a Renovate run NOT RUN (both follow the merge).
-
-Checks afterwards (read-only): `gh api repos/mmalyska/agent-platform/rules/branches/main` lists the four rules;
-`gh run list --workflow scheduled-renovate.yaml` shows a green run and the Renovate Dashboard issue exists.
+- `rudi-the-brain` has write access, the `triage/*` labels exist, Dependabot security updates are off (the owner's word).
+- The `bendo-bot` app and its secrets work: the first Renovate run after the merge passed and opened the dashboard (#26).
+- The owner imported the ruleset `hermes-protection` on the website (the workspace token has no Administration
+  permission, on purpose). `gh api repos/mmalyska/agent-platform/rules/branches/main` shows deletion, force push, pull
+  request (one code-owner approval, last push approved, rebase only) and the required check
+  `Typecheck and test (platform-resume)`.
+- A new plugin in the `plugin-check` matrix needs its own required check in the ruleset.
 
 ## Trial results (H03, 2026-12-17)
 
