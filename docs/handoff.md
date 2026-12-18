@@ -83,9 +83,9 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **T17** (home-ops `feat/agent-trial-image-paseo`): the merge, then the steps of H04 in the trial pod. State and
-  commands in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md), "T17 and H04: trial pod".
-- **T22, after H04:** create a Paseo password for the trial pod in the `cluster` Bitwarden project and give its secret
+- **The hooks in the trial pod:** check that Claude Code and Codex call `/usr/local/bin/agent-ntfy` and that a push
+  arrives from each (Codex: trust the changed hooks in `/hooks`).
+- **T22:** create a Paseo password for the trial pod in the `cluster` Bitwarden project and give its secret
   ID (never the value) to the session. See [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md), T22.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
@@ -96,9 +96,8 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 ## Start of the next session
 
 1. Read [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md) ("Where it stands") and the open checkboxes in
-   [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md). Done: T01–T15, T16, T19–T21, H01–H03, H05. Open:
-   T17, T18, H04, T22.
-2. Continue with T17 and H04 from their section in that handoff.
+   [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md). Done: T01–T21, H01–H05. Open: T22.
+2. Continue with T22.
 3. Work on branches `<type>/resume-plugin-<suffix>`, so the state stays in that plan folder (`AGENTS.md`). Push your
    own branch at milestones; open PRs only on the owner's word.
 4. Read a repository's `AGENTS.md` before touching it. containers, dotfiles and claude-plugins now have one. Do not

@@ -4,8 +4,8 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-Updated 2026-12-18, session 7. T20 and T16 are complete. In progress: **T17** with T18, on the home-ops branch
-`feat/agent-trial-image-paseo`.
+Updated 2026-12-18, session 7. The trial pod runs Paseo, the plugin (required) and `agent-ntfy` from the image. Open:
+**T22**, on branch `feat/resume-plugin-t22`.
 
 - **Done:**
   - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
@@ -14,10 +14,7 @@ Updated 2026-12-18, session 7. T20 and T16 are complete. In progress: **T17** wi
   - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
   - H05: the repository is public, MIT.
 - **Next:**
-  - **T17:** the branch holds the published image (`sha256:96373ee9…`). Left: the PR (owner's word) and the owner's merge,
-    which restarts the trial pod and both Hermes workspaces.
-  - **H04:** the owner's steps in "T17 and H04: trial pod" below.
-  - **T22**, after H04: a new agent pod without hand steps. The Paseo password comes from Bitwarden as `PASEO_PASSWORD`
+  - **T22:** a new agent pod without hand steps. The Paseo password comes from Bitwarden as `PASEO_PASSWORD`
     (decided 2026-12-18); the owner creates the secret. Details in [tasks.md](tasks.md), T22.
 - **Open checks for a later limit stop:**
   - the fresh-agent path (a stop more than 55 minutes old at the reset);
@@ -59,7 +56,10 @@ authentication without one. It never changes an existing config, but the start p
 |---|---|
 | `task lint:manifests -- agent-workspaces`, chart test, prettier, yamllint, shellcheck of the start script | PASS |
 | Start script with stubs: new volume, second start, existing config with the old plugin path | PASS |
-| In the pod | NOT RUN: H04 |
+| In the pod, after the merge (home-ops#6783) | PASS: Argo CD Synced and Healthy; both containers on the new image, 0 restarts; password authentication on; the expected "config does not require the plugin" push at the first start |
+| H04, the plugin entry switched at 11:50 UTC | PASS: `plugin ls` shows `/opt/paseo-plugins/platform-resume`, running, required; its log says `started: 0 waiting jobs, 0 handovers, 0 uncertain` |
+| H04, old installs and hooks | PARTLY: `npm uninstall -g` found no Paseo and `~/.local/bin/agent-ntfy` did not exist, so the hook paths and the Codex trust still need a look by the owner |
+| A restart with the plugin required | NOT RUN in the pod; the image's Goss test covers it |
 
 **H04, after the merge and the pod restart,** over SSH in the trial pod (the first start push says that the config does
 not require the image's plugin, which is expected):

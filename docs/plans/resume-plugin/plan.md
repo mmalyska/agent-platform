@@ -17,7 +17,7 @@ base_sha: 6e67d4a2919085e43dc02110d1c04356f77036d2
 branch: docs/resume-plugin-plan
 worktree: /workspaces/agent-platform/.worktrees/docs/resume-plugin-plan
 status: in_progress (T01–T15, T19, T21, H01–H03, H05 complete)
-next_action: merge T17 (with T18) in home-ops; then H04, T22
+next_action: T22 (a new agent pod without hand steps)
 ```
 
 A build session works on branches `feat/resume-plugin-<suffix>` (agent-platform `AGENTS.md`, "Where a branch's state
