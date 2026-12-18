@@ -32,7 +32,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T15 Trial results and fixes
 - [x] T19 Public-readiness audit of agent-platform
 - [x] H05 Make agent-platform public
-- [ ] T20 New-repository requirements for agent-platform
+- [x] T20 New-repository requirements for agent-platform
 - [ ] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 - [ ] T17 Trial pod from the image, plugin required (home-ops)
 - [ ] H04 Merge and verify T17
@@ -351,8 +351,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T20 — New-repository requirements for agent-platform
 
-- Status: in_progress (2026-12-18). Files and settings done; the ruleset and the first Renovate run follow the
-  merge, see "T20: repository settings" in [handoff.md](handoff.md).
+- Status: complete (2026-12-18, PR #24; evidence in "T20: repository settings" in [handoff.md](handoff.md)).
 - Files: `.github/CODEOWNERS`, `.github/workflows/triage-label.yaml`, `.github/renovate.json5`,
   `.github/workflows/scheduled-renovate.yaml`, `.github/workflows/plugin-check.yaml` (no path filter on PRs, so it can
   be a required check), `AGENTS.md` (no longer "private on GitHub Free").
@@ -367,6 +366,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T16 — Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 
+- Status: in_progress (2026-12-18). Implemented on containers branch `feat/resume-plugin-image`; the image build has
+  not run yet, see "T16: image" in [handoff.md](handoff.md).
 - Files: containers `apps/dev-workstation/{mise.toml or Dockerfile, ci/goss.yaml, README.md}` (D1 (a)).
 - Change: Paseo pinned with a Renovate comment; `agent-ntfy` at a fixed path; the plugin copied from the public
   agent-platform at a pinned commit or tag to `/opt/paseo-plugins/platform-resume` (root-owned), its dependencies

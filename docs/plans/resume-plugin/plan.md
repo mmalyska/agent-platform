@@ -17,7 +17,7 @@ base_sha: 6e67d4a2919085e43dc02110d1c04356f77036d2
 branch: docs/resume-plugin-plan
 worktree: /workspaces/agent-platform/.worktrees/docs/resume-plugin-plan
 status: in_progress (T01–T15, T19, T21, H01–H03, H05 complete)
-next_action: the owner picks T20 (new-repository requirements) or T16 (image) first; then T17, H04, T18
+next_action: T16 (image) PR in containers; then T17, H04, T18
 ```
 
 A build session works on branches `feat/resume-plugin-<suffix>` (agent-platform `AGENTS.md`, "Where a branch's state
