@@ -10,7 +10,7 @@ idea, research, specs and plans, and later the platform's own code (for example 
 - `docs/research/`: finished research, evaluations and audits. Evidence, not instructions; not updated.
 - `docs/plans/<slug>/`: one folder per piece of work (`spec.md`, `plan.md`, `tasks.md`, and `handoff.md` while
   the work is in progress).
-- `scripts/`: helper scripts for the trial pods (`agent-ntfy`, `paseo-start`).
+- `scripts/`: `agent-ntfy` and its hooks (`hooks/`), installed by the agent image, and `paseo-start`.
 - [docs/README.md](docs/README.md) indexes the documents.
 
 ## Where a branch's state lives

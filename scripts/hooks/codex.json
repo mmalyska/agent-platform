@@ -1,0 +1,8 @@
+{
+  "hooks": {
+    "PermissionRequest": [
+      { "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy codex", "timeout": 10 }] }
+    ],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy codex", "timeout": 10 }] }]
+  }
+}

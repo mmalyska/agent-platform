@@ -73,6 +73,9 @@ Claude and Codex providers, then checked against the real stop in the trial (H03
     update restarts every workspace.
   - (b) A new image `agent-workstation` built `FROM dev-workstation`: agent pods restart alone on a Paseo bump, at the
     cost of a second image to build and update.
+  - **2026-12-18, owner:** (a) stays for v1; the next version moves to (b). The image now also carries system-wide hooks
+    (T22), and more parts that only agent pods need are coming. The current parts are one `RUN` step, one `mise.toml`
+    line and one block of tests in `apps/dev-workstation`, so they can move together.
 - **D2. The plugin source becomes public if it ships in the image.** Owner: **(a), make the plugin public by making
   agent-platform public** (not a separate repository). T19, H05 and T20 cover the audit, the switch and the
   new-repository requirements. `containers` and the GHCR

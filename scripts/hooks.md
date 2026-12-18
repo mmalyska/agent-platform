@@ -1,38 +1,23 @@
 # Hook configuration for agent-ntfy
 
-The `dev-workstation` image has [agent-ntfy](agent-ntfy) at `/usr/local/bin/agent-ntfy`. Elsewhere, install it there or
-change the path below. Hook commands use the absolute path: Codex does not expand `~` in a hook command.
+The agent image installs [agent-ntfy](agent-ntfy) and these hooks system-wide, so a new home volume needs no hook setup:
 
-## Claude Code (`~/.claude/settings.json`)
+| CLI | File here | Path in the image |
+|---|---|---|
+| Claude Code | [hooks/claude-code.json](hooks/claude-code.json) | `/etc/claude-code/managed-settings.d/agent-ntfy.json` |
+| Codex | [hooks/codex.json](hooks/codex.json) | `/etc/codex/hooks.json` |
 
-```json
-{
-  "hooks": {
-    "Notification": [
-      {
-        "matcher": "permission_prompt|elicitation_dialog|agent_needs_input",
-        "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy claude" }]
-      }
-    ],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy claude" }] }]
-  }
-}
-```
+Both are root-owned and add to the hooks in the home directory. Codex runs hooks from `/etc/codex` without asking for
+trust. Without `NTFY_URL` and `NTFY_TOKEN` in the environment, `agent-ntfy` does nothing.
 
-`idle_prompt` is left out: it fires a minute after every finished turn and repeats the "finished" push.
+`idle_prompt` is left out for Claude Code: it fires a minute after every finished turn and repeats the "finished" push.
 
-## Codex (`~/.codex/hooks.json`)
+## Without the image
 
-```json
-{
-  "hooks": {
-    "PermissionRequest": [
-      { "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy codex", "timeout": 10 }] }
-    ],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy codex", "timeout": 10 }] }]
-  }
-}
-```
+Install `agent-ntfy` at `/usr/local/bin/agent-ntfy` or change the path in the hooks. Use an absolute path: Codex does not
+expand `~` in a hook command. Merge the files into `~/.claude/settings.json` and `~/.codex/hooks.json`.
 
-Codex runs a hook only after it is trusted: run `codex`, then `/hooks`, and trust each one. A changed definition is
-skipped until it is trusted again, silently.
+Codex runs a hook from the home directory only after it is trusted: run `codex`, then `/hooks`, and trust each one. A
+changed definition is skipped until it is trusted again, silently.
+
+Do not keep the Codex hooks in both places: Codex does not merge equal hooks, and every push would arrive twice.

@@ -133,6 +133,9 @@ retrying with backoff. It never resumes without a positive check.
   instead of paying the full reread (Paseo has no hook on an incoming message, so the plugin cannot redirect the
   owner's own message); (c) a handover at about 80% context use (`lastUsage`), a checkpoint and then a fresh agent
   instead of the CLI's compaction.
+- **Next version: an image of its own for the agent platform** (owner's decision 2026-12-18). Paseo, the plugin,
+  `agent-ntfy` and the system-wide hooks move out of `dev-workstation` into an agent image built on it, so that plain
+  workspaces (dev-workspace, Hermes) neither carry them nor restart for them. See D1 in [plan.md](plan.md).
 
 ## Decisions
 

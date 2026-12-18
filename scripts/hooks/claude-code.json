@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog|agent_needs_input",
+        "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy claude" }]
+      }
+    ],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy claude" }] }]
+  }
+}
