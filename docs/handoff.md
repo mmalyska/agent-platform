@@ -10,9 +10,11 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **the first piece is built and trialled.** Our own Paseo plugin for auto resume and continuity
-(`plugins/platform-resume/`) runs in the trial pod and handled a real usage-limit stop on 2026-12-17. The repository is
-**public** (MIT). Next: the image and pod work (T20, T16, T17) in [plans/resume-plugin/](plans/resume-plugin/). The idea is settled (all 12 principles confirmed by the
+Phase: **the first piece is done; the merge policy is next.** Our own Paseo plugin for auto resume and continuity
+(`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
+the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
+owner approves specs and plans, `agent-rosie` works, `rudi-the-brain` validates and merges. Its first stage is a trial of Paseo Hub. The repository is
+**public** (MIT). The idea is settled (all 12 principles confirmed by the
 owner on 2026-12-15); Paseo is the chosen session client.
 
 | Document | Content | State |
@@ -83,22 +85,21 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **T22, last check:** remove the `agent-ntfy` hooks from `~/.claude/settings.json` in the trial pod and see that Claude Code
-  still pushes.
-- **The merge policy:** read the draft [spec](plans/merge-policy/spec.md) and answer its four open questions.
+- **The plan for the merge policy** (stages 1 and 2 first): to be written, then approved by the owner through its PR.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).
-- Optional: `AI_WORKFLOW_UPGRADE=1 chezmoi apply` in each workspace, so its agents get the `work-state` skill and the
-  new push and state-file conventions (dotfiles#39, #40).
+- **Plugin upgrade:** merge the dotfiles PR that accepts `ai-workflow-v0.1.7` (Renovate opens it), then
+  `AI_WORKFLOW_UPGRADE=1 chezmoi apply` in each workspace. dev-workspace already has the new `/workspaces/AGENTS.md`.
 
 ## Start of the next session
 
-1. Read [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md) ("Where it stands") and the open checkboxes in
-   [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md). Done: T01–T21, H01–H05. Open: T22.
-2. Continue with T22.
-3. Work on branches `<type>/resume-plugin-<suffix>`, so the state stays in that plan folder (`AGENTS.md`). Push your
-   own branch at milestones; open PRs only on the owner's word.
+1. Read [plans/merge-policy/spec.md](plans/merge-policy/spec.md) and write `plan.md` and `tasks.md` beside it, stage 1 (the Hub
+   trial) in detail. Start from "Item 3" and "Hub" in [research/paseo-security.md](research/paseo-security.md). The owner's
+   steps are the GitHub App, the public route and every merge in home-ops.
+2. Work on it on branches `<type>/merge-policy-<suffix>`. Push your own
+   branch at milestones. PRs need no question once the plan is approved (`AGENTS.md`).
+3. If a usage limit stops an agent, look at "Open checks" in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md).
 4. Read a repository's `AGENTS.md` before touching it. containers, dotfiles and claude-plugins now have one. Do not
    install or run Paseo in dev-workspace (3 GiB limit); trial steps are the owner's, over SSH.
 

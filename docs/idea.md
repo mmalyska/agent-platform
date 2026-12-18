@@ -1,6 +1,6 @@
 # Agent platform: idea statement
 
-Status: agreed with the owner on 2026-12-15; principles confirmed by the owner on 2026-12-15. Working title. This document fixes the goal before
+Status: agreed with the owner on 2026-12-15; principles confirmed by the owner on 2026-12-15, principle 4 changed on 2026-12-18. Working title. This document fixes the goal before
 research, specs and plans. Specs and plans come later and may be several; each must trace back to this document, and a
 change of direction is made here first.
 
@@ -26,7 +26,7 @@ on GitHub, in five modes:
 | Long-running, resumable | A spec or plan that spans days, or waits for results before it continues               |
 | Scheduled               | Daily PR checks; later a morning brief from email and calendar                         |
 | Reactive                | A new PR gets a review; an alert gets a pre-analysis before the owner sits down        |
-| Dispatched              | A groomed plan is executed to a PR, then validated together with the owner and an agent |
+| Dispatched              | An approved plan is executed, validated by a second agent, merged and checked; the owner hears of the result |
 
 It is reachable from a laptop and a phone. The client does not matter (VS Code, a terminal, a web or mobile app,
 Discord, Signal); what matters is one clear view of every chat and every running job, their progress, their blockers,
@@ -43,11 +43,12 @@ and the approvals waiting for the owner.
 3. **Free inside, fenced at the edge.** Inside its sandbox an agent works without prompts: it runs commands, installs
    tools, builds. Safety comes from outside the agent: resource limits, network policy, scoped tokens and identities,
    read-only cluster access by default, and changes that leave only as commits, branches and PRs.
-4. **Approvals by risk, in one place.**
-   - Allowed without asking: commit, push a branch, open a PR, reply to review comments, cross-review.
-   - Merge by policy: low-risk changes that pass a written policy (for example app upgrades with green CI) may merge
-     automatically; everything else waits for the owner.
-   - Cluster: read-only by default; a mutation needs the owner's approval for that action.
+4. **The owner governs, agents carry out.** (Changed 2026-12-18; before: "Approvals by risk, in one place".)
+   - The owner approves specs, plans and the agents' rules.
+   - Within an approved plan, agents change, open PRs, validate, merge and check the result without asking.
+   - Work without an approved plan follows a written policy (for example app upgrades with green CI) or waits for the
+     owner.
+   - Outside git the cluster is read-only; a mutation there needs the owner's approval for that action.
    - Every approval sits in one inbox (and also in the session, if one is open) and shows what the agent wants to do,
      why, the diff or command, and its impact, so the decision is clear without digging.
 5. **One identity per role.** Pushing and approving are separate accounts, and the forge enforces the split (code-owner
@@ -74,8 +75,9 @@ and the approvals waiting for the owner.
 - **Idea to execution.** An idea is written down, groomed (upsides, downsides, improvements), turned into specs and
   plans that are groomed too, over as many days as needed, without lost context or expensive resumes. Then either
   executed together hands-on or dispatched.
-- **Dispatch and validate.** A groomed plan is dispatched, comes back as one or more PRs without babysitting, and is
-  validated by the owner with an agent checking compliance, security and sense.
+- **Dispatch and validate.** An approved plan is dispatched, carried out by one agent and checked by another for
+  compliance, security and sense, and comes back as a finished result without babysitting. The owner is asked only when
+  the plan has to change or something broke.
 - **Glance.** From a phone: what runs, what is blocked, what needs approval.
 - **Quiet neighbour.** No other cluster service is starved, and the platform needs little maintenance.
 
@@ -132,6 +134,8 @@ Not part of the platform:
 | 2026-12-18 | A Paseo pod gets its password from Bitwarden as the environment variable `PASEO_PASSWORD`, one password per pod and used nowhere else. The pod's agents can read it; that is accepted, because they already act as the owner of their daemon. |
 | 2026-12-18 | With the next version of the resume plugin, the agent platform gets its own container image, built on `dev-workstation`. Until then its parts (Paseo, the plugin, `agent-ntfy`, system-wide hooks) ship in `dev-workstation`, where they do nothing unless a pod uses them. |
 | 2026-12-18 | Agents may open PRs without asking for work in a plan the owner approved: its tasks, and the fixes they turn out to need. This replaces "no PR without the owner's word" of 2026-12-17 for such work. Merging and enabling auto-merge stay with the owner until the merge policy is decided ([spec](plans/merge-policy/spec.md), draft). |
+| 2026-12-18 | **The owner governs, agents carry out** (principle 4). The owner (`mmalyska`) approves specs and plans; `agent-rosie` does the work and opens the PRs; `rudi-the-brain` validates and merges them, and merges Renovate PRs or leaves them for the owner. The owner keeps, for now and enforced by GitHub: specs, plans and decisions; the agents' rules, workflows and merge settings; in home-ops the nodes, core apps and access control; creating secrets and deleting data. More may go to the agents later. See the [spec](plans/merge-policy/spec.md). |
+| 2026-12-18 | Paseo Hub is tested before the agents' merging is built. If it works, it starts `agent-rosie` and `rudi-the-brain` on GitHub events, and Hermes is removed once they have taken over its Renovate work, in one step and without a period side by side. |
 
 ## Private repositories
 
