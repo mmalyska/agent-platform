@@ -83,8 +83,8 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **T22:** create a Paseo password for the trial pod in the `cluster` Bitwarden project and give its secret
-  ID (never the value) to the session. See [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md), T22.
+- **T22:** merge the image update of `agent-workspaces` in home-ops when no Hermes task runs, then test the Paseo login and
+  the pushes. Steps in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md), "T22".
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).

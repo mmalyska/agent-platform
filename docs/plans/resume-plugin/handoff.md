@@ -5,7 +5,7 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 ## Where it stands
 
 Updated 2026-12-18, session 7. The trial pod runs Paseo, the plugin (required) and `agent-ntfy` from the image. Open:
-**T22**, on branch `feat/resume-plugin-t22`.
+**T22**, the image update and its checks; state on branch `docs/resume-plugin-t22-state`.
 
 - **Done:**
   - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
@@ -82,25 +82,29 @@ Then run `codex`, `/hooks`, and trust the changed hooks: until then Codex skips 
 
 | Part | Where | State |
 |---|---|---|
-| Hook files, quiet `agent-ntfy`, the decision for an image of its own in the next version | here, `feat/resume-plugin-t22` | Pushed, no PR |
-| Hooks installed in the image, Goss tests | containers, `feat/agent-ntfy-hooks` | Pushed, no PR; the image build has not run |
-| `PASEO_PASSWORD` from Bitwarden | home-ops | Not started: needs the ID of the owner's secret |
+| Hook files, quiet `agent-ntfy`, the decision for an image of its own in the next version | #29 | Merged |
+| Hooks installed in the image, Goss tests | containers#856 | Merged, with the test fix #857; published as `sha256:23c9aa4e…` |
+| `PASEO_PASSWORD` from Bitwarden | home-ops#6784, #6785, #6786 | Merged; in the pod's Secret since 12:28 UTC, used from the next pod start |
 
-Order:
+Left:
 
-1. Merge the agent-platform PR.
-2. In the containers branch, set `AGENT_PLATFORM_SHA` to the merged commit on `main`. It now names a commit of the work
-   branch (`7e0e31a`), which the squash merge replaces and which disappears with the branch. Then its PR and merge.
-3. The image update in home-ops, together with the password (one restart of the trial pod).
-4. In the trial pod, the owner removes the hooks from `~/.codex/hooks.json` (else Codex pushes twice) and, optionally, the
+1. ~~The image update of `agent-workspaces`~~: home-ops#6787, merged 13:02 UTC; all pods on the new image, the daemon runs
+   with the required plugin and password authentication.
+2. After the restart: the daemon runs, the login works with the new password, a push arrives from Claude Code and Codex.
+3. In the trial pod, the owner removes the hooks from `~/.codex/hooks.json` (else Codex pushes twice) and, optionally, the
    equal ones from `~/.claude/settings.json`.
+
+**Lesson:** a new secret for an existing workspace takes two PRs, first `allowedBwsRefs`, then `envRefs`. Both in one
+(#6784) left Argo CD in `ComparisonError`: its server-side diff is tested against the live allowlist. It is in the
+home-ops docs now.
 
 | Check (2026-12-18) | Result |
 |---|---|
 | `agent-ntfy`: no target (no output, no files), only one variable set (logged), both set (pushes) | PASS, with curl stubbed; shellcheck PASS |
 | Codex 0.166.0 reads `hooks/codex.json` | PASS: 2 hooks, no warnings; `untrusted` from a home directory, as expected |
-| The same hooks in `/etc/codex` are `managed` | NOT RUN: image test in the containers PR |
+| The same hooks in `/etc/codex` are `managed` | PASS: containers run 50291889210, both platforms, 117 checks each, 0 failed |
 | Claude Code runs the hooks from `managed-settings.d` | NOT RUN: needs a login, so a push in the trial pod has to show it |
+| The cluster reads the password | PASS: ExternalSecret `SecretSynced` with `PASEO_PASSWORD`; app Synced and Healthy; no pod restarted |
 
 ## T20: repository settings
 
