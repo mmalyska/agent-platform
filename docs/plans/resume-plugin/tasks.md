@@ -33,10 +33,11 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T19 Public-readiness audit of agent-platform
 - [x] H05 Make agent-platform public
 - [x] T20 New-repository requirements for agent-platform
-- [ ] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
+- [x] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 - [ ] T17 Trial pod from the image, plugin required (home-ops)
 - [ ] H04 Merge and verify T17
 - [ ] T18 Egress note
+- [ ] T22 A new agent pod without hand steps
 - [x] T21 Push rule in home-ops
 
 ## H01 — Paseo version in the trial pod
@@ -366,8 +367,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T16 — Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 
-- Status: review (2026-12-18). mmalyska/containers#855, CI green; waiting for the owner's merge. See "T16: image" in
-  [handoff.md](handoff.md).
+- Status: complete (2026-12-18, mmalyska/containers#855). See "T16: image" in [handoff.md](handoff.md).
 - Files: containers `apps/dev-workstation/{mise.toml or Dockerfile, ci/goss.yaml, README.md}` (D1 (a)).
 - Change: Paseo pinned with a Renovate comment; `agent-ntfy` at a fixed path; the plugin copied from the public
   agent-platform at a pinned commit or tag to `/opt/paseo-plugins/platform-resume` (root-owned), its dependencies
@@ -380,6 +380,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T17 — Trial pod from the image, plugin required (home-ops)
 
+- Status: in_progress (2026-12-18), home-ops branch `feat/agent-trial-image-paseo`. See "T17 and H04: trial pod" in
+  [handoff.md](handoff.md).
 - Files: `cluster/apps/ai/agent-workspaces/values.yaml` (daemon command uses the image's Paseo, plugin installed from
   `/opt/paseo-plugins/platform-resume`; `required: true` in the Paseo config), `docs/src/k8s/agent-workspaces.md` (trial section without hand steps).
 - Change: the daemon no longer waits for a hand-installed Paseo; a new home volume works without steps. The settings
@@ -415,6 +417,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T18 — Egress note
 
+- Status: in_progress (2026-12-18), in the T17 branch (home-ops `.plans/TODO.md`).
 - Files: home-ops `.plans/TODO.md` (or the Cilium egress plan, if its owner agrees).
 - Change: Paseo pods need `api.anthropic.com` (Claude Code and Paseo's usage source), `chatgpt.com` (Codex and Paseo's
   usage source) and the ntfy route; record it where the egress policy for AI workspaces will be written.
@@ -422,3 +425,31 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - Checks: home-ops prettier.
 - Done: PR merged.
 - Rollback: revert.
+
+## T22 — A new agent pod without hand steps
+
+- Status: planned (the owner's wish, 2026-12-18). Goal: add the pod in git, log in to Claude Code and Codex once, and
+  it runs. After T17 a new home volume still needs the Paseo password, the `agent-ntfy` hooks and Codex's trust in them.
+- Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (`envRefs`, `allowedBwsRefs`, the start script of the
+  `paseo` container), `docs/src/k8s/agent-workspaces.md`; containers `apps/dev-workstation/**` if the hooks ship in the
+  image; `scripts/hooks.md` here.
+- Change:
+  1. **Paseo password** (owner's decision, 2026-12-18): from Bitwarden, passed to the pod as `PASEO_PASSWORD` through
+     `envRefs`; the start script of T17 accepts it. Each pod has its own password, used nowhere else.
+     - Accepted trade-off: every process of the pod, the agents included, can read the plain password. Agents there
+       already control their own daemon, so it gives them little.
+     - Rejected: setting it by hand over SSH (only a hash in the pod, but a hand step per new home volume), and a secret
+       mounted only into the `paseo` container (more to build, and agents run in that container and could read it).
+     - The owner creates the secret in the `cluster` Bitwarden project. With the variable set, Paseo refuses
+       `paseo daemon set-password`: the password is changed in Bitwarden, followed by a pod restart.
+  2. **Hooks.** The hooks of `scripts/hooks.md` are in place on a new volume: written at pod start only when they are
+     missing, or shipped in the image as system-wide settings. An existing file is not changed (decision 2026-12-16).
+  3. **Codex trust.** Check in the Codex documentation and source whether centrally managed hooks run without the
+     question in `/hooks`. If not, trusting them stays a hand step and is documented.
+- Not in scope: the logins of Claude Code and Codex (the owner's subscriptions, in a browser; kept on the backed-up home
+  volume), and the one-time move of the trial pod (H04).
+- Dependencies: H04 (Paseo runs from the image), and the owner's Bitwarden secret for the password.
+- Checks: those of T17; the start script with stubs for a new volume and for existing hook files; then a pod with an
+  empty home volume (the owner's step).
+- Done: on an empty home volume only the two logins are left, plus Codex's trust if it cannot be automated.
+- Rollback: revert the PRs. The password then comes from Paseo's config again (`paseo daemon set-password`).

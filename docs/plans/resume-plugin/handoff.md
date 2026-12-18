@@ -4,8 +4,8 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-Updated 2026-12-18, session 7. T20 is complete. In progress: **T16**, pushed on the containers branch
-`feat/resume-plugin-image` as mmalyska/containers#855: CI is green on both platforms, waiting for the owner's merge.
+Updated 2026-12-18, session 7. T20 and T16 are complete. In progress: **T17** with T18, on the home-ops branch
+`feat/agent-trial-image-paseo`.
 
 - **Done:**
   - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
@@ -14,12 +14,11 @@ Updated 2026-12-18, session 7. T20 is complete. In progress: **T16**, pushed on 
   - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
   - H05: the repository is public, MIT.
 - **Next:**
-  - **T16:** the owner merges mmalyska/containers#855; check that the image is published. Details in "T16: image"
-    below.
-  - Then **T17** (home-ops: the trial pod's daemon from the image, plugin required, docs without hand steps), **H04**
-    (the owner merges and verifies), and **T18** (egress note, any time).
-- **The owner's next small step:** `git -C /workspaces/agent-platform pull && paseo plugin reload platform-resume` in
-  the trial pod, for the decision logging from #22.
+  - **T17:** the branch holds the published image (`sha256:96373ee9…`). Left: the PR (owner's word) and the owner's merge,
+    which restarts the trial pod and both Hermes workspaces.
+  - **H04:** the owner's steps in "T17 and H04: trial pod" below.
+  - **T22**, after H04: a new agent pod without hand steps. The Paseo password comes from Bitwarden as `PASEO_PASSWORD`
+    (decided 2026-12-18); the owner creates the secret. Details in [tasks.md](tasks.md), T22.
 - **Open checks for a later limit stop:**
   - the fresh-agent path (a stop more than 55 minutes old at the reset);
   - a Codex agent;
@@ -50,9 +49,34 @@ Checked in the source of Paseo 0.21.5 and its packages:
 | Fetching the plugin and `agent-ntfy` by commit | PASS (in a scratch directory) |
 | Image build and Goss on amd64 and arm64 | PASS: containers run 50283264013, 114 checks on each platform, 0 failed. One of them starts a Paseo daemon with the plugin required from its read-only directory: `platform-resume` is `running` |
 
-For T17: hooks point to `/usr/local/bin/agent-ntfy` (change [hooks.md](../../../scripts/hooks.md) too; Codex must trust
-the changed hook again), and the Paseo on the trial pod's home volume (`~/.local`) must be removed, or it may shadow the
-image's.
+## T17 and H04: trial pod
+
+What the home-ops branch does: the container `paseo` runs `/usr/local/bin/paseo`. On a new home volume it writes a
+config that requires the plugin and resumes agents after a restart. It waits until a password is set, because Paseo has no
+authentication without one. It never changes an existing config, but the start push says when the plugin entry differs.
+
+| Check (2026-12-18) | Result |
+|---|---|
+| `task lint:manifests -- agent-workspaces`, chart test, prettier, yamllint, shellcheck of the start script | PASS |
+| Start script with stubs: new volume, second start, existing config with the old plugin path | PASS |
+| In the pod | NOT RUN: H04 |
+
+**H04, after the merge and the pod restart,** over SSH in the trial pod (the first start push says that the config does
+not require the image's plugin, which is expected):
+
+```sh
+paseo=/usr/local/bin/paseo
+$paseo plugin remove platform-resume        # the copy from the git checkout; its jobs and history stay
+$paseo plugin install /opt/paseo-plugins/platform-resume
+$paseo plugin require platform-resume
+npm uninstall -g @getpaseo/cli              # the old Paseo in ~/.local, else it wins in an SSH session
+sed -i 's#/home/vscode/.local/bin/agent-ntfy#/usr/local/bin/agent-ntfy#g' ~/.claude/settings.json ~/.codex/hooks.json
+rm ~/.local/bin/agent-ntfy
+hash -r; command -v paseo                   # /usr/local/bin/paseo
+paseo plugin ls                             # platform-resume: running, required
+```
+
+Then run `codex`, `/hooks`, and trust the changed hooks: until then Codex skips them silently.
 
 ## T20: repository settings
 
