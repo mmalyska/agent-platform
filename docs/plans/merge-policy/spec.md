@@ -141,10 +141,12 @@ Each stage ends with a result the owner can look at. The next one starts only if
 |---|---|---|
 | 1. Hub trial | A self-hosted Hub in the cluster, a GitHub App, a public HTTPS route for GitHub's webhooks only, and one scratch repository. A PR by rosie starts rudi; a comment by rudi starts rosie again | The round runs without a person, strangers' events start nothing, and it survives a restart of Hub and of the pod |
 | 2. Accounts and paths | Pods for rosie and rudi, dev-workspace off the owner's token, `CODEOWNERS` with the owner's paths | A test PR shows that GitHub blocks rudi on the owner's paths |
-| 3. "Would merge" | rudi validates real PRs and reports, the owner merges | 10 reports in a row the owner agrees with |
-| 4. Merging | First repositories that do not deploy, then home-ops | The success criteria hold for 30 days |
-| 5. Renovate | Hub starts rudi on each Renovate PR instead of once a day; the Hermes policy moves over. Both run side by side for two weeks, only Hermes merging | The verdicts agree, or rudi's are better |
-| 6. Without Hermes | Hermes is removed from the cluster | Nothing it did is missing |
+| 3. Merging switched off | Everything runs as later, only the last step is missing: rudi validates real PRs and reports "would merge" or what is wrong, and the owner merges. Two or three PRs with planted mistakes are among them | rudi stops the planted mistakes, and the owner says yes. No fixed number or time |
+| 4. Merging | One setting turns it on, per repository: first those that do not deploy, then the home-ops workspaces and apps without data, then further namespaces on the owner's word | The success criteria hold for 30 days |
+| 5. Renovate, without Hermes | Hub starts rudi on each Renovate PR. rudi takes over in one step: Hermes' Renovate jobs are paused the same day, without a period side by side (owner, 2026-12-18) | rudi has handled a week of Renovate PRs; then Hermes is removed from the cluster |
+
+Stage 5 does not wait for the 30 days of stage 4, only for its start. Until Hermes is removed, it is the way back: pause rudi's
+trigger and resume the Hermes jobs. Never both at once, since both merge as the same account.
 
 **If Hub fails the trial,** a schedule in Paseo starts both agents every few minutes instead. The agents
 react later, and Hermes can still be replaced. Paseo's cron schedules were tried once
@@ -160,7 +162,10 @@ kanban board: PRs and the plan files. Its long-term memory is not carried over, 
 
 - 2026-12-18: the changes of `idea.md` above, and the list "What stays with the owner", for now; more control for the agents
   may follow.
-- 2026-12-18: Paseo Hub is tested first, because with it in place Hermes can be removed.
+- 2026-12-18: Paseo Hub is tested first, because with it in place Hermes can be removed. Its webhook path may be public, as
+  for Argo CD.
+- 2026-12-18: rudi replaces Hermes for Renovate in one step, without an evaluation period.
+- 2026-12-18: in home-ops, merging begins with the workspaces and apps without data; more namespaces are added later.
 - 2026-12-18: the owner governs by approving specs and plans. rosie and rudi do the work: changes, PRs, validation,
   merging, and Renovate PRs, which they merge or leave for the owner's decision.
 - 2026-12-15: pushing and approving are separate accounts, enforced by GitHub (principle 5). Agents do not change their own
@@ -172,8 +177,6 @@ kanban board: PRs and the plan files. Its long-term memory is not carried over, 
 - Restarts and cluster changes belong to a plan when it names them.
 - A secret may be *used* by a plan that names it; creating it stays with the owner.
 - The stages above, in detail.
-- In home-ops, stage 4 begins with the workspaces and apps without data. Databases, storage and networking follow after a
-  few good weeks. (Not discussed in detail with the owner; the plan asks again before stage 4.)
 
 ## Alternatives considered
 
@@ -188,8 +191,12 @@ kanban board: PRs and the plan files. Its long-term memory is not carried over, 
 
 - **Hub is young** (first commit in August 2026, no advisories yet) and can start agents that may merge. Mitigation:
   self-hosted, pinned, read before it is raised; `hub.execute` only on the two pods; every trigger names its authors.
-- **Hub needs a public address,** the first part of the platform that the internet can reach. Mitigation: only the webhook
-  path is routed, GitHub signs each request, and the interface stays on the LAN.
+- **Hub needs a public address,** the first part of the agent platform that the internet can reach. Mitigation: the
+  pattern that Argo CD's webhook already uses in home-ops (`docs/src/k8s/argocd-webhook.md`): only the webhook path is
+  routed, GitHub signs each request, a firewall rule admits only GitHub's addresses, and the interface stays on the LAN.
+- **Renovate moves without a comparison.** A wrong verdict by rudi is found after the merge instead of before. Mitigation: the
+  written policy and its denylist move over unchanged, rudi has merged agents' PRs before, the watch and the revert apply,
+  and Hermes stays paused, not deleted, for the first week.
 - **A plan is approved without being read closely,** and now it carries more weight. Mitigation: the scope block is short and
   comes first; it names restarts, secrets and the way back.
 - **rosie is misled by text it reads, and rudi follows.** Both are models. Mitigation: separate sessions and providers, the
