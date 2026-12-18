@@ -262,8 +262,11 @@ since the trial pod lacks what sessions in dev-workspace rely on:
 - an editor view of the files, where Paseo's own is not enough;
 - memory for interactive chats beside an orchestrator and its sub-agents.
 
-To settle there: whether one pod serves both or interactive work gets its own, and whether dev-workspace is then removed or
-stays as a way in when Paseo is down.
+**dev-workspace is then removed** (your decision of 2026-12-18): when Paseo is down, you use the local devcontainer on your
+laptop, which has the same image. Before that, the plan has to replace what only dev-workspace does today: it is the jump
+host for SSH to the agent pods, and its volumes may hold work that was never pushed.
+
+To settle there: whether one pod serves both or interactive work gets its own.
 
 R14 already tries two questions of stage 2 in the scratch repository, since it costs nothing there.
 
