@@ -85,6 +85,59 @@ and the approvals waiting for the owner.
 - **Glance.** From a phone: what runs, what is blocked, what needs approval.
 - **Quiet neighbour.** No other cluster service is starved, and the platform needs little maintenance.
 
+## Target setup
+
+What the platform looks like when the [governance and merge policy](plans/merge-policy/spec.md) is built and interactive work
+has moved to Paseo (2026-12-18). Everything in the cluster is a pod on the existing nodes.
+
+```text
+ OWNER'S DEVICES (home network; VPN when away)
+ ┌──────────────────────────┐   ┌──────────────────┐
+ │ Laptop                   │   │ Phone            │
+ │ Paseo, browser           │   │ Paseo, ntfy      │
+ │ local devcontainer       │   └──┬────────────▲──┘
+ │ (the owner's token)      │      │            │ pushes
+ └──┬────────────────────┬──┘      │            │
+    │ chats              │ Hub's   │ chats      │
+    │                    │ web UI  │            │
+ ═══╪════════════════════╪═════════╪════════════╪═══ CLUSTER
+    ▼                    │         │            │
+ ┌──────────────────┐ ◄──┼─────────┘      ┌─────┴─────┐
+ │ rosie pod        │    │                │ ntfy      │
+ │ Paseo daemon     ├────┼───────────────►│           │
+ │ chats, plans     │    │                └─────▲─────┘
+ │ + sub-agents     │    ▼                      │
+ └──┬───────────────┘ ┌───────────┐   ┌─────────┴────────┐
+    │                 │ Paseo Hub │◄──┤ rudi pod         │
+    │                 │ triggers  ├──►│ Paseo daemon     │
+    │                 └─────▲─────┘   │ reviews only     │
+    │                       │         └─────────┬────────┘
+ ═══╪═══════════════════════╪═══════════════════╪═══ INTERNET
+    │ branches, PRs,        │ signed events     │ reviews,
+    │ merges                │ via Cloudflare    │ approvals
+    ▼                       │                   ▼
+ ┌──────────────────────────┴───────────────────────────┐
+ │ GitHub                                               │
+ └──────────────────────────────────────────────────────┘
+```
+
+| Part | What it does | GitHub account | State on 2026-12-18 |
+|---|---|---|---|
+| Laptop devcontainer | The owner's own PRs; the fallback when Paseo is down | `mmalyska` | Exists |
+| rosie pod | The owner's chats, the orchestrator of a plan and its sub-agents | `agent-rosie` | Exists as the trial pod |
+| rudi pod | Reviews PRs; merges Renovate PRs | `rudi-the-brain` | Planned |
+| Paseo Hub | Turns GitHub events into reviews by rudi | A GitHub App of its own | Planned |
+| ntfy | Pushes to the phone | None | Exists |
+| dev-workspace | Interactive sessions until they move to Paseo | `agent-rosie` (planned; today `mmalyska`) | Removed after the move |
+| Hermes and its two workspaces | Renovate until rudi takes over | Both agent accounts | Removed at the end |
+
+- **Interactive work:** the owner connects Paseo on the laptop or phone to the daemon in the rosie pod. Chats go on when the
+  laptop is closed. Agents there act as rosie. Whether chats and plans share one pod for good is still open.
+- **From the internet,** only GitHub reaches Hub, on one webhook path. Hub's web UI and both daemons stay on the home network.
+- **Hub and rudi are connected, Hub and rosie are not.** The rudi pod opens the connection, and Hub starts reviews through
+  it. rosie and rudi work together only through PRs.
+- **Claude and Codex** are called by the CLIs in both pods, with the owner's subscriptions.
+
 ## Scope
 
 In the first version:
