@@ -1,0 +1,35 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>mmalyska/renovate-config"],
+  "timezone": "CET",
+  "gitAuthor": "bendo-bot <126472327+bendo-bot[bot]@users.noreply.github.com>",
+  "reviewers": ["mmalyska"],
+  "packageRules": [
+    {
+      "description": "Wait 3 days before npm updates",
+      "matchManagers": ["npm"],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Paseo's version is raised on purpose, after reading its advisories (docs/idea.md, 2026-12-16): a PR opens only when it is ticked in the dashboard",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["/^@getpaseo\\//"],
+      "groupName": "paseo plugin sdk",
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": ["Keep this in step with the Paseo version the daemon runs, and set `zod` to the exact peer version of the new `@getpaseo/plugin`."]
+    },
+    {
+      "description": "zod is pinned to the exact peer version of @getpaseo/plugin and moves with it",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["zod"],
+      "enabled": false
+    },
+    {
+      "description": "Node types stay on the lowest Node major the plugins support (engines.node)",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}

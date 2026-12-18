@@ -1,10 +1,8 @@
 name: plugin-check
 
 on:
+  # No path filter: the job is a required status check, and a filtered-out workflow would block the PR forever.
   pull_request:
-    paths:
-      - "plugins/**"
-      - ".github/workflows/plugin-check.yaml"
   push:
     branches: [main]
     paths:

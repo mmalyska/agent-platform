@@ -1,10 +1,11 @@
 # Handoff: resume plugin build
 
-State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-17, session 6.
+State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-18, session 7.
 
 ## Where it stands
 
-Updated 2026-12-17, end of session 6. Nothing is in flight: every branch is merged, no worktree is open.
+Updated 2026-12-18, session 7. In progress: **T20** on branch `chore/resume-plugin-repo-requirements`. Its files are
+done; the repository settings wait for the owner (next section). The owner chose T20 before T16.
 
 - **Done:**
   - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
@@ -12,13 +13,8 @@ Updated 2026-12-17, end of session 6. Nothing is in flight: every branch is merg
   - T19 and T21: the audit; home-ops' push rule.
   - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
   - H05: the repository is public, MIT.
-- **Next, the owner picks the order** (neither blocks the other):
-  - **T20:** new-repository requirements for agent-platform, now public:
-    - files in a PR: `.github/CODEOWNERS`, `triage-label.yaml`, `renovate.json5`, `scheduled-renovate.yaml`, and the
-      `AGENTS.md` note that still says "private on GitHub Free";
-    - repository settings, the owner's or on their word: the default-branch ruleset (PR, one approval, code owners,
-      latest push, `plugin-check` required) and the three `triage/*` labels;
-    - secrets, the owner's: `BOT_APP_CLIENT_ID` and `BOT_APP_PRIVATE_KEY`, and installing the Renovate app.
+- **Next:**
+  - **T20:** the owner's settings below, then the merge, then the checks at the end of that section.
   - **T16:** containers `apps/dev-workstation`:
     - Paseo pinned with a Renovate comment;
     - `agent-ntfy` at a fixed path;
@@ -37,6 +33,69 @@ Updated 2026-12-17, end of session 6. Nothing is in flight: every branch is merg
   - a gate cancelling;
   - the snapshot's `model` value after `provider/`;
   - hooks arriving soon after a daemon restart.
+
+## T20: repository settings (the owner's)
+
+Do steps 1 to 4 **before merging** the T20 PR: the merge starts Renovate, which fails without the app and secrets.
+
+1. **Collaborator:** invite `rudi-the-brain` with write access, and accept the invitation from that account. Only
+   `mmalyska` and `agent-rosie` have access today, and GitHub ignores a code owner without write access.
+2. **Renovate app:** install `bendo-bot` on the repository.
+3. **Secrets:** each command prompts for the value or reads the key file.
+
+   ```sh
+   gh secret set BOT_APP_CLIENT_ID --repo mmalyska/agent-platform
+   gh secret set BOT_APP_PRIVATE_KEY --repo mmalyska/agent-platform < <path to the app's private key>
+   ```
+
+4. **Labels:**
+
+   ```sh
+   gh label create triage/needed --repo mmalyska/agent-platform --color fbca04 --description "Not checked, or the diff changed"
+   gh label create triage/clean --repo mmalyska/agent-platform --color 0e8a16 --description "Passed every gate"
+   gh label create triage/owner --repo mmalyska/agent-platform --color d93f0b --description "Waiting for the owner"
+   ```
+
+5. **Dependabot:** turn off security updates (Settings, Advanced Security); keep the alerts on, Renovate reads them.
+   Two of its runs failed on 2026-12-17 (`semver` and `i18next` in `plugins/platform-resume`).
+6. **Ruleset, after merging the T20 PR.** Until then a PR that touches no plugin would wait forever for the check. It is
+   the `hermes-protection` ruleset of the sibling repositories plus the required check, with rebase as the only merge
+   method, as in the repository's settings. `5` is the admin role (the only bypass), `15368` is GitHub Actions.
+
+   ```sh
+   gh api --method POST repos/mmalyska/agent-platform/rulesets --input - <<'EOF'
+   {
+     "name": "hermes-protection",
+     "target": "branch",
+     "enforcement": "active",
+     "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+     "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }],
+     "rules": [
+       { "type": "deletion" },
+       { "type": "non_fast_forward" },
+       { "type": "pull_request", "parameters": {
+         "required_approving_review_count": 1,
+         "require_code_owner_review": true,
+         "require_last_push_approval": true,
+         "dismiss_stale_reviews_on_push": true,
+         "required_review_thread_resolution": false,
+         "allowed_merge_methods": ["rebase"] } },
+       { "type": "required_status_checks", "parameters": {
+         "strict_required_status_checks_policy": false,
+         "required_status_checks": [
+           { "context": "Typecheck and test (platform-resume)", "integration_id": 15368 }] } }
+     ]
+   }
+   EOF
+   ```
+
+   A new plugin in the `plugin-check` matrix needs its own entry in `required_status_checks`.
+
+File checks (2026-12-18): `renovate-config-validator --strict --no-global` (Renovate 45.41.4) PASS; the workflows and
+the ruleset JSON parse PASS; `gitleaks dir` PASS; creating the ruleset and a Renovate run NOT RUN (owner's settings).
+
+Checks afterwards (read-only): `gh api repos/mmalyska/agent-platform/rules/branches/main` lists the four rules;
+`gh run list --workflow scheduled-renovate.yaml` shows a green run and the Renovate Dashboard issue exists.
 
 ## Trial results (H03, 2026-12-17)
 

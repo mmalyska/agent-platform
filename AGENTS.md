@@ -29,7 +29,6 @@ idea, research, specs and plans, and later the platform's own code (for example 
 - After a PR is merged: remove its worktree and branch, `git pull --ff-only` on `main`.
 - Record decisions in `docs/idea.md` (Decisions table) only after the owner agrees. Research proposes, `idea.md`
   decides; a spec records the decisions for its own work.
-- The repository is private on GitHub Free, so `main` has no branch protection. It may become public: keep secrets,
-  private hostnames and Bitwarden IDs out of it.
+- The repository is public: never commit secrets, private hostnames, private repository names or Bitwarden IDs.
 - Do not install or run Paseo or other agent servers in dev-workspace (3 GiB memory limit); trials belong in the trial
   pod and are the owner's steps.
