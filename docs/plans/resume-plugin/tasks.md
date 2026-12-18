@@ -443,14 +443,20 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
        mounted only into the `paseo` container (more to build, and agents run in that container and could read it).
      - The owner creates the secret in the `cluster` Bitwarden project. With the variable set, Paseo refuses
        `paseo daemon set-password`: the password is changed in Bitwarden, followed by a pod restart.
-  2. **Hooks.** The hooks of `scripts/hooks.md` are in place on a new volume: written at pod start only when they are
-     missing, or shipped in the image as system-wide settings. An existing file is not changed (decision 2026-12-16).
-  3. **Codex trust.** Check in the Codex documentation and source whether centrally managed hooks run without the
-     question in `/hooks`. If not, trusting them stays a hand step and is documented.
+  2. **Hooks, without a trust question** (researched 2026-12-18): ship them in the image as system-wide, managed hooks.
+     They are root-owned, apply on every home volume, and add to the user's own hooks.
+     - Claude Code: `/etc/claude-code/managed-settings.d/*.json`. Managed hooks merge with the user's, and the same
+       command in both runs once (docs: settings, hooks, managed settings). The docs name no approval prompt for them.
+     - Codex 0.166.0: hooks of the system layer in `/etc/codex` count as managed, and managed hooks are not checked for
+       trust (`codex-rs/hooks/src/engine/discovery.rs`: `hook_metadata_for_config_layer_source`, `hook_trust_status`).
+       Read in the source, not tried: the image test or the trial pod has to show it.
+     - `agent-ntfy` must stay quiet where `NTFY_URL` is not set (dev-workspace, Hermes): today it exits without a push but
+       writes a log line per event.
+     - In the trial pod, remove the hooks from `~/.codex/hooks.json` afterwards, or Codex may push twice.
 - Not in scope: the logins of Claude Code and Codex (the owner's subscriptions, in a browser; kept on the backed-up home
   volume), and the one-time move of the trial pod (H04).
 - Dependencies: H04 (Paseo runs from the image), and the owner's Bitwarden secret for the password.
 - Checks: those of T17; the start script with stubs for a new volume and for existing hook files; then a pod with an
   empty home volume (the owner's step).
-- Done: on an empty home volume only the two logins are left, plus Codex's trust if it cannot be automated.
+- Done: on an empty home volume only the two logins are left.
 - Rollback: revert the PRs. The password then comes from Paseo's config again (`paseo daemon set-password`).
