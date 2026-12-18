@@ -33,7 +33,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T19 Public-readiness audit of agent-platform
 - [x] H05 Make agent-platform public
 - [x] T20 New-repository requirements for agent-platform
-- [ ] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
+- [x] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 - [ ] T17 Trial pod from the image, plugin required (home-ops)
 - [ ] H04 Merge and verify T17
 - [ ] T18 Egress note
@@ -366,8 +366,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T16 — Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
 
-- Status: review (2026-12-18). mmalyska/containers#855, CI green; waiting for the owner's merge. See "T16: image" in
-  [handoff.md](handoff.md).
+- Status: complete (2026-12-18, mmalyska/containers#855). See "T16: image" in [handoff.md](handoff.md).
 - Files: containers `apps/dev-workstation/{mise.toml or Dockerfile, ci/goss.yaml, README.md}` (D1 (a)).
 - Change: Paseo pinned with a Renovate comment; `agent-ntfy` at a fixed path; the plugin copied from the public
   agent-platform at a pinned commit or tag to `/opt/paseo-plugins/platform-resume` (root-owned), its dependencies
@@ -380,6 +379,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T17 — Trial pod from the image, plugin required (home-ops)
 
+- Status: in_progress (2026-12-18), home-ops branch `feat/agent-trial-image-paseo`. See "T17 and H04: trial pod" in
+  [handoff.md](handoff.md).
 - Files: `cluster/apps/ai/agent-workspaces/values.yaml` (daemon command uses the image's Paseo, plugin installed from
   `/opt/paseo-plugins/platform-resume`; `required: true` in the Paseo config), `docs/src/k8s/agent-workspaces.md` (trial section without hand steps).
 - Change: the daemon no longer waits for a hand-installed Paseo; a new home volume works without steps. The settings
@@ -415,6 +416,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T18 — Egress note
 
+- Status: in_progress (2026-12-18), in the T17 branch (home-ops `.plans/TODO.md`).
 - Files: home-ops `.plans/TODO.md` (or the Cilium egress plan, if its owner agrees).
 - Change: Paseo pods need `api.anthropic.com` (Claude Code and Paseo's usage source), `chatgpt.com` (Codex and Paseo's
   usage source) and the ntfy route; record it where the egress policy for AI workspaces will be written.

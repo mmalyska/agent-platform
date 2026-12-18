@@ -1,7 +1,7 @@
 # Hook configuration for agent-ntfy
 
-Install [agent-ntfy](agent-ntfy) as `~/.local/bin/agent-ntfy` (executable). Hook commands use the absolute path:
-Codex does not expand `~` in a hook command.
+The `dev-workstation` image has [agent-ntfy](agent-ntfy) at `/usr/local/bin/agent-ntfy`. Elsewhere, install it there or
+change the path below. Hook commands use the absolute path: Codex does not expand `~` in a hook command.
 
 ## Claude Code (`~/.claude/settings.json`)
 
@@ -11,10 +11,10 @@ Codex does not expand `~` in a hook command.
     "Notification": [
       {
         "matcher": "permission_prompt|elicitation_dialog|agent_needs_input",
-        "hooks": [{ "type": "command", "command": "/home/vscode/.local/bin/agent-ntfy claude" }]
+        "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy claude" }]
       }
     ],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "/home/vscode/.local/bin/agent-ntfy claude" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy claude" }] }]
   }
 }
 ```
@@ -27,9 +27,9 @@ Codex does not expand `~` in a hook command.
 {
   "hooks": {
     "PermissionRequest": [
-      { "hooks": [{ "type": "command", "command": "/home/vscode/.local/bin/agent-ntfy codex", "timeout": 10 }] }
+      { "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy codex", "timeout": 10 }] }
     ],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "/home/vscode/.local/bin/agent-ntfy codex", "timeout": 10 }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "/usr/local/bin/agent-ntfy codex", "timeout": 10 }] }]
   }
 }
 ```
