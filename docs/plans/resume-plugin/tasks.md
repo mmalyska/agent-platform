@@ -429,7 +429,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T22 — A new agent pod without hand steps
 
-- Status: planned (the owner's wish, 2026-12-18). Goal: add the pod in git, log in to Claude Code and Codex once, and
+- Status: in_progress (2026-12-18). The hooks are written, the password waits for the owner's secret; see "T22" in
+  [handoff.md](handoff.md). Goal: add the pod in git, log in to Claude Code and Codex once, and
   it runs. After T17 a new home volume still needs the Paseo password, the `agent-ntfy` hooks and Codex's trust in them.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (`envRefs`, `allowedBwsRefs`, the start script of the
   `paseo` container), `docs/src/k8s/agent-workspaces.md`; containers `apps/dev-workstation/**` if the hooks ship in the
@@ -449,9 +450,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
        command in both runs once (docs: settings, hooks, managed settings). The docs name no approval prompt for them.
      - Codex 0.166.0: hooks of the system layer in `/etc/codex` count as managed, and managed hooks are not checked for
        trust (`codex-rs/hooks/src/engine/discovery.rs`: `hook_metadata_for_config_layer_source`, `hook_trust_status`).
-       Read in the source, not tried: the image test or the trial pod has to show it.
-     - `agent-ntfy` must stay quiet where `NTFY_URL` is not set (dev-workspace, Hermes): today it exits without a push but
-       writes a log line per event.
+       The image test asks Codex itself (`codex app-server`, `hooks/list`) for the status `managed`.
+     - `agent-ntfy` does nothing, not even a log line, where no push target is set (dev-workspace, Hermes).
      - In the trial pod, remove the hooks from `~/.codex/hooks.json` afterwards, or Codex may push twice.
 - Not in scope: the logins of Claude Code and Codex (the owner's subscriptions, in a browser; kept on the backed-up home
   volume), and the one-time move of the trial pod (H04).

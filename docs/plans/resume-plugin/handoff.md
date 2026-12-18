@@ -78,6 +78,30 @@ paseo plugin ls                             # platform-resume: running, required
 
 Then run `codex`, `/hooks`, and trust the changed hooks: until then Codex skips them silently.
 
+## T22: a new agent pod without hand steps
+
+| Part | Where | State |
+|---|---|---|
+| Hook files, quiet `agent-ntfy`, the decision for an image of its own in the next version | here, `feat/resume-plugin-t22` | Pushed, no PR |
+| Hooks installed in the image, Goss tests | containers, `feat/agent-ntfy-hooks` | Pushed, no PR; the image build has not run |
+| `PASEO_PASSWORD` from Bitwarden | home-ops | Not started: needs the ID of the owner's secret |
+
+Order:
+
+1. Merge the agent-platform PR.
+2. In the containers branch, set `AGENT_PLATFORM_SHA` to the merged commit on `main`. It now names a commit of the work
+   branch (`7e0e31a`), which the squash merge replaces and which disappears with the branch. Then its PR and merge.
+3. The image update in home-ops, together with the password (one restart of the trial pod).
+4. In the trial pod, the owner removes the hooks from `~/.codex/hooks.json` (else Codex pushes twice) and, optionally, the
+   equal ones from `~/.claude/settings.json`.
+
+| Check (2026-12-18) | Result |
+|---|---|
+| `agent-ntfy`: no target (no output, no files), only one variable set (logged), both set (pushes) | PASS, with curl stubbed; shellcheck PASS |
+| Codex 0.166.0 reads `hooks/codex.json` | PASS: 2 hooks, no warnings; `untrusted` from a home directory, as expected |
+| The same hooks in `/etc/codex` are `managed` | NOT RUN: image test in the containers PR |
+| Claude Code runs the hooks from `managed-settings.d` | NOT RUN: needs a login, so a push in the trial pod has to show it |
+
 ## T20: repository settings
 
 Complete on 2026-12-18:
