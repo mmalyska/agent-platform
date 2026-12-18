@@ -351,8 +351,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T20 — New-repository requirements for agent-platform
 
-- Status: in_progress (2026-12-18). Files done; the repository settings are the owner's, see "T20: repository
-  settings" in [handoff.md](handoff.md).
+- Status: in_progress (2026-12-18). Files and settings done; the ruleset and the first Renovate run follow the
+  merge, see "T20: repository settings" in [handoff.md](handoff.md).
 - Files: `.github/CODEOWNERS`, `.github/workflows/triage-label.yaml`, `.github/renovate.json5`,
   `.github/workflows/scheduled-renovate.yaml`, `.github/workflows/plugin-check.yaml` (no path filter on PRs, so it can
   be a required check), `AGENTS.md` (no longer "private on GitHub Free").
