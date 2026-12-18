@@ -10,7 +10,7 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **the first piece is done; the merge policy is next.** Our own Paseo plugin for auto resume and continuity
+Phase: **the first piece is done; stage 1 of the merge policy is approved and starts next** ([handoff](plans/merge-policy/handoff.md)). Our own Paseo plugin for auto resume and continuity
 (`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
 the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
 owner approves specs and plans; an orchestrator as `agent-rosie` carries them out and merges what `rudi-the-brain` approved.
@@ -86,9 +86,11 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The merge policy, stage 1 (orchestrator and Hub trial):** the [plan](plans/merge-policy/plan.md) is approved by merging its
-  PR. Then in [tasks.md](plans/merge-policy/tasks.md): H01 (dev-workspace gets rosie's token, with the PR of T01), H02
-  (secrets, GitHub App) and H03 (scratch repository).
+- **The merge policy, stage 1:** H01 (rosie's token for dev-workspace, after the PR of T01 is open), H02 (secrets and GitHub
+  App) and H03 (scratch repository) in [tasks.md](plans/merge-policy/tasks.md).
+- **home-ops #6788** (image of dev-workspace) stays open until H01, since merging it restarts dev-workspace.
+- **Rulesets:** nine older repositories still call theirs `hermes-protection`. Rename to `default-branch-protection` and turn on
+  signed commits and squash-only on the website. The unused GitHub App `rudi-the-brain` can be deleted.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).
@@ -97,10 +99,10 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Start of the next session
 
-1. Read [plans/merge-policy/plan.md](plans/merge-policy/plan.md) and [tasks.md](plans/merge-policy/tasks.md). Once the plan is
-   on `main`, continue with the first open task; T01 and T02 need nothing from the owner.
+1. Read [plans/merge-policy/handoff.md](plans/merge-policy/handoff.md). The plan is approved; begin with T01 (dotfiles) and T02
+   (home-ops), which need nothing from the owner.
 2. Work on it on branches `<type>/merge-policy-<suffix>`. Push your own
-   branch at milestones. PRs need no question once the plan is approved (`AGENTS.md`).
+   branch at milestones. Its PRs need no question (`AGENTS.md`).
 3. If a usage limit stops an agent, look at "Open checks" in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md).
 4. Read a repository's `AGENTS.md` before touching it. containers, dotfiles and claude-plugins now have one. Do not
    install or run Paseo in dev-workspace (3 GiB limit); trial steps are the owner's, over SSH.
