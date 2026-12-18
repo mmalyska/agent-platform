@@ -4,8 +4,8 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-Updated 2026-12-18, session 7. T20 and T16 are complete. In progress: **T17** with T18, on the home-ops branch
-`feat/agent-trial-image-paseo`.
+Updated 2026-12-18, session 7. The trial pod runs Paseo, the plugin (required) and `agent-ntfy` from the image. Open:
+**T22**, on branch `feat/resume-plugin-t22`.
 
 - **Done:**
   - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
@@ -14,10 +14,7 @@ Updated 2026-12-18, session 7. T20 and T16 are complete. In progress: **T17** wi
   - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
   - H05: the repository is public, MIT.
 - **Next:**
-  - **T17:** the branch holds the published image (`sha256:96373ee9…`). Left: the PR (owner's word) and the owner's merge,
-    which restarts the trial pod and both Hermes workspaces.
-  - **H04:** the owner's steps in "T17 and H04: trial pod" below.
-  - **T22**, after H04: a new agent pod without hand steps. The Paseo password comes from Bitwarden as `PASEO_PASSWORD`
+  - **T22:** a new agent pod without hand steps. The Paseo password comes from Bitwarden as `PASEO_PASSWORD`
     (decided 2026-12-18); the owner creates the secret. Details in [tasks.md](tasks.md), T22.
 - **Open checks for a later limit stop:**
   - the fresh-agent path (a stop more than 55 minutes old at the reset);
@@ -59,7 +56,10 @@ authentication without one. It never changes an existing config, but the start p
 |---|---|
 | `task lint:manifests -- agent-workspaces`, chart test, prettier, yamllint, shellcheck of the start script | PASS |
 | Start script with stubs: new volume, second start, existing config with the old plugin path | PASS |
-| In the pod | NOT RUN: H04 |
+| In the pod, after the merge (home-ops#6783) | PASS: Argo CD Synced and Healthy; both containers on the new image, 0 restarts; password authentication on; the expected "config does not require the plugin" push at the first start |
+| H04, the plugin entry switched at 11:50 UTC | PASS: `plugin ls` shows `/opt/paseo-plugins/platform-resume`, running, required; its log says `started: 0 waiting jobs, 0 handovers, 0 uncertain` |
+| H04, old installs and hooks | PASS after a correction: the old installs are gone from `~/.local/bin`. Claude Code's hooks used `~/.local/bin/agent-ntfy`, which the `sed` below did not match, so they were broken until the owner fixed the path. The owner then confirmed that pushes arrive with the corrected hooks (2026-12-18) |
+| A restart with the plugin required | NOT RUN in the pod; the image's Goss test covers it |
 
 **H04, after the merge and the pod restart,** over SSH in the trial pod (the first start push says that the config does
 not require the image's plugin, which is expected):
@@ -70,13 +70,37 @@ $paseo plugin remove platform-resume        # the copy from the git checkout; it
 $paseo plugin install /opt/paseo-plugins/platform-resume
 $paseo plugin require platform-resume
 npm uninstall -g @getpaseo/cli              # the old Paseo in ~/.local, else it wins in an SSH session
-sed -i 's#/home/vscode/.local/bin/agent-ntfy#/usr/local/bin/agent-ntfy#g' ~/.claude/settings.json ~/.codex/hooks.json
+sed -i -E 's#(/home/vscode|~)/.local/bin/agent-ntfy#/usr/local/bin/agent-ntfy#g' ~/.claude/settings.json ~/.codex/hooks.json
 rm ~/.local/bin/agent-ntfy
 hash -r; command -v paseo                   # /usr/local/bin/paseo
 paseo plugin ls                             # platform-resume: running, required
 ```
 
 Then run `codex`, `/hooks`, and trust the changed hooks: until then Codex skips them silently.
+
+## T22: a new agent pod without hand steps
+
+| Part | Where | State |
+|---|---|---|
+| Hook files, quiet `agent-ntfy`, the decision for an image of its own in the next version | here, `feat/resume-plugin-t22` | Pushed, no PR |
+| Hooks installed in the image, Goss tests | containers, `feat/agent-ntfy-hooks` | Pushed, no PR; the image build has not run |
+| `PASEO_PASSWORD` from Bitwarden | home-ops | Not started: needs the ID of the owner's secret |
+
+Order:
+
+1. Merge the agent-platform PR.
+2. In the containers branch, set `AGENT_PLATFORM_SHA` to the merged commit on `main`. It now names a commit of the work
+   branch (`7e0e31a`), which the squash merge replaces and which disappears with the branch. Then its PR and merge.
+3. The image update in home-ops, together with the password (one restart of the trial pod).
+4. In the trial pod, the owner removes the hooks from `~/.codex/hooks.json` (else Codex pushes twice) and, optionally, the
+   equal ones from `~/.claude/settings.json`.
+
+| Check (2026-12-18) | Result |
+|---|---|
+| `agent-ntfy`: no target (no output, no files), only one variable set (logged), both set (pushes) | PASS, with curl stubbed; shellcheck PASS |
+| Codex 0.166.0 reads `hooks/codex.json` | PASS: 2 hooks, no warnings; `untrusted` from a home directory, as expected |
+| The same hooks in `/etc/codex` are `managed` | NOT RUN: image test in the containers PR |
+| Claude Code runs the hooks from `managed-settings.d` | NOT RUN: needs a login, so a push in the trial pod has to show it |
 
 ## T20: repository settings
 

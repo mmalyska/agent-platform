@@ -34,9 +34,9 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] H05 Make agent-platform public
 - [x] T20 New-repository requirements for agent-platform
 - [x] T16 Image: Paseo, `agent-ntfy`, plugin in `dev-workstation`
-- [ ] T17 Trial pod from the image, plugin required (home-ops)
-- [ ] H04 Merge and verify T17
-- [ ] T18 Egress note
+- [x] T17 Trial pod from the image, plugin required (home-ops)
+- [x] H04 Merge and verify T17
+- [x] T18 Egress note
 - [ ] T22 A new agent pod without hand steps
 - [x] T21 Push rule in home-ops
 
@@ -380,7 +380,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T17 — Trial pod from the image, plugin required (home-ops)
 
-- Status: in_progress (2026-12-18), home-ops branch `feat/agent-trial-image-paseo`. See "T17 and H04: trial pod" in
+- Status: complete (2026-12-18, mmalyska/home-ops#6783). See "T17 and H04: trial pod" in
   [handoff.md](handoff.md).
 - Files: `cluster/apps/ai/agent-workspaces/values.yaml` (daemon command uses the image's Paseo, plugin installed from
   `/opt/paseo-plugins/platform-resume`; `required: true` in the Paseo config), `docs/src/k8s/agent-workspaces.md` (trial section without hand steps).
@@ -395,6 +395,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## H04 — Merge and verify T17
 
+- Status: complete (2026-12-18). Evidence in "T17 and H04: trial pod" in [handoff.md](handoff.md).
 - Owner: **owner**. Merge, sync if needed, then in the pod: `paseo plugin ls` shows `platform-resume` running and
   required; the "daemon started" push arrives.
 - Done: the owner reports both; the build session records them in the handoff and marks the plan done.
@@ -417,7 +418,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T18 — Egress note
 
-- Status: in_progress (2026-12-18), in the T17 branch (home-ops `.plans/TODO.md`).
+- Status: complete (2026-12-18, mmalyska/home-ops#6783, in `.plans/TODO.md`).
 - Files: home-ops `.plans/TODO.md` (or the Cilium egress plan, if its owner agrees).
 - Change: Paseo pods need `api.anthropic.com` (Claude Code and Paseo's usage source), `chatgpt.com` (Codex and Paseo's
   usage source) and the ntfy route; record it where the egress policy for AI workspaces will be written.
@@ -428,7 +429,8 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T22 — A new agent pod without hand steps
 
-- Status: planned (the owner's wish, 2026-12-18). Goal: add the pod in git, log in to Claude Code and Codex once, and
+- Status: in_progress (2026-12-18). The hooks are written, the password waits for the owner's secret; see "T22" in
+  [handoff.md](handoff.md). Goal: add the pod in git, log in to Claude Code and Codex once, and
   it runs. After T17 a new home volume still needs the Paseo password, the `agent-ntfy` hooks and Codex's trust in them.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (`envRefs`, `allowedBwsRefs`, the start script of the
   `paseo` container), `docs/src/k8s/agent-workspaces.md`; containers `apps/dev-workstation/**` if the hooks ship in the
@@ -442,14 +444,19 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
        mounted only into the `paseo` container (more to build, and agents run in that container and could read it).
      - The owner creates the secret in the `cluster` Bitwarden project. With the variable set, Paseo refuses
        `paseo daemon set-password`: the password is changed in Bitwarden, followed by a pod restart.
-  2. **Hooks.** The hooks of `scripts/hooks.md` are in place on a new volume: written at pod start only when they are
-     missing, or shipped in the image as system-wide settings. An existing file is not changed (decision 2026-12-16).
-  3. **Codex trust.** Check in the Codex documentation and source whether centrally managed hooks run without the
-     question in `/hooks`. If not, trusting them stays a hand step and is documented.
+  2. **Hooks, without a trust question** (researched 2026-12-18): ship them in the image as system-wide, managed hooks.
+     They are root-owned, apply on every home volume, and add to the user's own hooks.
+     - Claude Code: `/etc/claude-code/managed-settings.d/*.json`. Managed hooks merge with the user's, and the same
+       command in both runs once (docs: settings, hooks, managed settings). The docs name no approval prompt for them.
+     - Codex 0.166.0: hooks of the system layer in `/etc/codex` count as managed, and managed hooks are not checked for
+       trust (`codex-rs/hooks/src/engine/discovery.rs`: `hook_metadata_for_config_layer_source`, `hook_trust_status`).
+       The image test asks Codex itself (`codex app-server`, `hooks/list`) for the status `managed`.
+     - `agent-ntfy` does nothing, not even a log line, where no push target is set (dev-workspace, Hermes).
+     - In the trial pod, remove the hooks from `~/.codex/hooks.json` afterwards, or Codex may push twice.
 - Not in scope: the logins of Claude Code and Codex (the owner's subscriptions, in a browser; kept on the backed-up home
   volume), and the one-time move of the trial pod (H04).
 - Dependencies: H04 (Paseo runs from the image), and the owner's Bitwarden secret for the password.
 - Checks: those of T17; the start script with stubs for a new volume and for existing hook files; then a pod with an
   empty home volume (the owner's step).
-- Done: on an empty home volume only the two logins are left, plus Codex's trust if it cannot be automated.
+- Done: on an empty home volume only the two logins are left.
 - Rollback: revert the PRs. The password then comes from Paseo's config again (`paseo daemon set-password`).
