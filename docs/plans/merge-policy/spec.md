@@ -1,7 +1,7 @@
 # Governance and merge policy for agents: spec
 
-**Date:** 2026-12-18 (second draft; the first one, with risk classes per PR, was replaced the same day)
-**Status:** Draft, waiting for the owner's review. Nothing is built.
+**Date:** 2026-12-18 (an earlier draft with risk classes per PR was replaced the same day)
+**Status:** Accepted by the owner with the merge of the PR that adds it. Nothing is built; the plan comes next.
 **Profile:** deep (a new automation that approves, merges and deploys, across all repositories).
 
 ## Problem
@@ -17,20 +17,15 @@ owner's own.
 
 ## Relation to idea.md
 
-`idea.md` is the core document: a change of direction is made there first, and this spec follows it. The new model changes
-the direction in three places. This spec can be accepted only together with them.
-
-| In `idea.md` | Today | Proposed text |
-|---|---|---|
-| Principle 4 | "**Approvals by risk, in one place.** [...] low-risk changes that pass a written policy [...] may merge automatically; everything else waits for the owner." | "**The owner governs, agents carry out.** The owner approves specs, plans and the agents' rules. Within an approved plan, agents change, open PRs, validate, merge and check the result without asking. Work without an approved plan follows a written policy (for example app upgrades) or waits for the owner. Outside git the cluster is read-only; a mutation there needs the owner's approval for that action." The point on the one inbox stays. |
-| Goal, mode "Dispatched" | "A groomed plan is executed to a PR, then validated together with the owner and an agent" | "An approved plan is executed, validated by a second agent, merged and checked; the owner hears of the result" |
-| Scenario "Dispatch and validate" | "[...] comes back as one or more PRs without babysitting, and is validated by the owner with an agent checking compliance, security and sense." | "[...] is carried out by one agent and checked by another for compliance, security and sense, and comes back as a finished result. The owner is asked only when the plan has to change or something broke." |
+`idea.md` is the core document: a change of direction is made there first, and this spec follows it. The same PR changed it
+in three places (owner's yes on 2026-12-18): principle 4 ("The owner governs, agents carry out"), the goal's mode
+"Dispatched", and the scenario "Dispatch and validate".
 
 What already carries the model, and what this spec adds to it:
 
 | Principle or decision | In this spec |
 |---|---|
-| 1, same harness | Both agents run the real CLIs. That is why Hermes' merge role moves here last instead of growing |
+| 1, same harness | Both agents run the real CLIs, which Hermes does not. That is the reason to replace it |
 | 2, memory in files | The approval is a merged plan, not a chat; rudi reads the plan, not rosie's session |
 | 5, one identity per role | The base of the model. New: the owner is a third role that GitHub enforces too |
 | 6, agents never rewrite their own rules | New: enforced by `CODEOWNERS`, not only by instruction |
@@ -41,6 +36,7 @@ What already carries the model, and what this spec adds to it:
 | 2026-12-15, cluster mutations are structured requests | Unchanged. "Cluster changes" in this spec are changes merged in git |
 | 2026-12-15, Codex: one login state per serialized job stream | rosie's and rudi's pods each need a Codex login of their own |
 | 2026-12-16, one pod per credential set | rosie and rudi get a pod each |
+| 2026-12-16, Hub self-hosted, `hub.execute` only on daemons meant for it, trigger files only the owner merges | Both pods run only this work, no interactive sessions. The trigger files belong to the owner's paths |
 
 ## Roles
 
@@ -51,7 +47,7 @@ What already carries the model, and what this spec adds to it:
 | `rudi-the-brain` | Validates and merges | Review, approve, merge, check the result after the merge; judge Renovate PRs | Approve specs, plans and rules; approve its own PRs |
 
 The two agent accounts already have write access in every repository checked, and rudi is a code owner. Both run the real
-`claude` and `codex` CLIs (principle 1). Hermes plays the same roles today for Renovate only.
+`claude` and `codex` CLIs (principle 1). Hermes plays the same roles today with the same accounts, for Renovate only.
 
 **Not for:** other people's PRs, forks, and repositories the owner does not own.
 
@@ -78,8 +74,11 @@ Enforced by `CODEOWNERS`: these paths list only `@mmalyska`, so an approval by r
 
 By nature also: creating secrets, logins, and deleting data. A plan can prepare these but not include them.
 
-**Everything else an approved plan names is the agents' to merge, including merges that restart or deploy something.** A change outside
-the plan's scope goes back to the owner as a change of the plan, not as a question about a PR.
+This list is the owner's choice for now (2026-12-18). It gets shorter when the results allow: each step is a change of
+`CODEOWNERS` and of `idea.md` that the owner merges.
+
+**Everything else an approved plan names is the agents' to merge, including merges that restart or deploy something.** A
+change outside the plan's scope goes back to the owner as a change of the plan, not as a question about a PR.
 
 ## Work without a plan
 
@@ -131,29 +130,49 @@ five that built and rolled out the images would have merged without the owner.
 7. **Timing of restarts.** rudi restarts a workspace only when no agent is working in it.
 8. **Reports.** ntfy for "plan done", "broke and reverted" and "needs you"; a daily summary of what was merged.
 
-**Out of scope:** a new inbox app; cluster mutations outside git; alerts as a source of work (later, with a standing plan);
-replacing Hermes before this runs (its Renovate part moves last).
+**Out of scope:** a new inbox app; cluster mutations outside git; alerts as a source of work (later, with a standing plan;
+Hub's webhook makes it possible).
+
+## Stages
+
+Each stage ends with a result the owner can look at. The next one starts only if it holds.
+
+| Stage | What | Ends when |
+|---|---|---|
+| 1. Hub trial | A self-hosted Hub in the cluster, a GitHub App, a public HTTPS route for GitHub's webhooks only, and one scratch repository. A PR by rosie starts rudi; a comment by rudi starts rosie again | The round runs without a person, strangers' events start nothing, and it survives a restart of Hub and of the pod |
+| 2. Accounts and paths | Pods for rosie and rudi, dev-workspace off the owner's token, `CODEOWNERS` with the owner's paths | A test PR shows that GitHub blocks rudi on the owner's paths |
+| 3. "Would merge" | rudi validates real PRs and reports, the owner merges | 10 reports in a row the owner agrees with |
+| 4. Merging | First repositories that do not deploy, then home-ops | The success criteria hold for 30 days |
+| 5. Renovate | Hub starts rudi on each Renovate PR instead of once a day; the Hermes policy moves over. Both run side by side for two weeks, only Hermes merging | The verdicts agree, or rudi's are better |
+| 6. Without Hermes | Hermes is removed from the cluster | Nothing it did is missing |
+
+**If Hub fails the trial,** a schedule in Paseo starts both agents every few minutes instead. The agents
+react later, and Hermes can still be replaced. Schedules are part of Paseo but not tried in the trial pod yet.
+
+**What Hermes does today,** and who takes it: the daily Renovate chain (checks, verdicts, merges, post-merge checks,
+reverts, summary): rudi, with rosie for fixes and reverts. Carrying out plans: rosie. The chat on Discord: Paseo. Its
+kanban board: PRs and the plan files. Its long-term memory is not carried over, since memory lives in files (principle 2).
 
 ## Decisions
 
 ### Accepted by the owner
 
+- 2026-12-18: the changes of `idea.md` above, and the list "What stays with the owner", for now; more control for the agents
+  may follow.
+- 2026-12-18: Paseo Hub is tested first, because with it in place Hermes can be removed.
 - 2026-12-18: the owner governs by approving specs and plans. rosie and rudi do the work: changes, PRs, validation,
   merging, and Renovate PRs, which they merge or leave for the owner's decision.
 - 2026-12-15: pushing and approving are separate accounts, enforced by GitHub (principle 5). Agents do not change their own
   rules (principle 6).
 
-### Proposed, not yet confirmed
+### Proposed by the author, confirmed with the merge of this spec
 
-- The list "What stays with the owner".
 - rosie writes and rudi merges, never swapped, so that GitHub can enforce it.
 - Restarts and cluster changes belong to a plan when it names them.
 - A secret may be *used* by a plan that names it; creating it stays with the owner.
-- Order: accounts and `CODEOWNERS`; then rudi in "would merge" mode on one plan; then merging in repositories that do not
-  deploy; then home-ops; then Renovate from Hermes.
-
-- The three changes in "Relation to idea.md". They go into `idea.md` with a row in its Decisions table, in the same PR that
-  accepts this spec.
+- The stages above, in detail.
+- In home-ops, stage 4 begins with the workspaces and apps without data. Databases, storage and networking follow after a
+  few good weeks. (Not discussed in detail with the owner; the plan asks again before stage 4.)
 
 ## Alternatives considered
 
@@ -166,6 +185,10 @@ replacing Hermes before this runs (its Renovate part moves last).
 
 ## Risks
 
+- **Hub is young** (first commit in August 2026, no advisories yet) and can start agents that may merge. Mitigation:
+  self-hosted, pinned, read before it is raised; `hub.execute` only on the two pods; every trigger names its authors.
+- **Hub needs a public address,** the first part of the platform that the internet can reach. Mitigation: only the webhook
+  path is routed, GitHub signs each request, and the interface stays on the LAN.
 - **A plan is approved without being read closely,** and now it carries more weight. Mitigation: the scope block is short and
   comes first; it names restarts, secrets and the way back.
 - **rosie is misled by text it reads, and rudi follows.** Both are models. Mitigation: separate sessions and providers, the
@@ -190,19 +213,16 @@ replacing Hermes before this runs (its Renovate part moves last).
 
 ## Open questions
 
-- [ ] **How much of home-ops may a plan cover?** (a) Everything except the owner's paths, as written here. (b) At first only
-  the workspaces and apps without data, and the rest later. With (b) the first weeks are safer and the owner still merges
-  for databases, storage and networking.
-- [ ] **Who starts rosie and rudi?** Paseo can run both, but they need separate daemons, since one daemon is one trust
-  domain. rudi could be started by Hub on each new PR (untested) or by a schedule every few minutes. The schedule is
-  simpler and works today.
+- [ ] **Can one trigger start two different daemons,** rosie's and rudi's, by the author of the event? Read in the docs, to be
+  shown in stage 1. If not, each gets a trigger file of its own.
+- [ ] **What does Hub store,** and where: PGlite on a volume or PostgreSQL? PGlite is enough for the trial; the plan decides for
+  later.
 - [ ] **Does "extra approval for unattributed changes"** (on in every ruleset) ask for more than rudi's approval? To be tried
   on one PR; the owner turns it off if so.
 
-## Verification of this draft
+## Verification
 
 A local pass by the author on 2026-12-18, not an independent review. Compared with `idea.md` in full: principles, modes,
-scenarios, scope and decisions. Checked against the repositories: the accounts and
-their roles, `CODEOWNERS` in eight repositories, and the numbers. Not tried: that GitHub blocks a merge when only rudi
-approved a path owned by the owner alone; the first task of the plan is a test PR for that. The status stays Draft until the
-owner accepts it.
+scenarios, scope and decisions. Checked against the repositories: the accounts and their roles, `CODEOWNERS` in eight
+repositories, the numbers, and the tasks of Hermes. Not tried: anything of Hub (stage 1), and that GitHub blocks a merge
+when only rudi approved a path owned by the owner alone (stage 2).

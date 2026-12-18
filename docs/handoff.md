@@ -12,7 +12,8 @@ one folder per piece of work.
 
 Phase: **the first piece is done; the merge policy is next.** Our own Paseo plugin for auto resume and continuity
 (`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
-the image. The draft [spec of the merge policy](plans/merge-policy/spec.md) waits for the owner. The repository is
+the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
+owner approves specs and plans, `agent-rosie` works, `rudi-the-brain` validates and merges. Its first stage is a trial of Paseo Hub. The repository is
 **public** (MIT). The idea is settled (all 12 principles confirmed by the
 owner on 2026-12-15); Paseo is the chosen session client.
 
@@ -84,7 +85,7 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The merge policy:** read the draft [spec](plans/merge-policy/spec.md) and answer its four open questions.
+- **The plan for the merge policy** (stages 1 and 2 first): to be written, then approved by the owner through its PR.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).
@@ -93,9 +94,10 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Start of the next session
 
-1. Read the draft [plans/merge-policy/spec.md](plans/merge-policy/spec.md) and ask the owner for the answers to its open
-   questions. Nothing of it is built before the owner accepts it.
-2. Work on it on branches `<type>/merge-policy-<suffix>`; the first one, `docs/merge-policy-decisions`, exists. Push your own
+1. Read [plans/merge-policy/spec.md](plans/merge-policy/spec.md) and write `plan.md` and `tasks.md` beside it, stage 1 (the Hub
+   trial) in detail. Start from "Item 3" and "Hub" in [research/paseo-security.md](research/paseo-security.md). The owner's
+   steps are the GitHub App, the public route and every merge in home-ops.
+2. Work on it on branches `<type>/merge-policy-<suffix>`. Push your own
    branch at milestones. PRs need no question once the plan is approved (`AGENTS.md`).
 3. If a usage limit stops an agent, look at "Open checks" in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md).
 4. Read a repository's `AGENTS.md` before touching it. containers, dotfiles and claude-plugins now have one. Do not
