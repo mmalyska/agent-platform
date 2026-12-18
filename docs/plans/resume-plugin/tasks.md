@@ -37,7 +37,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 - [x] T17 Trial pod from the image, plugin required (home-ops)
 - [x] H04 Merge and verify T17
 - [x] T18 Egress note
-- [ ] T22 A new agent pod without hand steps
+- [x] T22 A new agent pod without hand steps
 - [x] T21 Push rule in home-ops
 
 ## H01 — Paseo version in the trial pod
@@ -429,7 +429,7 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
 
 ## T22 — A new agent pod without hand steps
 
-- Status: in_progress (2026-12-18). The hooks are in the image and the password is in the pod's Secret; the image update in home-ops is left; see "T22" in
+- Status: complete (2026-12-18). The hooks are in the image and the password is in the pod's Secret; the image update in home-ops is left; see "T22" in
   [handoff.md](handoff.md). Goal: add the pod in git, log in to Claude Code and Codex once, and
   it runs. After T17 a new home volume still needs the Paseo password, the `agent-ntfy` hooks and Codex's trust in them.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (`envRefs`, `allowedBwsRefs`, the start script of the

@@ -1,7 +1,7 @@
 # Paseo plugin for auto resume and continuity: plan
 
 **Date:** 2026-12-17
-**Status:** Draft, waiting for the owner's go. D1 and D2 were answered and H01 done on 2026-12-17. The local
+**Status:** Complete (2026-12-18); started on the owner's go of 2026-12-17. D1 and D2 were answered and H01 done on 2026-12-17. The local
 validation pass is recorded at the end.
 **Spec:** [spec.md](spec.md), accepted 2026-12-17. Tasks: [tasks.md](tasks.md).
 
@@ -16,8 +16,8 @@ integrator: not applicable (solo)
 base_sha: 6e67d4a2919085e43dc02110d1c04356f77036d2
 branch: docs/resume-plugin-plan
 worktree: /workspaces/agent-platform/.worktrees/docs/resume-plugin-plan
-status: in_progress (T01–T15, T19, T21, H01–H03, H05 complete)
-next_action: T22 (a new agent pod without hand steps)
+status: complete (2026-12-18; T01–T22, H01–H05)
+next_action: none; the next version is in spec.md, "Out of scope"
 ```
 
 A build session works on branches `feat/resume-plugin-<suffix>` (agent-platform `AGENTS.md`, "Where a branch's state

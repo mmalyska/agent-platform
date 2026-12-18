@@ -4,8 +4,8 @@ State of the build of [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Update
 
 ## Where it stands
 
-Updated 2026-12-18, session 7. The trial pod runs Paseo, the plugin (required) and `agent-ntfy` from the image. Open:
-**T22**, the image update and its checks; state on branch `docs/resume-plugin-t22-state`.
+**The v1 plan is complete (2026-12-18, session 7).** The trial pod runs Paseo, the plugin (required), its password and the
+push hooks from the image and Bitwarden; a new pod needs only the logins of Claude Code and Codex.
 
 - **Done:**
   - T01–T15: the plugin, its CI, agent instructions in every repository, the trial results and fixes (PRs #18, #19,
@@ -13,9 +13,8 @@ Updated 2026-12-18, session 7. The trial pod runs Paseo, the plugin (required) a
   - T19 and T21: the audit; home-ops' push rule.
   - H01–H03: Paseo 0.21.5, the plugin installed in the trial pod (not required), a real limit stop handled.
   - H05: the repository is public, MIT.
-- **Next:**
-  - **T22:** a new agent pod without hand steps. The Paseo password comes from Bitwarden as `PASEO_PASSWORD`
-    (decided 2026-12-18); the owner creates the secret. Details in [tasks.md](tasks.md), T22.
+  - T16–T18, T20, T22, H04: the image, the trial pod on it, repository requirements, a new pod without hand steps.
+- **Next:** nothing in this plan. The next version, with an image of its own, is in [spec.md](spec.md), "Out of scope".
 - **Open checks for a later limit stop:**
   - the fresh-agent path (a stop more than 55 minutes old at the reset);
   - a Codex agent;
@@ -93,12 +92,11 @@ A new chat sent two "finished" pushes. The hooks were not doubled: Paseo names a
 Claude Haiku by default, and that turn fires the Stop hook too (log: `claude Stop` 13 seconds before `codex Stop`).
 `agent-ntfy` now skips replies that are exactly one of Paseo's JSON schemas (`scripts/test-agent-ntfy.sh`, 12 cases).
 
-Left:
+The fix reaches the pods through `AGENT_PLATFORM_SHA` in containers (Renovate, weekly) and the next image update in
+   home-ops. Until then a new workspace sends one extra push for its name.
 
-1. The fix reaches the pods through `AGENT_PLATFORM_SHA` in containers (Renovate, weekly) and the next image update in
-   home-ops. Nothing to do by hand.
-2. The owner removes the `agent-ntfy` hooks from `~/.claude/settings.json` in the trial pod; a push from Claude Code then
-   shows that the managed hook works alone. The ones in `~/.codex/hooks.json` are gone.
+With the hooks gone from the home directory, a push from Claude Code arrived too (the owner, 2026-12-18): both CLIs push
+through the hooks of the image alone.
 
 **Lesson:** a new secret for an existing workspace takes two PRs, first `allowedBwsRefs`, then `envRefs`. Both in one
 (#6784) left Argo CD in `ComparisonError`: its server-side diff is tested against the live allowlist. It is in the
@@ -109,7 +107,7 @@ home-ops docs now.
 | `agent-ntfy`: no target (no output, no files), only one variable set (logged), both set (pushes) | PASS, with curl stubbed; shellcheck PASS |
 | Codex 0.166.0 reads `hooks/codex.json` | PASS: 2 hooks, no warnings; `untrusted` from a home directory, as expected |
 | The same hooks in `/etc/codex` are `managed` | PASS: containers run 50291889210, both platforms, 117 checks each, 0 failed |
-| Claude Code runs the hooks from `managed-settings.d` | NOT RUN: needs a login, so a push in the trial pod has to show it |
+| Claude Code runs the hooks from `managed-settings.d` | PASS: a push arrived in the trial pod without hooks in the home directory (the owner, 2026-12-18) |
 | The cluster reads the password | PASS: ExternalSecret `SecretSynced` with `PASEO_PASSWORD`; app Synced and Healthy; no pod restarted |
 
 ## T20: repository settings
