@@ -85,7 +85,8 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The plan for the merge policy** (stages 1 and 2 first): to be written, then approved by the owner through its PR.
+- **The merge policy, stage 1 (Hub trial):** the [plan](plans/merge-policy/plan.md) is approved by merging its PR. Then H01
+  (secrets, GitHub App) and H02 (scratch repository) in [tasks.md](plans/merge-policy/tasks.md).
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).
@@ -94,9 +95,8 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Start of the next session
 
-1. Read [plans/merge-policy/spec.md](plans/merge-policy/spec.md) and write `plan.md` and `tasks.md` beside it, stage 1 (the Hub
-   trial) in detail. Start from "Item 3" and "Hub" in [research/paseo-security.md](research/paseo-security.md). The owner's
-   steps are the GitHub App, the public route and every merge in home-ops.
+1. Read [plans/merge-policy/plan.md](plans/merge-policy/plan.md) and [tasks.md](plans/merge-policy/tasks.md). Once the plan is
+   on `main`, continue with the first open task; T01 needs nothing from the owner.
 2. Work on it on branches `<type>/merge-policy-<suffix>`. Push your own
    branch at milestones. PRs need no question once the plan is approved (`AGENTS.md`).
 3. If a usage limit stops an agent, look at "Open checks" in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md).
