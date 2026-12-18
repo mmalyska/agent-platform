@@ -85,8 +85,8 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 - **T17** (home-ops `feat/agent-trial-image-paseo`): the merge, then the steps of H04 in the trial pod. State and
   commands in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md), "T17 and H04: trial pod".
-- **T22, where the Paseo password comes from:** Bitwarden as an environment variable (agents can read it), by hand as
-  today, or a mounted secret. Trade-offs in [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md), T22.
+- **T22, after H04:** create a Paseo password for the trial pod in the `cluster` Bitwarden project and give its secret
+  ID (never the value) to the session. See [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md), T22.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).

@@ -17,8 +17,8 @@ Updated 2026-12-18, session 7. T20 and T16 are complete. In progress: **T17** wi
   - **T17:** the branch holds the published image (`sha256:96373ee9…`). Left: the PR (owner's word) and the owner's merge,
     which restarts the trial pod and both Hermes workspaces.
   - **H04:** the owner's steps in "T17 and H04: trial pod" below.
-  - **T22**, after H04: a new agent pod without hand steps. The owner first decides where the Paseo password comes from
-    (options and trade-offs in [tasks.md](tasks.md), T22).
+  - **T22**, after H04: a new agent pod without hand steps. The Paseo password comes from Bitwarden as `PASEO_PASSWORD`
+    (decided 2026-12-18); the owner creates the secret. Details in [tasks.md](tasks.md), T22.
 - **Open checks for a later limit stop:**
   - the fresh-agent path (a stop more than 55 minutes old at the reset);
   - a Codex agent;

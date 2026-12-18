@@ -434,24 +434,22 @@ worktree; H tasks are the owner's (the trial pod has no exec from dev-workspace)
   `paseo` container), `docs/src/k8s/agent-workspaces.md`; containers `apps/dev-workstation/**` if the hooks ship in the
   image; `scripts/hooks.md` here.
 - Change:
-  1. **Paseo password.** To be decided by the owner before the work starts:
-     - (a) Bitwarden, passed to the pod as `PASEO_PASSWORD` (the start script of T17 accepts it). No hand step, and it is
-       changed in one place. Against it: every process of the pod, the agents included, can read the plain password.
-       Agents there already control their own daemon, so this adds little as long as the password is used nowhere else
-       and each pod has its own.
-     - (b) `paseo daemon set-password` over SSH, as in T17. Only a hash is stored in the pod. Against it: one hand step
-       per new home volume.
-     - (c) Bitwarden, but mounted only into the `paseo` container and turned into the hash in Paseo's config at start, so
-       that the password is not in the agents' environment. Against it: more to build (`charts/workspace` has no
-       per-container secret), and agents run in that container, so they could still read the mounted file.
+  1. **Paseo password** (owner's decision, 2026-12-18): from Bitwarden, passed to the pod as `PASEO_PASSWORD` through
+     `envRefs`; the start script of T17 accepts it. Each pod has its own password, used nowhere else.
+     - Accepted trade-off: every process of the pod, the agents included, can read the plain password. Agents there
+       already control their own daemon, so it gives them little.
+     - Rejected: setting it by hand over SSH (only a hash in the pod, but a hand step per new home volume), and a secret
+       mounted only into the `paseo` container (more to build, and agents run in that container and could read it).
+     - The owner creates the secret in the `cluster` Bitwarden project. With the variable set, Paseo refuses
+       `paseo daemon set-password`: the password is changed in Bitwarden, followed by a pod restart.
   2. **Hooks.** The hooks of `scripts/hooks.md` are in place on a new volume: written at pod start only when they are
      missing, or shipped in the image as system-wide settings. An existing file is not changed (decision 2026-12-16).
   3. **Codex trust.** Check in the Codex documentation and source whether centrally managed hooks run without the
      question in `/hooks`. If not, trusting them stays a hand step and is documented.
 - Not in scope: the logins of Claude Code and Codex (the owner's subscriptions, in a browser; kept on the backed-up home
   volume), and the one-time move of the trial pod (H04).
-- Dependencies: H04 (Paseo runs from the image), and the owner's decision on the password.
+- Dependencies: H04 (Paseo runs from the image), and the owner's Bitwarden secret for the password.
 - Checks: those of T17; the start script with stubs for a new volume and for existing hook files; then a pod with an
   empty home volume (the owner's step).
 - Done: on an empty home volume only the two logins are left, plus Codex's trust if it cannot be automated.
-- Rollback: revert the PRs; with (a) or (c), also remove the secret.
+- Rollback: revert the PRs. The password then comes from Paseo's config again (`paseo daemon set-password`).
