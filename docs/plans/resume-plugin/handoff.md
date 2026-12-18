@@ -58,7 +58,7 @@ authentication without one. It never changes an existing config, but the start p
 | Start script with stubs: new volume, second start, existing config with the old plugin path | PASS |
 | In the pod, after the merge (home-ops#6783) | PASS: Argo CD Synced and Healthy; both containers on the new image, 0 restarts; password authentication on; the expected "config does not require the plugin" push at the first start |
 | H04, the plugin entry switched at 11:50 UTC | PASS: `plugin ls` shows `/opt/paseo-plugins/platform-resume`, running, required; its log says `started: 0 waiting jobs, 0 handovers, 0 uncertain` |
-| H04, old installs and hooks | PASS after a correction: the old installs are gone from `~/.local/bin`. Claude Code's hooks used `~/.local/bin/agent-ntfy`, which the `sed` below did not match, so they were broken until the owner fixed the path. A push from each CLI and the Codex trust: NOT RUN yet |
+| H04, old installs and hooks | PASS after a correction: the old installs are gone from `~/.local/bin`. Claude Code's hooks used `~/.local/bin/agent-ntfy`, which the `sed` below did not match, so they were broken until the owner fixed the path. The owner then confirmed that pushes arrive with the corrected hooks (2026-12-18) |
 | A restart with the plugin required | NOT RUN in the pod; the image's Goss test covers it |
 
 **H04, after the merge and the pod restart,** over SSH in the trial pod (the first start push says that the config does

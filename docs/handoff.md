@@ -83,8 +83,6 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The hooks in the trial pod:** check that Claude Code and Codex call `/usr/local/bin/agent-ntfy` and that a push
-  arrives from each (Codex: trust the changed hooks in `/hooks`).
 - **T22:** create a Paseo password for the trial pod in the `cluster` Bitwarden project and give its secret
   ID (never the value) to the session. See [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md), T22.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
