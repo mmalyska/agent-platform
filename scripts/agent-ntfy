@@ -26,6 +26,13 @@ if [ "$ev" = PermissionRequest ]; then
     echo "$(date -Is) $cli $ev mode=$mode reviewer=$reviewer -> skipped" >>"$log"; exit 0
   fi
 fi
+# Paseo runs hidden turns to name a workspace and to write commit and PR texts, with whichever CLI it prefers. Their whole
+# reply is a JSON object with exactly the fields of one of its schemas (Paseo 0.21.5), sometimes in a code fence.
+if [ "$ev" = Stop ] && j .last_assistant_message | sed '/^[[:space:]]*```/d' | jq -es '
+    length == 1 and (.[0] | type == "object" and (keys | IN(["branch","title"], ["message"], ["body","title"])))' \
+    >/dev/null 2>&1; then
+  echo "$(date -Is) $cli $ev helper turn of Paseo -> skipped" >>"$log"; exit 0
+fi
 # Repository name from the common git dir, so a worktree reports its repository, not the worktree folder.
 common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 repo=$(basename "$(dirname "${common:-$cwd/x}")")
