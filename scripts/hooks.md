@@ -10,6 +10,9 @@ The agent image installs [agent-ntfy](agent-ntfy) and these hooks system-wide, s
 Both are root-owned and add to the hooks in the home directory. Codex runs hooks from `/etc/codex` without asking for
 trust. Without `NTFY_URL` and `NTFY_TOKEN` in the environment, `agent-ntfy` does nothing.
 
+Paseo runs hidden turns to name a new workspace and to write commit and PR texts. `agent-ntfy` recognises their JSON reply
+and sends no push for them. After raising Paseo, check that the fields are still the same.
+
 `idle_prompt` is left out for Claude Code: it fires a minute after every finished turn and repeats the "finished" push.
 
 ## Without the image

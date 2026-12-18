@@ -86,13 +86,19 @@ Then run `codex`, `/hooks`, and trust the changed hooks: until then Codex skips 
 | Hooks installed in the image, Goss tests | containers#856 | Merged, with the test fix #857; published as `sha256:23c9aa4e…` |
 | `PASEO_PASSWORD` from Bitwarden | home-ops#6784, #6785, #6786 | Merged; in the pod's Secret since 12:28 UTC, used from the next pod start |
 
+In the trial pod since 13:03 UTC on 2026-12-18 (home-ops#6787): all pods on the new image, the daemon runs with the required
+plugin and password authentication, and Codex runs its built-in hook without a trust question.
+
+A new chat sent two "finished" pushes. The hooks were not doubled: Paseo names a new workspace with a hidden turn, with
+Claude Haiku by default, and that turn fires the Stop hook too (log: `claude Stop` 13 seconds before `codex Stop`).
+`agent-ntfy` now skips replies that are exactly one of Paseo's JSON schemas (`scripts/test-agent-ntfy.sh`, 12 cases).
+
 Left:
 
-1. ~~The image update of `agent-workspaces`~~: home-ops#6787, merged 13:02 UTC; all pods on the new image, the daemon runs
-   with the required plugin and password authentication.
-2. After the restart: the daemon runs, the login works with the new password, a push arrives from Claude Code and Codex.
-3. In the trial pod, the owner removes the hooks from `~/.codex/hooks.json` (else Codex pushes twice) and, optionally, the
-   equal ones from `~/.claude/settings.json`.
+1. The fix reaches the pods through `AGENT_PLATFORM_SHA` in containers (Renovate, weekly) and the next image update in
+   home-ops. Nothing to do by hand.
+2. The owner removes the `agent-ntfy` hooks from `~/.claude/settings.json` in the trial pod; a push from Claude Code then
+   shows that the managed hook works alone. The ones in `~/.codex/hooks.json` are gone.
 
 **Lesson:** a new secret for an existing workspace takes two PRs, first `allowedBwsRefs`, then `envRefs`. Both in one
 (#6784) left Argo CD in `ComparisonError`: its server-side diff is tested against the live allowlist. It is in the
