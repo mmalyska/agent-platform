@@ -83,9 +83,8 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **Choose the order** of T20 (agent-platform's new-repository requirements, now that it is public) and T16 (Paseo,
-  `agent-ntfy` and the plugin in `dev-workstation`). Neither blocks the other. Repository settings (ruleset, labels)
-  and the Renovate secrets in T20 are the owner's, or need the owner's word.
+- **T20's repository settings** (collaborator, Renovate app and secrets, labels, Dependabot, ruleset): steps and
+  commands in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md), "T20: repository settings". T16 follows.
 - **Update the plugin in the trial pod** to get the new decision logging:
   `git -C /workspaces/agent-platform pull && paseo plugin reload platform-resume`.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
@@ -99,7 +98,7 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 1. Read [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md) ("Where it stands") and the open checkboxes in
    [plans/resume-plugin/tasks.md](plans/resume-plugin/tasks.md). Done: T01–T15, T19, T21, H01–H03, H05. Open: T16,
    T17, T18, T20, H04.
-2. Ask the owner whether T20 or T16 comes first (see "Waiting on the owner").
+2. T20 comes first (the owner's choice, 2026-12-18): check which of its settings are done, then start T16.
 3. Work on branches `<type>/resume-plugin-<suffix>`, so the state stays in that plan folder (`AGENTS.md`). Push your
    own branch at milestones; open PRs only on the owner's word.
 4. Read a repository's `AGENTS.md` before touching it. containers, dotfiles and claude-plugins now have one. Do not
