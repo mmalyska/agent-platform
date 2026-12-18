@@ -39,7 +39,7 @@ deploys: [paseo-hub (new), two new agent pods, two Cloudflare firewall rules]
 restarts: none of the running workspaces; Hub and the two new pods during the tests
 public: one path, POST /webhook on its own hostname, for GitHub's addresses only
 merges_by_agents: none
-checks: the tests R1-R10 in tasks.md
+checks: the tests R1-R12 in tasks.md
 rollback: revoke hub.execute in both pods, remove the public route, then revert the home-ops PRs
 ```
 
@@ -64,7 +64,7 @@ Progress goes into `tasks.md`, not here, so that this file needs the owner once.
 
 - **Objective of stage 1:** show whether a self-hosted Paseo Hub can carry the work between `agent-rosie` and
   `rudi-the-brain`: an issue becomes a PR by rosie, rudi reviews it, rosie fixes it, rudi approves, and no person takes part.
-- **Ends when** R1–R10 have a recorded result and the owner decides on Hub: go on, or take the spec's fallback (Paseo
+- **Ends when** R1–R12 have a recorded result and the owner decides on Hub: go on, or take the spec's fallback (Paseo
   schedules).
 - **Non-goals:** merging by an agent (stage 4), the gate script (stage 3), moving dev-workspace off the owner's token (stage
   2), real repositories, Renovate, Slack, Discord and alerts.
@@ -80,20 +80,30 @@ Cloudflare: GitHub's hook addresses only ─> envoy-external: POST /webhook only
 owner, home network ─> envoy-internal ───────────────────────────────> Paseo Hub (namespace paseo-hub)
                                                                           ▲            ▲
                                                     outbound WebSocket    │            │
-                                                              pod agent-rosie     pod agent-rudi
-                                                              Claude Code         Codex
-                                                              token of rosie      token of rudi
+                                                              pod agent-rosie    pod agent-rudi
+                                                              Claude and Codex   Claude and Codex
+                                                              token of rosie     token of rudi
 ```
 
 **The round, and what starts each step:**
 
-| Trigger file | Event | Only from | Starts | Does |
+| Trigger files | Event | Only from | Starts | Does |
 |---|---|---|---|---|
-| `rosie-implement` | Label `agent-ready` on an issue | `mmalyska` | rosie, new worktree | Makes the change, opens a PR |
-| `rudi-review` | PR opened, marked ready, or new commits | `agent-rosie` | rudi, PR checked out, new session each time | Reviews. Approves, or comments `CHANGES REQUESTED` with findings |
-| `rosie-fix` | PR comment containing `CHANGES REQUESTED` | `rudi-the-brain` | rosie | Fixes and pushes, which starts `rudi-review` again |
+| `rosie-implement-*` | Label `run:<provider>-<grade>` on an issue | `mmalyska` | rosie, new worktree | Makes the change, opens a PR, labels it `by:claude` or `by:codex` |
+| `rudi-review-*` | That label is added, or new commits on a PR with it | `agent-rosie` | rudi, PR checked out, new session each time | Reviews. Approves, or comments `CHANGES REQUESTED (<grade>)` with findings |
+| `rosie-fix-*` | PR comment containing that text | `rudi-the-brain` | rosie | Fixes and pushes, which starts the review again |
 
 After three rounds rudi writes `OWNER NEEDED` instead, which starts nothing, and sends a push.
+
+**Models.** Hub fixes provider and model in the trigger, so each combination in use has a file of its own, chosen by the
+label. Eight files for the trial, with the models of the spec's table:
+
+| Files | Runs on |
+|---|---|
+| `rosie-implement-claude-standard`, `-claude-strong`, `-codex-standard` | As named |
+| `rudi-review-by-claude` | Codex, strong |
+| `rudi-review-by-codex` | Claude, strong |
+| `rosie-fix-claude-standard`, `-claude-strong`, `-codex-strong` | As named. The second round of findings always asks for strong; changes by Codex get strong at once, to save a file |
 
 **How it answers the spec's open question on two daemons:** a trigger names exactly one daemon (read in the schema of Hub),
 so each agent gets its own files.
@@ -124,10 +134,12 @@ Merging this plan accepts the recommended option of each. To change one, comment
   name, as with Argo CD. The alternative, one name for both, needs different DNS answers inside and outside.
 - **D4. The scratch repository is public:** `mmalyska/agent-platform-scratch`. GitHub Free has no rulesets or required
   code owners on private repositories, and the trial needs both. It also lets strangers in, which is what R6 tests.
-- **D5. rosie runs Claude Code, rudi runs Codex,** so that the check is on the other provider (spec, must-have 5). One login
-  per pod is enough for the trial.
+- **D5. The model follows the work, not the account** (your answer of 2026-12-18; table in the [spec](spec.md), "Models").
+  Both pods log in to Claude Code and Codex. Most rounds use the default pair: rosie on Claude, standard; rudi on Codex,
+  strong. One round swaps the providers (R11), and one gives rosie a hard task on a strong model (R12). The trial records
+  rounds and usage, to see whether the standard model saves anything once its extra rounds are counted.
 - **D6. Triggers are deployed by you only.** The files live in the scratch repository under your `CODEOWNERS` path, and you
-  paste them into Hub's dashboard. Whoever can deploy a trigger decides what runs in both pods, so no pod and no agent
+  paste them into Hub's dashboard (eight for the trial). Whoever can deploy a trigger decides what runs in both pods, so no pod and no agent
   session keeps a login to Hub. Cost: a few minutes per change of a trigger.
 
 ## Work split
@@ -170,7 +182,7 @@ PRs. PR D may not be merged before A is applied: the route would be open to ever
 | No running workspace restarts | Rendered diff of PR C: only new objects | NOT RUN |
 | Firewall | HCP plan of PR A: one ruleset changed, Argo CD's rules unchanged | NOT RUN |
 | Public edge | R7 and R8 | NOT RUN |
-| Trial | R1–R10 in [tasks.md](tasks.md) | NOT RUN |
+| Trial | R1–R12 in [tasks.md](tasks.md) | NOT RUN |
 | No secret, private hostname or Bitwarden ID in public repositories | Review of each diff, gitleaks (home-ops marks its IDs as it does today) | NOT RUN |
 
 ## Authorization and runtime impact
@@ -201,6 +213,8 @@ PRs. PR D may not be merged before A is applied: the route would be open to ever
 - **rosie or rudi is misled by a text on GitHub.** The triggers accept only the three accounts, but an agent can read
   other comments. Mitigation: the prompts say to use only text of the three accounts; R6 includes such a comment.
 - **Agents talk in a circle.** Mitigation: three rounds, run limits, and only a marked comment starts rosie.
+- **rosie sets the label that chooses the reviewer's provider.** A wrong label gives a review by the same provider, a missing
+  one no review at all. Nothing is merged in the trial; in stage 3 the gate script checks the author's provider.
 - **The daemon's own features interfere,** for example `platform-resume` continuing a run that Hub has ended. Looked for in
   T07.
 - **Hub changes quickly** (four releases since September). It is pinned; updates wait until the trial ends.
@@ -228,5 +242,7 @@ and open questions, with `idea.md`'s decisions on Hub and pods, and with home-op
   triggers; H04 now logs out after the enrolment. (3) The firewall rule and the public route were one PR; they are two, so
   the route is never open without the rule. (4) The owner's email would have stood in a public repository as Hub's first
   login; an address under the private domain is used instead.
+- **Changed on 2026-12-18 after the owner's question on D5:** models by grade, both logins in each pod, R11 and R12, and eight
+  trigger files instead of three. Principle 1 of `idea.md` and the spec changed with it, in the same PR.
 - **Not checked:** anything against a running Hub. Whether Hub runs as a normal user with a read-only file system is
   found out in T02 and after H03.

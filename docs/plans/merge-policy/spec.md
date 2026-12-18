@@ -25,7 +25,7 @@ What already carries the model, and what this spec adds to it:
 
 | Principle or decision | In this spec |
 |---|---|
-| 1, same harness | Both agents run the real CLIs, which Hermes does not. That is the reason to replace it |
+| 1, same harness | Both agents run the real CLIs, which Hermes does not. That is the reason to replace it. Changed with the plan of stage 1: the model follows the work ("Models") |
 | 2, memory in files | The approval is a merged plan, not a chat; rudi reads the plan, not rosie's session |
 | 5, one identity per role | The base of the model. New: the owner is a third role that GitHub enforces too |
 | 6, agents never rewrite their own rules | New: enforced by `CODEOWNERS`, not only by instruction |
@@ -89,6 +89,32 @@ change outside the plan's scope goes back to the owner as a change of the plan, 
 | A small repair (a typo, a broken link, a failing check on `main`) | A standing plan, approved once, that names what counts as small |
 | Anything else | An agent writes a plan first |
 
+## Models
+
+Both accounts can use both CLIs. **The work sets the grade, and the author of a change sets the provider of its check.**
+Added on 2026-12-18 with the plan of stage 1.
+
+| Work | Grade | Why |
+|---|---|---|
+| Writing specs and plans | Strong | Mistakes here cost the most |
+| A normal task | Standard | The plan names files, change and checks |
+| A hard task, marked in the plan | Strong | Design choices, security, unclear causes |
+| Fixing findings | As the task; strong from the second round | A second failure says the task was too hard for the first model |
+| Validating, and deciding to merge | Strong | The last check before `main` |
+| The merge itself | No model of its own | The gate script checks the rules, and the session that validated merges. Another session would only read everything again |
+| Watching after a merge | Standard; strong when something breaks | Mostly reading of states |
+
+| Grade | Claude Code | Codex (read from its model list on 2026-12-18) |
+|---|---|---|
+| Standard | `claude-sonnet-5-5` | `gpt-6.2-sol` |
+| Strong | `claude-opus-5-5` | `gpt-6.3-astra` |
+
+- **Provider:** rudi uses the one that did not write the change. If that one is at its limit, the merge waits.
+- **Default pair:** rosie on Claude, rudi on Codex. The owner's Claude plan is Pro, where a strong model uses up the limit
+  quickly.
+- **Where it is set:** every task in `tasks.md` has a grade, so the owner approves it with the plan. The model names are in
+  Hub's trigger files, an owner's path. A new model is a change there, not in every plan.
+
 ## What the numbers say
 
 The model applied to the 80 merged non-Renovate PRs since 2026-11-18 (by paths, a script of 2026-12-18):
@@ -120,6 +146,7 @@ five that built and rolled out the images would have merged without the owner.
    key. dev-workspace moves to rosie.
 2. **`CODEOWNERS` per repository,** as above, with the owner's paths in the new-repository requirements.
 3. **The scope in the plan,** in a form a script can read: repositories, paths, secrets by name, restarts, checks, rollback.
+   Each task also has a model grade ("Models").
 4. **A gate script before every merge by rudi:** the PR is by rosie; its plan is approved and on `main`; the changed files
    are inside its scope; all checks of the latest commit passed; the ruleset is in place; the switch is on. The script
    decides whether rudi may merge; rudi decides whether it should.
@@ -160,6 +187,7 @@ kanban board: PRs and the plan files. Its long-term memory is not carried over, 
 
 ### Accepted by the owner
 
+- 2026-12-18 (with the plan of stage 1): the model follows the work, not the account ("Models").
 - 2026-12-18: the changes of `idea.md` above, and the list "What stays with the owner", for now; more control for the agents
   may follow.
 - 2026-12-18: Paseo Hub is tested first, because with it in place Hermes can be removed. Its webhook path may be public, as

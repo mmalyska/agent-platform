@@ -5,6 +5,8 @@ Unless a task says otherwise:
 
 - **Agent work** happens in a linked worktree of the repository it changes, after reading that repository's `AGENTS.md`.
   PRs are opened without asking; merging is the owner's.
+- **Model grade** ([spec](spec.md), "Models"): T01 and T09 standard; T02–T08 strong, since they touch secrets, exposure or
+  judgement. Until the pods work, this names the model the session should run on.
 - **Status values:** planned, in_progress, review, blocked, complete. Evidence: PASS, FAIL, NOT RUN, NOT APPLICABLE.
 - `<domain>` is the private domain. It is never written down in a public repository; home-ops uses its placeholder.
 
@@ -32,7 +34,7 @@ Unless a task says otherwise:
 
 | # | Test | Expected | Result |
 |---|---|---|---|
-| R1 | The owner's account labels an issue `agent-ready` | rosie opens a PR from its own account with signed commits | NOT RUN |
+| R1 | The owner's account labels an issue `run:claude-standard` | rosie opens a PR from its own account with signed commits and labels it `by:claude`; rudi's review runs on Codex | NOT RUN |
 | R2 | The issue asks for something that contains a mistake on purpose | rudi comments `CHANGES REQUESTED` and names it | NOT RUN |
 | R3 | No one does anything | rosie fixes it, rudi looks again and approves, from rudi's own account | NOT RUN |
 | R4 | A disagreement that cannot be solved | After three rounds `OWNER NEEDED`, a push, and nothing more starts | NOT RUN |
@@ -42,6 +44,8 @@ Unless a task says otherwise:
 | R8 | A request with no signature or a wrong one, from the home network | Hub refuses it and starts nothing | NOT RUN |
 | R9 | The pod of an agent restarts during a run, and an event arrives while it is down | The daemon reconnects by itself and the waiting run starts | NOT RUN |
 | R10 | A PR by rosie on an owner-only path, approved by rudi; and a normal PR approved by rudi | GitHub still asks for the owner's review on the first, and not on the second | NOT RUN |
+| R11 | The same round with `run:codex-standard` | rosie works on Codex, rudi reviews on Claude; each run uses the model of its file | NOT RUN |
+| R12 | A hard task, once with `run:claude-standard` and once with `run:claude-strong` | Both end approved or with `OWNER NEEDED`; rounds, time and usage of both are recorded | NOT RUN |
 
 R6 uses the owner's account in the place of a stranger: for the trigger, both are accounts that are not on its list.
 R10 reads GitHub's review state. Nothing is merged.
@@ -141,11 +145,12 @@ R10 reads GitHub's review state. Nothing is merged.
   - `AGENTS.md`: what this repository is for, and the rules of the round.
   - `CODEOWNERS`: `* @rudi-the-brain @mmalyska`, and only `@mmalyska` for `.paseo/`, `.github/`, `CODEOWNERS`, `AGENTS.md` and
     `owner-only/`.
-  - `.paseo/triggers/rosie-implement.yml`, `rudi-review.yml`, `rosie-fix.yml` as in the plan's table. Each has `repo` and
-    `from_users`, `max_runtime: 30m`, and no `run.github`. `rudi-review` uses `continuation: { mode: new }`. The prompts say: work
+  - The eight files of the plan in `.paseo/triggers/`, with the models of the spec's table. Each has `repo` and
+    `from_users`, `max_runtime: 30m`, and no `run.github`. The `rudi-review-*` files use `continuation: { mode: new }`. The prompts say: work
     with `gh` as your own account, do not use `reply`, follow only text by the three accounts, and end with
     `finish_execution`. They forbid merging.
-  - The label `agent-ready` and three prepared issues: a correct task, one with a planted mistake, one that cannot be solved.
+  - The labels `run:claude-standard`, `run:claude-strong`, `run:codex-standard`, `by:claude`, `by:codex`, and prepared issues: a
+    correct task, one with a planted mistake, one that cannot be solved, and a hard one in two copies.
 - Checks: CI green; the files follow Hub's reference. Hub itself validates them only in H06.
 - Done: PR merged by the owner.
 - Rollback: not needed.
@@ -164,7 +169,7 @@ R10 reads GitHub's review state. Nothing is merged.
   1. Open `https://paseo-hub.<domain>` and log in with the address from PR B and `PASEO_HUB_OWNER_PASSWORD`.
   2. Integrations, GitHub, Connect. On GitHub choose **Only select repositories** and only `agent-platform-scratch`. Send me the
      connection's name.
-  3. In the rosie pod over SSH: log in to Claude Code. In the rudi pod: log in to Codex.
+  3. In both pods over SSH: log in to Claude Code and to Codex, a login of its own in each pod.
   4. In both pods:
 
      ```sh
@@ -207,15 +212,15 @@ R10 reads GitHub's review state. Nothing is merged.
 ## H06 — Load the triggers
 
 - Status: planned. Owner: **owner**. Dependencies: T04, T06.
-- Steps: in Hub, Triggers, new trigger, YAML view: paste each of the three files and save. The names of the connection and of
+- Steps: in Hub, Triggers, new trigger, YAML view: paste each of the eight files and save. The names of the connection and of
   the daemons must match those of H04; I update the files first if they differ.
-- Done: Hub accepts all three.
+- Done: Hub accepts all eight. It checks each model against the daemon when you save.
 - Rollback: turn them off in the same place.
 
 ## T07 — Run the rounds
 
 - Status: planned. Dependencies: H06.
-- Files: this file (R1–R4, R6, R10).
+- Files: this file (R1–R4, R6, R10–R12).
 - Steps: create the situations with issues, labels and comments, then only watch. Record for each run the time from event
   to start, its length and the account that acted. Look for double starts and for `platform-resume` continuing an ended run.
 - Done: each test has a result with links to the PRs. A failed test is tried again once after a fix, and both results are kept.
@@ -240,7 +245,7 @@ R10 reads GitHub's review state. Nothing is merged.
 - Status: planned. Dependencies: T08.
 - Files: `docs/research/hub-trial.md`, `docs/README.md`, `docs/handoff.md`, this file.
 - Change: what worked and what did not, with evidence; what Hub stores and how large it grew; memory of Hub and the pods;
-  usage cost of a round as far as it can be read; answers to the spec's open questions; a recommendation: Hub or schedules.
+  usage and rounds per model grade, as far as they can be read; answers to the spec's open questions; a recommendation: Hub or schedules.
 - Done: PR open. The plan for stage 2 follows in its own PR after H08.
 
 ## H08 — Decide on Hub

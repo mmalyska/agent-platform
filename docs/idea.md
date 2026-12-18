@@ -35,8 +35,9 @@ and the approvals waiting for the owner.
 ## Principles
 
 1. **Same harness for interactive and background work.** Background agents run the real `claude` and `codex` CLIs, with
-   the same model class, the same base image, the same `AGENTS.md`, skills and plugins as interactive sessions. No
-   separate agent framework calls the models directly. Hermes failed exactly where this did not hold.
+   the same base image, the same `AGENTS.md`, skills and plugins as interactive sessions. No separate agent framework
+   calls the models directly. Hermes failed exactly where this did not hold. The model follows the work: a standard
+   model carries out tasks that an approved plan describes exactly; planning, hard tasks and validation get a strong one.
 2. **Memory lives in files, not chats.** Ideas, specs, plans, decisions and progress notes in a repository are the source
    of truth. A session can be thrown away: any agent on any day picks the work up from the files. This, not keeping
    chats alive, answers cache expiry and compaction.
@@ -136,6 +137,7 @@ Not part of the platform:
 | 2026-12-18 | Agents may open PRs without asking for work in a plan the owner approved: its tasks, and the fixes they turn out to need. This replaces "no PR without the owner's word" of 2026-12-17 for such work. Merging and enabling auto-merge stay with the owner until the merge policy is decided ([spec](plans/merge-policy/spec.md), draft). |
 | 2026-12-18 | **The owner governs, agents carry out** (principle 4). The owner (`mmalyska`) approves specs and plans; `agent-rosie` does the work and opens the PRs; `rudi-the-brain` validates and merges them, and merges Renovate PRs or leaves them for the owner. The owner keeps, for now and enforced by GitHub: specs, plans and decisions; the agents' rules, workflows and merge settings; in home-ops the nodes, core apps and access control; creating secrets and deleting data. More may go to the agents later. See the [spec](plans/merge-policy/spec.md). |
 | 2026-12-18 | Paseo Hub is tested before the agents' merging is built. If it works, it starts `agent-rosie` and `rudi-the-brain` on GitHub events, and Hermes is removed once they have taken over its Renovate work, in one step and without a period side by side. |
+| 2026-12-18 | **The model follows the work, not the account** (changes principle 1, which asked for the same model class everywhere). Both agent accounts can use Claude Code and Codex. Each task has a grade, standard or strong, approved with its plan; validation is always strong and runs on the provider that did not write the change. See "Models" in the [spec](plans/merge-policy/spec.md). |
 
 ## Private repositories
 
