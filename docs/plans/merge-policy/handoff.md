@@ -5,14 +5,14 @@ State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated
 ## Where it stands
 
 **The plan for stage 1 is approved** (PR #33 merged 2026-12-18, with D1–D6 as recommended). T01 and T02
-are complete, H01 is in progress. Nothing else exists yet: no Hub, no rudi pod, no scratch repository. The GitHub App
+are complete, H01 is complete too. Nothing else exists yet: no Hub, no rudi pod, no scratch repository. The GitHub App
 `mmalyska-paseo-hub` exists but is empty.
 
 | Task | PR | State |
 |---|---|---|
 | T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Merged 2026-12-19, active in dev-workspace |
 | T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Merged and applied 2026-12-19; a fresh plan shows no changes |
-| H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops #6809 | Merged 2026-12-19, pod restarted, git identity applied. Left: the owner revokes the old token |
+| H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops #6809 | Merged 2026-12-19, pod restarted, git identity applied, old token revoked. Complete |
 | H02, secrets and the App | none | Done 2026-12-19. The Bitwarden IDs are in the two PRs below |
 | T03, PR B: Hub | home-ops #6814 | Merged 2026-12-19, waits for its secrets |
 | T04, PR C: the rudi pod | home-ops #6815 | Merged 2026-12-19, waits for its secret |
@@ -26,7 +26,6 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H01**, last step | The check passed on 2026-12-19: revoke the old token and delete `SSH_SIGNING_KEY` from the Bitwarden project of dev-workspace. Then tick H01 |
 | Owner | **H04**, move the five new secrets | From the Bitwarden project of dev-workspace to that of the cluster; none may stay, or agents in dev-workspace can read them |
 | Agent | Check of **H04** once the secrets are moved | T06 only after H05 |
 
