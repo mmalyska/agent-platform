@@ -14,7 +14,7 @@ Unless a task says otherwise:
 
 - [x] T01 dotfiles: a remote workspace commits as agent-rosie
 - [ ] H01 dev-workspace gets rosie's token
-- [ ] H02 Secrets and the GitHub App
+- [x] H02 Secrets and the GitHub App
 - [ ] H03 Scratch repository
 - [x] T02 PR A: firewall for the hook host
 - [ ] T03 PR B: Hub on the home network
@@ -99,7 +99,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## H02 — Secrets and the GitHub App
 
-- Status: planned. Owner: **owner**.
+- Status: complete (2026-12-19; the owner confirmed that the events can be selected now, see "Events"). Owner: **owner**.
 - **In Bitwarden**, project of the cluster, create these and send me the IDs (not the values):
 
   | Name | Value |
@@ -120,7 +120,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
   | Webhook URL | `https://paseo-hub-hook.<domain>/webhook` |
   | Webhook secret | The value of `PASEO_HUB_GITHUB_WEBHOOK_SECRET` |
   | Repository permissions | Contents, Issues, Pull requests: read and write. Metadata: read |
-  | Events | Issue comment, Issues, Pull requests, Pull request review, Pull request review comment, Push |
+  | Events (GitHub lists them only while the webhook is "Active": switch it on, select, save, switch it off) | Issue comment, Issues, Pull requests, Pull request review, Pull request review comment, Push |
   | Where it can be installed | Only on this account |
 
   Then generate a client secret and a private key, and put both into Bitwarden (the key as the whole `.pem` text, ending
@@ -151,7 +151,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T03 — PR B: Hub on the home network
 
-- Status: planned. Dependencies: H02 for the IDs.
+- Status: PR open (home-ops #6814, 2026-12-19). Dependencies: H02 for the IDs.
 - Files: home-ops `cluster/apps/ai/paseo-hub/**`, `docs/src/k8s/` (the same page), through the skill `add-app`.
 - Change:
   - Namespace `paseo-hub`; one replica, strategy `Recreate` (the embedded database allows one process).
@@ -170,7 +170,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T04 — PR C: the rudi pod
 
-- Status: planned. Dependencies: H02 for the ID.
+- Status: PR open (home-ops #6815, 2026-12-19). Dependencies: H02 for the ID.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `docs/src/k8s/agent-workspaces.md`.
 - Change: an entry `mmalyska-agent-rudi`, modelled on the trial pod: same image, the Paseo daemon with `platform-resume`, ntfy, no
   Kubernetes access, interface on the home network (`paseo-rudi`), rudi's token, signing key and git name, and its own
@@ -215,6 +215,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 - Status: planned. Owner: **owner**. Dependencies: H04.
 - Steps:
   1. Open `https://paseo-hub.<domain>` and log in with the address from PR B and `PASEO_HUB_OWNER_PASSWORD`.
+     Hub asks for a new password at once; keep that one.
   2. Integrations, GitHub, Connect. On GitHub choose **Only select repositories** and only `agent-platform-scratch`. Send me the
      connection's name.
   3. In the rudi pod over SSH, log in to Claude Code and to Codex. In the trial pod, check that both logins still work.
@@ -245,7 +246,8 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 ## H06 — Merge D, switch the webhook on
 
 - Status: planned. Owner: **owner**. Dependencies: T06.
-- Steps: merge D. When it is synced, turn "Active" on for the App's webhook.
+- Steps: merge D. When it is synced, turn "Active" on for the App's webhook and check
+  that the six events of H02 are still selected.
 - Done: the App's Recent Deliveries show an answer of 200 for a delivery. If it is 403, Cloudflare blocked it
   (`docs/src/k8s/argocd-webhook.md` in home-ops, "Troubleshooting a delivery").
 

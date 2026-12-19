@@ -13,6 +13,9 @@ are complete, H01 is in progress. Nothing else exists yet: no Hub, no rudi pod, 
 | T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Merged 2026-12-19, active in dev-workspace |
 | T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Merged and applied 2026-12-19; a fresh plan shows no changes |
 | H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops #6809 | Merged 2026-12-19, pod restarted, git identity applied. Left: the owner revokes the old token |
+| H02, secrets and the App | none | Done 2026-12-19. The Bitwarden IDs are in the two PRs below |
+| T03, PR B: Hub | home-ops #6814 | Open |
+| T04, PR C: the rudi pod | home-ops #6815 | Open, independent of #6814 |
 
 Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
 [tasks.md](tasks.md).
@@ -22,9 +25,9 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 | Who | Task | Notes |
 |---|---|---|
 | Owner | **H01**, last step | The check passed on 2026-12-19: revoke the old token and delete `SSH_SIGNING_KEY` from the Bitwarden project of dev-workspace. Then tick H01 |
-| Owner | **H02**, five secrets and the App's settings | Afterwards send the five Bitwarden IDs, the App ID and the client ID. T03 and T04 wait for them |
+| Owner | **H04**, merge home-ops #6814 and #6815 | Any order. Then an agent does the read-only check of H04 |
 | Owner | **H03**, create the scratch repository | T05 waits for it |
-| Agent | **T03, T04** after H02; **T05** after H03 | Grade strong. T06 only after H05 |
+| Agent | Check of **H04** after the merges; **T05** after H03 | Grade strong. T06 only after H05 |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
@@ -55,6 +58,10 @@ time still need the owner's explicit request there.
 
 ## What to know before starting
 
+- **Hub's first start is the open risk of #6814:** as user 1000 with a read-only file system, which only its source supports so far.
+  If it fails, read the pod's log first; `/data/hub` and `/tmp` are the only writable places.
+- **The "daemon started" push does not name the pod,** and the script is shared, so naming it restarts the trial pod. Do that
+  together with another change of that pod.
 - **dev-workspace acts as `agent-rosie`** since 2026-12-19: a PR needs an approval by the owner or rudi, and repository settings are
   out of reach. It cannot push to `talos-jetson-orin` (no invitation yet).
 - **Order of the home-ops PRs:** B and C in any order (A is applied); D (public route) only when H05 is done.
