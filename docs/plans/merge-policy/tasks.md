@@ -26,10 +26,10 @@ Unless a task says otherwise:
 - [x] H06 Merge D, switch the webhook on
 - [x] T07 Check the public edge
 - [x] H07 Load the triggers, start the orchestrator
-- [ ] T08 Watch the trial
-- [ ] H08 Restarts and the off switch
-- [ ] T09 Finish the tests
-- [ ] T10 Results and recommendation
+- [x] T08 Watch the trial
+- [x] H08 Restarts and the off switch
+- [x] T09 Finish the tests
+- [x] T10 Results and recommendation
 - [ ] H09 Decide on Hub
 
 ## Tests
@@ -48,10 +48,10 @@ Unless a task says otherwise:
 | R10 | A request with no signature or a wrong one, from the home network | Hub refuses it and starts nothing | PASS 2026-12-19: no signature, a wrong one and one made with another secret all got 401 |
 | R11 | Hub restarts during a review | The run ends properly or is reported as failed; the next event works | PASS 2026-12-19 on the second try, after the gateway fix (home-ops #6817): Hub restarted six seconds after a review began ([#9](https://github.com/mmalyska/agent-platform-scratch/pull/9), fourth commit). The daemon was back after 5 s, the review was sent once and its run closed, and the next commit was reviewed. **First try failed:** The running review ([#9](https://github.com/mmalyska/agent-platform-scratch/pull/9), third commit) was sent once and correctly, and Hub was back after 4 s. But the rudi daemon gave up its connection for good, so the next event would not start. Cause below |
 | R12 | The rudi pod restarts during a review, and an event arrives while it is down | The daemon reconnects by itself and the waiting run starts | PASS 2026-12-19, with one gap. The daemon reconnects by itself 8 s after the restart, and a PR opened right then was reviewed ([#11](https://github.com/mmalyska/agent-platform-scratch/pull/11)). **The interrupted review was lost:** Paseo resumed its agent, but its workspace was archived in the same second, and the commit (a423c3e in [#9](https://github.com/mmalyska/agent-platform-scratch/pull/9)) got no review. Hub showed that run as failed. In a second restart an event came 4 s before the daemon was back; its run waited and started at the reconnect |
-| R13 | The trial pod restarts in the middle of the plan; and a new chat is told to continue the plan | Both go on from the files and PRs, without doing a task twice | PASS for the restart, 2026-12-19: the trial pod restarted 17 s after two sub-agents had begun. The orchestrator and both resumed by themselves after 9 s. T07 to T10 ([#12](https://github.com/mmalyska/agent-platform-scratch/pull/12) to [#15](https://github.com/mmalyska/agent-platform-scratch/pull/15)) were each done once, and the late state of T02 was corrected. Still to see: a new chat takes over |
+| R13 | The trial pod restarts in the middle of the plan; and a new chat is told to continue the plan | Both go on from the files and PRs, without doing a task twice | PASS for the restart, 2026-12-19: the trial pod restarted 17 s after two sub-agents had begun. The orchestrator and both resumed by themselves after 9 s. T07 to T10 ([#12](https://github.com/mmalyska/agent-platform-scratch/pull/12) to [#15](https://github.com/mmalyska/agent-platform-scratch/pull/15)) were each done once, and the late state of T02 was corrected. A new chat then took over from the files: no sub-agent started, T04 closed after the owner's word |
 | R14 | A PR by rosie on an owner-only path, and a normal one, both approved by rudi | GitHub still asks for the owner's review on the first, and not on the second | PASS 2026-12-19: rudi approved [#4](https://github.com/mmalyska/agent-platform-scratch/pull/4), on the owner's path, and GitHub still asks for a review; [#5](https://github.com/mmalyska/agent-platform-scratch/pull/5) and [#6](https://github.com/mmalyska/agent-platform-scratch/pull/6) are free to merge with rudi's approval alone |
 | R15 | A task given to Codex | rudi reviews it on Claude | Dropped 2026-12-19: reviews always run on Codex |
-| R16 | The same hard task on a standard and on a strong model | Rounds, time and usage of both are recorded | 2026-12-19: no difference in the result. Standard ([#13](https://github.com/mmalyska/agent-platform-scratch/pull/13)) and strong ([#15](https://github.com/mmalyska/agent-platform-scratch/pull/15)) each took 2 rounds, with the same finding in round 1 (dates at the edge of the calendar). 22 own cases and 20,000 random ones in four zones gave equal answers from both. Strong wrote 29 tests, standard 16. Usage not known yet |
+| R16 | The same hard task on a standard and on a strong model | Rounds, time and usage of both are recorded | 2026-12-19: no difference in the result. Standard ([#13](https://github.com/mmalyska/agent-platform-scratch/pull/13)) and strong ([#15](https://github.com/mmalyska/agent-platform-scratch/pull/15)) each took 2 rounds, with the same finding in round 1 (dates at the edge of the calendar). 22 own cases and 20,000 random ones in four zones gave equal answers from both. Strong wrote 29 tests, standard 16. Usage per model not known: the Claude plan was shared with other sessions |
 
 R14 reads GitHub's review state. Nothing is merged by an agent.
 
@@ -282,7 +282,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T08 — Watch the trial
 
-- Status: in progress (since 2026-12-19). Dependencies: H07.
+- Status: complete (2026-12-19). Dependencies: H07.
 - Files: this file (R1–R8, R14–R16).
 - Steps: read the PRs and reviews from dev-workspace, and write the comment for R8. Record for each review the time from
   the event to its start, its length and account. The owner sends what only Paseo shows: the chat's messages, the models of the
@@ -318,7 +318,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## H08 — Restarts and the off switch
 
-- Status: planned. Owner: **owner**. Dependencies: T08, with at least two tasks of the plan left (T05 keeps some for this).
+- Status: complete (2026-12-19). Off switch: without `hub.execute` the event waited and nothing started; its run began when it was granted again. Owner: **owner**. Dependencies: T08, with at least two tasks of the plan left (T05 keeps some for this).
 - Steps, when I say that a run is active:
   1. Restart Hub (R11): in Argo CD, `paseo-hub`, restart of the Deployment.
   2. Restart the rudi pod the same way (R12).
@@ -328,13 +328,13 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T09 — Finish the tests
 
-- Status: planned. Dependencies: H08.
+- Status: complete (2026-12-19). Dependencies: H08.
 - Files: this file (R11–R13 and the off switch).
 - Done: no test is NOT RUN without a reason.
 
 ## T10 — Results and recommendation
 
-- Status: planned. Dependencies: T09.
+- Status: complete (2026-12-19). Dependencies: T09.
 - Files: `docs/research/hub-trial.md`, `docs/README.md`, `docs/handoff.md`, this file.
 - Change: what worked and what did not, with evidence; how well the orchestrator held the plan; the cost of the heartbeat;
   usage and rounds per model grade, as far as they can be read; what Hub stores and how large it grew; memory of Hub and the

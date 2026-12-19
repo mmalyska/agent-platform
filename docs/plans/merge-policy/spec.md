@@ -278,10 +278,8 @@ kanban board: PRs and the plan files. Its long-term memory is not carried over, 
 ## Open questions
 
 - [x] **Can one trigger start two different daemons?** No, a trigger names one. It no longer matters: Hub starts only rudi.
-- [ ] **What does Hub store,** and where: PGlite on a volume or PostgreSQL? PGlite is enough for the trial; the plan decides for
-  later.
-- [ ] **Does "extra approval for unattributed changes"** (on in every ruleset) ask for more than rudi's approval? To be tried
-  on one PR; the owner turns it off if so.
+- [x] **What does Hub store,** and where? The embedded database on a volume is enough ([hub-trial.md](../../research/hub-trial.md)).
+- [x] **Does "extra approval for unattributed changes"** (on in every ruleset) ask for more than rudi's approval? No, tried 2026-12-19.
 
 ## Verification
 

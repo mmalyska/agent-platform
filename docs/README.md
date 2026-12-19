@@ -18,6 +18,7 @@
 | [validation-paseo.md](research/validation-paseo.md) | The idea checked against Paseo |
 | [paseo-security.md](research/paseo-security.md) | Paseo and Hub security from source and advisories |
 | [audit-paseo-plugins.md](research/audit-paseo-plugins.md) | Source audit of the Continuity Plus and Usage Auto Resume plugins |
+| [hub-trial.md](research/hub-trial.md) | Stage 1 of the merge policy: the trial of Paseo Hub and the orchestrator, with a recommendation |
 
 ## Plans
 
