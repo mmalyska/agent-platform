@@ -184,7 +184,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T05 — Content, plan and triggers of the scratch repository
 
-- Status: in progress, branch `feat/trial-content` in the scratch repository, not committed yet. Dependencies: H03.
+- Status: PR open (agent-platform-scratch #1, 2026-12-19). Hub's own parser (0.12.0) accepts the three triggers. Dependencies: H03.
 - Files: all of `mmalyska/agent-platform-scratch`.
 - Change:
   - A small script with a test and a CI workflow, so that a change can be right or wrong.
@@ -235,7 +235,8 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
      ```
 
      The logout matters: with the login an agent in the pod could change the triggers.
-- Done: Hub shows the daemon online and able to run agents. Send me its name.
+- Done: Hub shows the daemon online and able to run agents. Rename it to `agent-rudi` in Hub: the triggers use that
+  name, and Hub makes the first one from the pod's host name.
 - Rollback: `paseo hub disconnect` in the pod; remove the App's installation on GitHub.
 
 ## T06 — PR D: the public webhook route

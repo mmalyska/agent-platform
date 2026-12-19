@@ -17,6 +17,7 @@ are complete, H01 is in progress. Nothing else exists yet: no Hub, no rudi pod, 
 | T03, PR B: Hub | home-ops #6814 | Merged 2026-12-19, waits for its secrets |
 | T04, PR C: the rudi pod | home-ops #6815 | Merged 2026-12-19, waits for its secret |
 | H03, scratch repository | none | Done 2026-12-19 |
+| T05, its content | agent-platform-scratch #1 | Open |
 
 Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
 [tasks.md](tasks.md).
@@ -27,7 +28,7 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 |---|---|---|
 | Owner | **H01**, last step | The check passed on 2026-12-19: revoke the old token and delete `SSH_SIGNING_KEY` from the Bitwarden project of dev-workspace. Then tick H01 |
 | Owner | **H04**, move the five new secrets | From the Bitwarden project of dev-workspace to that of the cluster; none may stay, or agents in dev-workspace can read them |
-| Agent | Check of **H04** once the secrets are moved; finish **T05** | T06 only after H05 |
+| Agent | Check of **H04** once the secrets are moved | T06 only after H05 |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
