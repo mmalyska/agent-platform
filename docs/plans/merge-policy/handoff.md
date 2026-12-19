@@ -20,11 +20,11 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **Merge #6800** (T02) | Check first in HCP Terraform that the one change is `cloudflare_ruleset.zone_level_custom_waf`, only its first two rules' expressions and descriptions; agents cannot read the run (below). Merging applies at Cloudflare; safe now, `paseo-hub-hook` has no route until T06 |
+| Owner | **Merge #6800** (T02) | Checked on 2026-12-19 with a plan from dev-workspace: the one change is `cloudflare_ruleset.zone_level_custom_waf`, only its first two rules' expressions and descriptions. Merging applies at Cloudflare; safe now, `paseo-hub-hook` has no route until T06 |
 | Owner | **H01**, dev-workspace gets rosie's token | Ready: T01's PR is open. Merge dotfiles #42 in step 5, and home-ops #6788 for the restart in step 6. Ends every session in dev-workspace |
 | Owner | **H02**, five secrets and the App's settings | Afterwards send the five Bitwarden IDs, the App ID and the client ID. T03 and T04 wait for them |
 | Owner | **H03**, create the scratch repository | T05 waits for it |
-| Agent | After H01: the check of H01 | `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid` |
+| Agent | After H01: the check of H01 | `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid`; `/workspaces/AGENTS.md` names `agent-rosie` |
 | Agent | **T03, T04** after H02; **T05** after H03 | Grade strong. T06 only after #6800 is applied and H05 is done |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
