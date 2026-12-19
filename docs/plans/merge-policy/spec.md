@@ -108,8 +108,8 @@ change outside the plan's scope goes back to the owner as a change of the plan, 
 
 ## Models
 
-Both accounts can use both CLIs. **The work sets the grade, and the author of a change sets the provider of its check.**
-Added on 2026-12-18 with the plan of stage 1.
+Both accounts can use both CLIs. **The work sets the grade. Reviews always run on Codex.**
+Added on 2026-12-18 with the plan of stage 1; the fixed reviewer is the owner's decision of 2026-12-19.
 
 | Work | Grade | Why |
 |---|---|---|
@@ -127,8 +127,8 @@ Added on 2026-12-18 with the plan of stage 1.
 | Strong | `claude-opus-5-5` | `gpt-6.3-astra` |
 
 - **The owner's PRs** are reviewed on a strong model too.
-- **Provider:** rudi uses the one that did not write the change. If that one is at its limit, the merge waits.
-- **Default pair:** rosie on Claude, rudi on Codex. The owner's Claude plan is Pro, where a strong model uses up the limit
+- **Provider:** rudi always uses Codex, also for a change that Codex wrote. If Codex is at its limit, the merge waits.
+- **rosie works on Claude** unless a task names Codex. So most changes are still checked by the other provider. The owner's Claude plan is Pro, where a strong model uses up the limit
   quickly.
 - **Where it is set:** every task in `tasks.md` has a grade, so the owner approves it with the plan. The model names are in
   the orchestrator's instructions and in Hub's trigger files, both owner's paths. A new model is a change there, not in
@@ -170,8 +170,8 @@ five that built and rolled out the images would have merged without the owner.
    are inside its scope; all checks of the latest commit passed; the ruleset is in place; the switch is on. The script
    decides whether rudi may approve; rudi decides whether it should. GitHub then lets the orchestrator merge exactly the
    commit that was approved. For Renovate PRs the written policy takes the place of the plan.
-5. **An independent check.** rudi does not see rosie's chat, only the plan, the diff and the results. Where possible it
-   runs on the other provider (Codex checks Claude's work and the reverse).
+5. **An independent check.** rudi does not see rosie's chat, only the plan, the diff and the results. It runs on
+   Codex, and most changes are written by Claude.
 6. **The watch after a merge, and the revert,** by whoever merged: the orchestrator, or rudi
    for Renovate. A failed check on `main`, a failed image or an unhealthy app stops further
    merges of that plan.

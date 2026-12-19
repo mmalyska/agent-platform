@@ -1,18 +1,23 @@
 # Handoff: governance and merge policy
 
-State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-19, session 9.
+State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-19, session 10.
 
 ## Where it stands
 
 **The plan for stage 1 is approved** (PR #33 merged 2026-12-18, with D1–D6 as recommended). T01 and T02
-are complete, H01 is in progress. Nothing else exists yet: no Hub, no rudi pod, no scratch repository. The GitHub App
+are complete, H01 is complete too. Nothing else exists yet: no Hub, no rudi pod, no scratch repository. The GitHub App
 `mmalyska-paseo-hub` exists but is empty.
 
 | Task | PR | State |
 |---|---|---|
-| T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Merged 2026-12-19. Not active in dev-workspace before H01 |
+| T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Merged 2026-12-19, active in dev-workspace |
 | T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Merged and applied 2026-12-19; a fresh plan shows no changes |
-| H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops `feat/dev-workspace-rosie-secrets` | PRs open; the order is in the task |
+| H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops #6809 | Merged 2026-12-19, pod restarted, git identity applied, old token revoked. Complete |
+| H02, secrets and the App | none | Done 2026-12-19. The Bitwarden IDs are in the two PRs below |
+| T03, PR B: Hub | home-ops #6814 | Merged 2026-12-19, healthy |
+| T04, PR C: the rudi pod | home-ops #6815 | Merged 2026-12-19, healthy |
+| H03, scratch repository | none | Done 2026-12-19 |
+| T05, its content | agent-platform-scratch #1 | Open |
 
 Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
 [tasks.md](tasks.md).
@@ -21,11 +26,8 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H01**, dev-workspace gets rosie's token | Changed on 2026-12-19: it reuses rosie's existing secrets. Three steps in the task; the last one ends every session in dev-workspace |
-| Owner | **H02**, five secrets and the App's settings | Afterwards send the five Bitwarden IDs, the App ID and the client ID. T03 and T04 wait for them |
-| Owner | **H03**, create the scratch repository | T05 waits for it |
-| Agent | After H01: the two commands and the check of H01 | First thing in the first session after the restart. Until then commits fail: git still names the old key, which the new pod does not hold |
-| Agent | **T03, T04** after H02; **T05** after H03 | Grade strong. T06 only after H05 |
+| Owner | **H05**, first login, GitHub connection, rudi pod | Steps in the task. Merge agent-platform-scratch #1 first |
+| Agent | **T06** after H05 | The public webhook route |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
@@ -56,10 +58,10 @@ time still need the owner's explicit request there.
 
 ## What to know before starting
 
-- **Before H01, dev-workspace still acts as `mmalyska`,** an admin who may bypass rulesets. After it, as `agent-rosie`: a PR
-  needs an approval by the owner or rudi, and repository settings are out of reach. First thing in the first session after
-  H01: the check in the task.
-- **After H01 read `/workspaces/AGENTS.md` again.** T01 changes its text about the token and the signing key.
+- **The "daemon started" push does not name the pod,** and the script is shared, so naming it restarts the trial pod. Do that
+  together with another change of that pod.
+- **dev-workspace acts as `agent-rosie`** since 2026-12-19: a PR needs an approval by the owner or rudi, and repository settings are
+  out of reach. It cannot push to `talos-jetson-orin` (no invitation yet).
 - **Order of the home-ops PRs:** B and C in any order (A is applied); D (public route) only when H05 is done.
 - **A new secret for a workspace that already exists takes two PRs** in home-ops, the allowlist first. The rudi pod is new, so one
   PR is enough.
