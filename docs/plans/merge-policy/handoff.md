@@ -27,7 +27,7 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Connect the rudi daemon again, and decide on the fix for R11 | See "Seen so far" in T08. Part 2 and the other restarts wait |
+| Owner | **H08**, rest: restart the rudi pod (R12), then the trial pod during part 2 (R13), then the off switch | R11 is done |
 | Agent | **T08**, watching the trial | Results so far are in the task |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
