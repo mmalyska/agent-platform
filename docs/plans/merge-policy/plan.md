@@ -104,7 +104,7 @@ owner ── home network ─> Paseo Hub ── outbound WebSocket of the daemon
 
 - Reads the plan and its tasks from `main`. Starts a sub-agent for each task whose dependencies are done, at most two at a
   time, in a worktree of its own, with the provider and model of the task's grade.
-- A sub-agent does its task, opens the PR and labels it `by:claude` or `by:codex`.
+- A sub-agent does its task, and opens the PR. Opening it starts the review.
 - Paseo tells the orchestrator when a sub-agent ends. A review has no such signal, so a heartbeat asks every 10 minutes for the
   state of the open PRs, and is deleted when there are none.
 - Findings go back to the sub-agent that wrote the change, from the second round to a strong model.
@@ -112,12 +112,11 @@ owner ── home network ─> Paseo Hub ── outbound WebSocket of the daemon
 - A question or a blocker goes to the owner in the chat and as a push. Tasks that do not depend on it go on.
 - Keeps `tasks.md` current on its branch, so that a new chat can continue.
 
-**Triggers in Hub,** three files:
+**Triggers in Hub,** two files (changed on 2026-12-19: reviews always run on Codex, so no label has to choose the provider):
 
 | File | Event | Only from | rudi runs on | Does |
 |---|---|---|---|---|
-| `review-by-claude` | Label `by:claude` added, or new commits on a PR with it | `agent-rosie` | Codex, strong | Checks the PR against the plan; approves, or requests changes with findings |
-| `review-by-codex` | The same with `by:codex` | `agent-rosie` | Claude, strong | The same |
+| `review-rosie` | PR opened, marked ready, or new commits | `agent-rosie` | Codex, strong | Checks the PR against the plan; approves, or requests changes with findings |
 | `review-owner` | PR opened, marked ready, or new commits | `mmalyska` | Codex, strong | Comments only; never approves or merges |
 
 Each review is a new session. After three rounds without approval rudi says so, and the orchestrator brings it to the owner.
@@ -151,8 +150,8 @@ Merging this plan accepts the recommended option of each. To change one, comment
 - **D4. The scratch repository is public:** `mmalyska/agent-platform-scratch`. GitHub Free has no rulesets or required
   code owners on private repositories, and the trial needs both.
 - **D5. The model follows the work, not the account** (your answer of 2026-12-18; table in the [spec](spec.md), "Models").
-  The grade is in each task; the orchestrator picks rosie's model from it, and the trigger files fix rudi's. Both pods are
-  logged in to Claude Code and Codex.
+  The grade is in each task; the orchestrator picks rosie's model from it, and the trigger files fix rudi's: always
+  Codex (2026-12-19). The trial pod is logged in to both CLIs, the rudi pod needs only Codex.
 - **D6. Triggers are deployed by you only.** The files live in the scratch repository under your `CODEOWNERS` path, and you
   paste them into Hub's dashboard. Whoever can deploy a trigger decides what runs as rudi, so no pod keeps a login to Hub.
 
@@ -183,7 +182,7 @@ anybody's. Work that needs your account (repository settings, releases that need
 1. H01: dev-workspace changes to rosie. Independent of the rest, best first.
 2. H02 and H03: secrets, the App, the scratch repository.
 3. H04 and H05: merge A, B and C, then log in to Hub and the rudi pod.
-4. H06 and H07: merge D, load three triggers, start the orchestrator's chat.
+4. H06 and H07: merge D, load two triggers, start the orchestrator's chat.
 5. H08 and H09: restarts, then the decision.
 
 ## Order
@@ -213,7 +212,7 @@ PR D may not be merged before A is applied: the route would be open to everyone 
 ## Authorization and runtime impact
 
 - **With the approval,** agents open the PRs of this plan without asking. In the scratch repository the orchestrator and its
-  sub-agents create branches, PRs, labels and comments.
+  sub-agents create branches, PRs and comments.
 - **Still the owner's:** every merge, everything in Bitwarden, the GitHub App, logins, `hub.execute`, triggers, restarts.
 - **Actors:** the build session works solo, without sub-agents. The orchestrator's sub-agents are what the trial tests.
 - **Limits of dev-workspace:** no Paseo and no Hub is run here (memory). Hub is seen working for the first time after H04.
@@ -241,8 +240,8 @@ PR D may not be merged before A is applied: the route would be open to everyone 
   `tasks.md` and the PRs, not in the chat; R13 tests it. `platform-resume` continues the orchestrator after a limit but not its
   sub-agents, so the orchestrator has to start those again.
 - **The heartbeat costs usage** even when nothing happens. Measured in the trial. If it is too much, the interval grows.
-- **rosie sets the label that chooses the reviewer's provider.** A wrong label gives a review by the same provider, a missing
-  one no review at all. Nothing is merged in the trial; in stage 3 the gate script checks the author's provider.
+- **A change that Codex wrote is checked by Codex.** It is a separate session on a strong model, but it may share a blind spot.
+  Accepted by the owner, since most work is done by Claude.
 - **An agent is misled by a text on GitHub.** The triggers accept only named accounts, but an agent can read other comments.
   Mitigation: the instructions say to use only text of the three accounts; R8 includes such a comment.
 - **Hub changes quickly** (four releases since September). It is pinned; updates wait until the trial ends.
