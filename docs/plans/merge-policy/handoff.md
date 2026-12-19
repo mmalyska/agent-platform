@@ -27,8 +27,8 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H06**: switch the App's webhook on, then **H07** | T07 passed before the switch |
-| Agent | **T08** after H07 | Read-only, from dev-workspace |
+| Owner | Answer the orchestrator, then R7 and R8 from the laptop | Part 2 of the trial plan waits for H08 |
+| Agent | **T08**, watching the trial | Results so far are in the task |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
