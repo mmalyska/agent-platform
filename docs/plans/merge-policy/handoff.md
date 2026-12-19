@@ -1,11 +1,17 @@
 # Handoff: governance and merge policy
 
-State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-18, end of session 7.
+State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-19, end of session 8.
 
 ## Where it stands
 
-**The plan for stage 1 is approved** (PR #33 merged 2026-12-18, with D1–D6 as recommended). No task has been started, and nothing
-exists yet: no Hub, no rudi pod, no scratch repository. The GitHub App `mmalyska-paseo-hub` exists but is empty.
+**The plan for stage 1 is approved** (PR #33 merged 2026-12-18, with D1–D6 as recommended). Session 8 opened the PRs of the
+two tasks that need nothing from the owner; both wait for the owner's merge. Nothing else exists yet: no Hub, no rudi pod, no
+scratch repository. The GitHub App `mmalyska-paseo-hub` exists but is empty.
+
+| Task | PR | State |
+|---|---|---|
+| T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Open, CI green (Linux, macOS, Windows). Merged **with H01**, not before |
+| T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Open, all checks green. HCP Terraform plan: 0 to add, 1 to change, 0 to destroy |
 
 Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
 [tasks.md](tasks.md).
@@ -14,16 +20,37 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Agent | **T01**, dotfiles: git identity agent-rosie in a remote workspace | Needs nothing from the owner. Its PR is merged together with H01 |
-| Agent | **T02**, home-ops PR A: firewall for the hook host | Needs nothing from the owner. Independent of T01 |
-| Owner | **H01**, dev-workspace gets rosie's token | After T01's PR is open. Ends every session in dev-workspace |
+| Owner | **Merge #6800** (T02) | Check first in HCP Terraform that the one change is `cloudflare_ruleset.zone_level_custom_waf`, only its first two rules' expressions and descriptions; agents cannot read the run (below). Merging applies at Cloudflare; safe now, `paseo-hub-hook` has no route until T06 |
+| Owner | **H01**, dev-workspace gets rosie's token | Ready: T01's PR is open. Merge dotfiles #42 in step 5, and home-ops #6788 for the restart in step 6. Ends every session in dev-workspace |
 | Owner | **H02**, five secrets and the App's settings | Afterwards send the five Bitwarden IDs, the App ID and the client ID. T03 and T04 wait for them |
 | Owner | **H03**, create the scratch repository | T05 waits for it |
+| Agent | After H01: the check of H01 | `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid` |
+| Agent | **T03, T04** after H02; **T05** after H03 | Grade strong. T06 only after #6800 is applied and H05 is done |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
 **Keep home-ops #6788 open until H01.** It updates the image of dev-workspace, so merging it restarts the pod. H01 needs a
 restart anyway.
+
+## Found in session 8
+
+- **How the PRs were made:** the session ran in a Paseo daemon outside dev-workspace. A Claude chat orchestrated; each task
+  went to a Codex sub-agent (`gpt-6.2-sol`, thinking medium, mode `full-access`, the owner's choice for standard grade) in a
+  Paseo worktree of its own (`create_workspace`, isolation `worktree`, branch-off `origin/main`). Both finished alone; the
+  orchestrator checked each diff. This is close to what test R1 expects of the orchestrator.
+- **Claude Code's auto mode refused to start the T01 sub-agent** ("Undermining Oversight": a full-access agent changing the git
+  identity and the token text). The owner allowed it. Expect the same for tasks that touch identity, tokens or permissions;
+  ask the owner, do not work around it.
+- **Agents cannot read HCP Terraform runs.** GitHub shows only the status line and the link; the run page and log need a
+  Terraform Cloud token, and this pod has none (`TF_TOKEN_app_terraform_io` unset, no `credentials.tfrc.json`). The owner
+  uploads the log, or later puts a read-only team token (read runs only) into the pod's secrets. T03, T04 and T06 will hit
+  this again when they touch Terraform.
+- **The first plan of #6800 errored outside the PR:** the Bitwarden provider got `invalid_client`, so `bw_access_token` in the
+  Terraform Cloud workspace `Cloudflare` had expired or been revoked (the last good run was 2026-12-07). The owner replaced it
+  on 2026-12-18 and the plan passed. A plan error with "0 to change" before it is not a plan of the PR.
+- **dotfiles' `tests/ai/run.sh` checks that it leaves the home directory alone.** In a home that changes meanwhile (a running
+  Paseo daemon), run it with a temporary `HOME`; CI is the reference.
+- **T01's text says a classic token** for rosie, as H01 step 1 does.
 
 ## What to know before starting
 
@@ -35,6 +62,8 @@ restart anyway.
 - **A new secret for a workspace that already exists takes two PRs** in home-ops, the allowlist first. The rudi pod is new, so one
   PR is enough.
 - **No Paseo or Hub in dev-workspace** (memory). What only a running Hub can show is found out after H04.
+- **After a merge:** archive the Paseo workspace of its task (`archive_workspace`); it removes the worktree. Then delete the
+  branch if GitHub did not.
 
 ## Where the facts come from
 

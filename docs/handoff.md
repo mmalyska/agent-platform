@@ -10,7 +10,7 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **the first piece is done; stage 1 of the merge policy is approved and starts next** ([handoff](plans/merge-policy/handoff.md)). Our own Paseo plugin for auto resume and continuity
+Phase: **stage 1 of the merge policy is under way** ([handoff](plans/merge-policy/handoff.md)): the PRs of T01 and T02 are open and wait for the owner (session 8, 2026-12-18). Our own Paseo plugin for auto resume and continuity
 (`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
 the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
 owner approves specs and plans; an orchestrator as `agent-rosie` carries them out and merges what `rudi-the-brain` approved.
@@ -86,8 +86,10 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The merge policy, stage 1:** H01 (rosie's token for dev-workspace, after the PR of T01 is open), H02 (secrets and GitHub
-  App) and H03 (scratch repository) in [tasks.md](plans/merge-policy/tasks.md).
+- **The merge policy, stage 1:** merge home-ops #6800 (T02, after checking its plan in HCP Terraform); H01 (rosie's token
+  for dev-workspace, with dotfiles #42 of T01), H02 (secrets and GitHub App) and H03 (scratch repository) in
+  [tasks.md](plans/merge-policy/tasks.md).
+- **Optional:** a read-only HCP Terraform token for the agents' pod, so agents can read plan logs themselves.
 - **home-ops #6788** (image of dev-workspace) stays open until H01, since merging it restarts dev-workspace.
 - **Rulesets:** nine older repositories still call theirs `hermes-protection`. Rename to `default-branch-protection` and turn on
   signed commits and squash-only on the website. The unused GitHub App `rudi-the-brain` can be deleted.
@@ -99,8 +101,8 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Start of the next session
 
-1. Read [plans/merge-policy/handoff.md](plans/merge-policy/handoff.md). The plan is approved; begin with T01 (dotfiles) and T02
-   (home-ops), which need nothing from the owner.
+1. Read [plans/merge-policy/handoff.md](plans/merge-policy/handoff.md). T01 and T02 are in review; the next agent tasks wait
+   for the owner (the H01 check after H01, T03 and T04 after H02, T05 after H03). Ask the owner which H tasks are done.
 2. Work on it on branches `<type>/merge-policy-<suffix>`. Push your own
    branch at milestones. Its PRs need no question (`AGENTS.md`).
 3. If a usage limit stops an agent, look at "Open checks" in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md).
