@@ -14,8 +14,8 @@ are complete, H01 is complete too. Nothing else exists yet: no Hub, no rudi pod,
 | T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Merged and applied 2026-12-19; a fresh plan shows no changes |
 | H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops #6809 | Merged 2026-12-19, pod restarted, git identity applied, old token revoked. Complete |
 | H02, secrets and the App | none | Done 2026-12-19. The Bitwarden IDs are in the two PRs below |
-| T03, PR B: Hub | home-ops #6814 | Merged 2026-12-19, waits for its secrets |
-| T04, PR C: the rudi pod | home-ops #6815 | Merged 2026-12-19, waits for its secret |
+| T03, PR B: Hub | home-ops #6814 | Merged 2026-12-19, healthy |
+| T04, PR C: the rudi pod | home-ops #6815 | Merged 2026-12-19, healthy |
 | H03, scratch repository | none | Done 2026-12-19 |
 | T05, its content | agent-platform-scratch #1 | Open |
 
@@ -26,8 +26,8 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H04**, move the five new secrets | From the Bitwarden project of dev-workspace to that of the cluster; none may stay, or agents in dev-workspace can read them |
-| Agent | Check of **H04** once the secrets are moved | T06 only after H05 |
+| Owner | **H05**, first login, GitHub connection, rudi pod | Steps in the task. Merge agent-platform-scratch #1 first |
+| Agent | **T06** after H05 | The public webhook route |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
@@ -58,8 +58,6 @@ time still need the owner's explicit request there.
 
 ## What to know before starting
 
-- **Hub's first start is the open risk of #6814:** as user 1000 with a read-only file system, which only its source supports so far.
-  If it fails, read the pod's log first; `/data/hub` and `/tmp` are the only writable places.
 - **The "daemon started" push does not name the pod,** and the script is shared, so naming it restarts the trial pod. Do that
   together with another change of that pod.
 - **dev-workspace acts as `agent-rosie`** since 2026-12-19: a PR needs an approval by the owner or rudi, and repository settings are

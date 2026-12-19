@@ -20,7 +20,7 @@ Unless a task says otherwise:
 - [x] T03 PR B: Hub on the home network
 - [x] T04 PR C: the rudi pod
 - [ ] T05 Content, plan and triggers of the scratch repository
-- [ ] H04 Merge A, B and C
+- [x] H04 Merge A, B and C
 - [ ] H05 First login, GitHub connection, rudi pod
 - [ ] T06 PR D: the public webhook route
 - [ ] H06 Merge D, switch the webhook on
@@ -209,8 +209,9 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## H04 — Merge A, B and C
 
-- Status: merged 2026-12-19, **not healthy yet**: the five new secrets were created in the Bitwarden project of
-  dev-workspace, which the cluster cannot read (404). The owner moves them to the project of the cluster. Owner: **owner**. Dependencies: T02, T03, T04.
+- Status: complete. Checked 2026-12-19 after the owner moved the secrets to the project of the cluster: both apps Synced and Healthy,
+  both health checks answer, volumes bound, first backups done. Hub runs as user 1000 with a read-only file system and GitHub
+  accepted its App; 537 MiB right after the start. Owner: **owner**. Dependencies: T02, T03, T04.
 - Steps: merge in any order. A applies at Cloudflare, B and C deploy through Argo CD. No running workspace restarts.
 - Check (agent, read-only): both apps Synced and Healthy, Hub's `/health` answers, the pods run, the volumes are bound, the
   firewall run succeeded.
