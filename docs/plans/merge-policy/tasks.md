@@ -91,7 +91,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
   ```
 
 - Check (agent): `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid`;
-  `grep agent-rosie /workspaces/AGENTS.md` finds the new text.
+  `grep agent-rosie /workspaces/AGENTS.md` finds the new text. **Passed 2026-12-19**, all three.
 - Then, **owner:** revoke the old token, and delete `SSH_SIGNING_KEY` from the project of dev-workspace; nothing uses it any more.
 - Later, when rosie first has to push there: invite `agent-rosie` to `talos-jetson-orin` with write access.
 - Rollback: revert the home-ops PR, put the old token back into Bitwarden, restart; revert the dotfiles changes and run

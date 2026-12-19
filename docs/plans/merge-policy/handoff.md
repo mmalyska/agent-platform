@@ -21,10 +21,9 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H01**, dev-workspace gets rosie's token | Changed on 2026-12-19: it reuses rosie's existing secrets. Three steps in the task; the last one ends every session in dev-workspace |
+| Owner | **H01**, last step | The check passed on 2026-12-19: revoke the old token and delete `SSH_SIGNING_KEY` from the Bitwarden project of dev-workspace. Then tick H01 |
 | Owner | **H02**, five secrets and the App's settings | Afterwards send the five Bitwarden IDs, the App ID and the client ID. T03 and T04 wait for them |
 | Owner | **H03**, create the scratch repository | T05 waits for it |
-| Agent | After H01: the two commands and the check of H01 | First thing in the first session after the restart. Until then commits fail: git still names the old key, which the new pod does not hold |
 | Agent | **T03, T04** after H02; **T05** after H03 | Grade strong. T06 only after H05 |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
@@ -56,10 +55,8 @@ time still need the owner's explicit request there.
 
 ## What to know before starting
 
-- **Before H01, dev-workspace still acts as `mmalyska`,** an admin who may bypass rulesets. After it, as `agent-rosie`: a PR
-  needs an approval by the owner or rudi, and repository settings are out of reach. First thing in the first session after
-  H01: the check in the task.
-- **After H01 read `/workspaces/AGENTS.md` again.** T01 changes its text about the token and the signing key.
+- **dev-workspace acts as `agent-rosie`** since 2026-12-19: a PR needs an approval by the owner or rudi, and repository settings are
+  out of reach. It cannot push to `talos-jetson-orin` (no invitation yet).
 - **Order of the home-ops PRs:** B and C in any order (A is applied); D (public route) only when H05 is done.
 - **A new secret for a workspace that already exists takes two PRs** in home-ops, the allowlist first. The rudi pod is new, so one
   PR is enough.
