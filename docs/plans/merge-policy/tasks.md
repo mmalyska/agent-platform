@@ -59,7 +59,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T01 — dotfiles: a remote workspace commits as agent-rosie
 
-- Status: planned. Dependencies: none.
+- Status: review (dotfiles #42, CI green on Linux, macOS and Windows; merged with H01). Dependencies: none.
 - Files: dotfiles `home/dot_gitconfig.tmpl`, `home/.chezmoidata/remote-workspace.yaml`, `docs/remote-workspace.md`,
   `home/.chezmoitemplates/workspace-agents.md`, `tests/ai/**`.
 - Change: in a remote workspace git uses the name `agent-rosie` and its GitHub noreply address, as the trial pod does. Other
@@ -71,7 +71,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## H01 — dev-workspace gets rosie's token
 
-- Status: planned. Owner: **owner**. Dependencies: T01 open. **It ends every session in dev-workspace**, so first let agents
+- Status: planned, ready (T01's PR is open). Owner: **owner**. Dependencies: T01 open. **It ends every session in dev-workspace**, so first let agents
   push their work.
 - Steps:
   1. As `agent-rosie` on GitHub, create a classic token with `repo`, `workflow` and `read:org`, as for the trial pod, but a new
@@ -129,7 +129,8 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T02 — PR A: firewall for the hook host
 
-- Status: planned. Dependencies: none.
+- Status: review (home-ops #6800, all checks green; HCP Terraform plan: 0 to add, 1 to change, 0 to destroy).
+  Dependencies: none.
 - Files: home-ops `provision/terraform/cloudflare/firewall.tf`, `docs/src/k8s/` (a page for Hub), `.github/mkdocs/mkdocs.yml`.
 - Change: the two existing rules for Argo CD's hook host, skip for GitHub's hook addresses and block for everything else,
   also cover `paseo-hub-hook`.
