@@ -12,11 +12,11 @@ Unless a task says otherwise:
 
 ## Progress
 
-- [ ] T01 dotfiles: a remote workspace commits as agent-rosie
+- [x] T01 dotfiles: a remote workspace commits as agent-rosie
 - [ ] H01 dev-workspace gets rosie's token
 - [ ] H02 Secrets and the GitHub App
 - [ ] H03 Scratch repository
-- [ ] T02 PR A: firewall for the hook host
+- [x] T02 PR A: firewall for the hook host
 - [ ] T03 PR B: Hub on the home network
 - [ ] T04 PR C: the rudi pod
 - [ ] T05 Content, plan and triggers of the scratch repository
@@ -59,7 +59,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T01 — dotfiles: a remote workspace commits as agent-rosie
 
-- Status: review (dotfiles #42, CI green on Linux, macOS and Windows; merged with H01). Dependencies: none.
+- Status: complete (dotfiles #42, merged 2026-12-19; the signing key changes once more with H01). Dependencies: none.
 - Files: dotfiles `home/dot_gitconfig.tmpl`, `home/.chezmoidata/remote-workspace.yaml`, `docs/remote-workspace.md`,
   `home/.chezmoitemplates/workspace-agents.md`, `tests/ai/**`.
 - Change: in a remote workspace git uses the name `agent-rosie` and its GitHub noreply address, as the trial pod does. Other
@@ -71,28 +71,30 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## H01 — dev-workspace gets rosie's token
 
-- Status: planned, ready (T01's PR is open). Owner: **owner**. Dependencies: T01 open. **It ends every session in dev-workspace**, so first let agents
-  push their work.
+- Status: in progress (changed on 2026-12-19, owner's decision). Owner: **owner**. Dependencies: T01. **Step 3 ends every session
+  in dev-workspace**, so first let agents push their work.
+- dev-workspace reuses the token and the signing key that `hermes-worker` and the trial pod already have
+  (`HERMES_WORKER_GITHUB_TOKEN`, `HERMES_WORKER_SIGNING_KEY`). No new token is created and no key changes its account. The price:
+  the three pods share one token, so it can only be revoked for all of them.
 - Steps:
-  1. As `agent-rosie` on GitHub, create a classic token with `repo`, `workflow` and `read:org`, as for the trial pod, but a new
-     one, so that it can be revoked alone.
-  2. GitHub allows a signing key on one account only. Remove the key of dev-workspace from your account (the one whose public
-     half is in `remote-workspace.yaml`) and add it to agent-rosie's as a **signing key**.
-  3. In the Bitwarden project of dev-workspace, replace the value of `GITHUB_TOKEN` with the new token.
-  4. Invite `agent-rosie` to `talos-jetson-orin` with write access. It is the only repository used here where it is missing.
-  5. Merge the PR of T01, then run this in dev-workspace. The last command rewrites `/workspaces/AGENTS.md`, which
-     `chezmoi apply ~/.gitconfig` leaves alone; a restart does not update it either.
+  1. Merge dotfiles #44 (branch `fix/merge-policy-rosie-key`): the public half of rosie's key.
+  2. Done 2026-12-19: in the Bitwarden project of dev-workspace, delete `GITHUB_TOKEN`. Otherwise it wins over rosie's at the next start. Keep your
+     old token valid until the check passes. If the container on your laptop gets its token from this project, give it one in its
+     own `devcontainer.env` first.
+  3. Merge the home-ops PR (branch `feat/dev-workspace-rosie-secrets`). It restarts dev-workspace.
+- Then, **agent** in the new session, since the git identity may change only when the new key is loaded:
 
-     ```sh
-     chezmoi update --apply=false && chezmoi apply ~/.gitconfig
-     chezmoi execute-template < "$(chezmoi source-path)/.chezmoiscripts/workspace/run_onchange_after_210-workspace-agents-md.sh.tmpl" | bash
-     ```
+  ```sh
+  chezmoi update --apply=false && chezmoi apply ~/.gitconfig
+  chezmoi execute-template < "$(chezmoi source-path)/.chezmoiscripts/workspace/run_onchange_after_210-workspace-agents-md.sh.tmpl" | bash
+  ```
 
-  6. Restart dev-workspace. If home-ops #6788 (new image) is still open, merging it does that.
-- Check (agent, in the new session): `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid`;
+- Check (agent): `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid`;
   `grep agent-rosie /workspaces/AGENTS.md` finds the new text.
-- Then, **owner:** revoke the old token. The local container on the laptop needs one of its own.
-- Rollback: the old token back into Bitwarden, the key back to your account, restart.
+- Then, **owner:** revoke the old token, and delete `SSH_SIGNING_KEY` from the project of dev-workspace; nothing uses it any more.
+- Later, when rosie first has to push there: invite `agent-rosie` to `talos-jetson-orin` with write access.
+- Rollback: revert the home-ops PR, put the old token back into Bitwarden, restart; revert the dotfiles changes and run
+  `chezmoi apply ~/.gitconfig`.
 
 ## H02 — Secrets and the GitHub App
 
@@ -137,13 +139,13 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T02 — PR A: firewall for the hook host
 
-- Status: review (home-ops #6800, all checks green; HCP Terraform plan: 0 to add, 1 to change, 0 to destroy).
+- Status: complete (home-ops #6800, merged and applied on 2026-12-19; a fresh plan shows no changes).
   Dependencies: none.
 - Files: home-ops `provision/terraform/cloudflare/firewall.tf`, `docs/src/k8s/` (a page for Hub), `.github/mkdocs/mkdocs.yml`.
 - Change: the two existing rules for Argo CD's hook host, skip for GitHub's hook addresses and block for everything else,
   also cover `paseo-hub-hook`.
 - Checks: `terraform fmt -check` and `validate`; the plan on the PR changes this one ruleset and keeps Argo CD's rules.
-- Done: PR open, green, and it says that merging applies the change at Cloudflare.
+- Done: PR merged, and its run confirmed in HCP Terraform. Auto-apply is off there: a merge alone changes nothing.
 - Rollback: revert; only after the route of T06 is gone.
 
 ## T03 — PR B: Hub on the home network
