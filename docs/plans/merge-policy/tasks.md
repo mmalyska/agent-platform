@@ -80,9 +80,17 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
      half is in `remote-workspace.yaml`) and add it to agent-rosie's as a **signing key**.
   3. In the Bitwarden project of dev-workspace, replace the value of `GITHUB_TOKEN` with the new token.
   4. Invite `agent-rosie` to `talos-jetson-orin` with write access. It is the only repository used here where it is missing.
-  5. Merge the PR of T01, then run `chezmoi update --apply=false && chezmoi apply ~/.gitconfig` in dev-workspace.
+  5. Merge the PR of T01, then run this in dev-workspace. The last command rewrites `/workspaces/AGENTS.md`, which
+     `chezmoi apply ~/.gitconfig` leaves alone; a restart does not update it either.
+
+     ```sh
+     chezmoi update --apply=false && chezmoi apply ~/.gitconfig
+     chezmoi execute-template < "$(chezmoi source-path)/.chezmoiscripts/workspace/run_onchange_after_210-workspace-agents-md.sh.tmpl" | bash
+     ```
+
   6. Restart dev-workspace. If home-ops #6788 (new image) is still open, merging it does that.
-- Check (agent, in the new session): `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid`.
+- Check (agent, in the new session): `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid`;
+  `grep agent-rosie /workspaces/AGENTS.md` finds the new text.
 - Then, **owner:** revoke the old token. The local container on the laptop needs one of its own.
 - Rollback: the old token back into Bitwarden, the key back to your account, restart.
 
