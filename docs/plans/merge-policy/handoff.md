@@ -1,6 +1,6 @@
 # Handoff: governance and merge policy
 
-State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-19, session 9.
+State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-19, session 10.
 
 ## Where it stands
 
@@ -10,9 +10,9 @@ are complete, H01 is in progress. Nothing else exists yet: no Hub, no rudi pod, 
 
 | Task | PR | State |
 |---|---|---|
-| T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Merged 2026-12-19. Not active in dev-workspace before H01 |
+| T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Merged 2026-12-19, active in dev-workspace |
 | T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Merged and applied 2026-12-19; a fresh plan shows no changes |
-| H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops `feat/dev-workspace-rosie-secrets` | PRs open; the order is in the task |
+| H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops #6809 | Merged 2026-12-19, pod restarted, git identity applied. Left: the owner revokes the old token |
 
 Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
 [tasks.md](tasks.md).

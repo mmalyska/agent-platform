@@ -71,8 +71,9 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## H01 — dev-workspace gets rosie's token
 
-- Status: in progress (changed on 2026-12-19, owner's decision). Owner: **owner**. Dependencies: T01. **Step 3 ends every session
-  in dev-workspace**, so first let agents push their work.
+- Status: in progress (changed on 2026-12-19, owner's decision). Owner: **owner**. Dependencies: T01. Steps 1-3 are done
+  (dotfiles #44, home-ops #6809, restart on 2026-12-19 17:05 UTC) and the agent's two commands ran the same day. Left: the
+  owner's step after the check.
 - dev-workspace reuses the token and the signing key that `hermes-worker` and the trial pod already have
   (`HERMES_WORKER_GITHUB_TOKEN`, `HERMES_WORKER_SIGNING_KEY`). No new token is created and no key changes its account. The price:
   the three pods share one token, so it can only be revoked for all of them.
