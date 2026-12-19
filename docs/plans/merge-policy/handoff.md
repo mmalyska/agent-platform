@@ -1,17 +1,18 @@
 # Handoff: governance and merge policy
 
-State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-19, end of session 8.
+State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-19, session 9.
 
 ## Where it stands
 
-**The plan for stage 1 is approved** (PR #33 merged 2026-12-18, with D1–D6 as recommended). Session 8 opened the PRs of the
-two tasks that need nothing from the owner; both wait for the owner's merge. Nothing else exists yet: no Hub, no rudi pod, no
-scratch repository. The GitHub App `mmalyska-paseo-hub` exists but is empty.
+**The plan for stage 1 is approved** (PR #33 merged 2026-12-18, with D1–D6 as recommended). T01 and T02
+are complete, H01 is in progress. Nothing else exists yet: no Hub, no rudi pod, no scratch repository. The GitHub App
+`mmalyska-paseo-hub` exists but is empty.
 
 | Task | PR | State |
 |---|---|---|
-| T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Open, CI green (Linux, macOS, Windows). Merged **with H01**, not before |
-| T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Open, all checks green. HCP Terraform plan: 0 to add, 1 to change, 0 to destroy |
+| T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Merged 2026-12-19. Not active in dev-workspace before H01 |
+| T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Merged and applied 2026-12-19; a fresh plan shows no changes |
+| H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops `feat/dev-workspace-rosie-secrets` | PRs open; the order is in the task |
 
 Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
 [tasks.md](tasks.md).
@@ -20,17 +21,19 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **Merge #6800** (T02) | Checked on 2026-12-19 with a plan from dev-workspace: the one change is `cloudflare_ruleset.zone_level_custom_waf`, only its first two rules' expressions and descriptions. Merging applies at Cloudflare; safe now, `paseo-hub-hook` has no route until T06 |
-| Owner | **H01**, dev-workspace gets rosie's token | Ready: T01's PR is open. Merge dotfiles #42 in step 5, and home-ops #6788 for the restart in step 6. Ends every session in dev-workspace |
+| Owner | **H01**, dev-workspace gets rosie's token | Changed on 2026-12-19: it reuses rosie's existing secrets. Three steps in the task; the last one ends every session in dev-workspace |
 | Owner | **H02**, five secrets and the App's settings | Afterwards send the five Bitwarden IDs, the App ID and the client ID. T03 and T04 wait for them |
 | Owner | **H03**, create the scratch repository | T05 waits for it |
-| Agent | After H01: the check of H01 | `gh api user -q .login` prints `agent-rosie`; a pushed commit has the reason `valid`; `/workspaces/AGENTS.md` names `agent-rosie` |
-| Agent | **T03, T04** after H02; **T05** after H03 | Grade strong. T06 only after #6800 is applied and H05 is done |
+| Agent | After H01: the two commands and the check of H01 | First thing in the first session after the restart. Until then commits fail: git still names the old key, which the new pod does not hold |
+| Agent | **T03, T04** after H02; **T05** after H03 | Grade strong. T06 only after H05 |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
-**Keep home-ops #6788 open until H01.** It updates the image of dev-workspace, so merging it restarts the pod. H01 needs a
-restart anyway.
+**HCP Terraform has auto-apply off:** after the merge of a Terraform PR its run waits until it is confirmed, which needs the
+owner's consent each time. The commit status is green meanwhile. dev-workspace can plan and read runs with its `TERRAFORM_TOKEN`.
+
+**home-ops #6807** (merged): sub-agents may commit, push and open PRs for tasks of an approved plan. Several writers at the same
+time still need the owner's explicit request there.
 
 ## Found in session 8
 
@@ -41,7 +44,7 @@ restart anyway.
 - **Claude Code's auto mode refused to start the T01 sub-agent** ("Undermining Oversight": a full-access agent changing the git
   identity and the token text). The owner allowed it. Expect the same for tasks that touch identity, tokens or permissions;
   ask the owner, do not work around it.
-- **Agents cannot read HCP Terraform runs.** GitHub shows only the status line and the link; the run page and log need a
+- **Agents in the Paseo pod cannot read HCP Terraform runs.** GitHub shows only the status line and the link; the run page and log need a
   Terraform Cloud token, and this pod has none (`TF_TOKEN_app_terraform_io` unset, no `credentials.tfrc.json`). The owner
   uploads the log, or later puts a read-only team token (read runs only) into the pod's secrets. T03, T04 and T06 will hit
   this again when they touch Terraform.
@@ -50,7 +53,6 @@ restart anyway.
   on 2026-12-18 and the plan passed. A plan error with "0 to change" before it is not a plan of the PR.
 - **dotfiles' `tests/ai/run.sh` checks that it leaves the home directory alone.** In a home that changes meanwhile (a running
   Paseo daemon), run it with a temporary `HOME`; CI is the reference.
-- **T01's text says a classic token** for rosie, as H01 step 1 does.
 
 ## What to know before starting
 
@@ -58,7 +60,7 @@ restart anyway.
   needs an approval by the owner or rudi, and repository settings are out of reach. First thing in the first session after
   H01: the check in the task.
 - **After H01 read `/workspaces/AGENTS.md` again.** T01 changes its text about the token and the signing key.
-- **Order of the home-ops PRs:** A, B and C in any order; D (public route) only when A is applied and H05 is done.
+- **Order of the home-ops PRs:** B and C in any order (A is applied); D (public route) only when H05 is done.
 - **A new secret for a workspace that already exists takes two PRs** in home-ops, the allowlist first. The rudi pod is new, so one
   PR is enough.
 - **No Paseo or Hub in dev-workspace** (memory). What only a running Hub can show is found out after H04.

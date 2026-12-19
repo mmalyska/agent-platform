@@ -22,6 +22,7 @@ repositories:
     - provision/terraform/cloudflare/firewall.tf     # owner's path
     - cluster/apps/ai/paseo-hub/**                   # new app
     - cluster/apps/ai/agent-workspaces/values.yaml   # one new pod
+    - cluster/apps/system/dev-workspace/**           # rosie's token and key (H01)
     - docs/src/k8s/**
     - .github/mkdocs/mkdocs.yml                      # the new page in the menu
   mmalyska/agent-platform:
@@ -35,8 +36,10 @@ secrets_new:                                         # the owner creates them in
   - PASEO_HUB_OWNER_PASSWORD
   - AGENT_RUDI_PASEO_PASSWORD
 secrets_changed:
-  - GITHUB_TOKEN of dev-workspace                    # a token of agent-rosie instead of the owner's (H01)
-secrets_reused:                                      # already allowed in the agent-workspaces namespace
+  - GITHUB_TOKEN of dev-workspace                    # deleted from its own project (H01)
+secrets_reused:                                      # already used in the agent-workspaces namespace
+  - HERMES_WORKER_GITHUB_TOKEN                       # agent-rosie, now also for dev-workspace (H01)
+  - HERMES_WORKER_SIGNING_KEY                        # the same
   - HERMES_MAIN_GITHUB_TOKEN                         # rudi-the-brain
   - HERMES_MAIN_SIGNING_KEY
   - AGENT_TRIAL_NTFY_TOKEN                           # publishes to one topic only
