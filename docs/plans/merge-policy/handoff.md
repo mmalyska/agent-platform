@@ -14,8 +14,9 @@ are complete, H01 is in progress. Nothing else exists yet: no Hub, no rudi pod, 
 | T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Merged and applied 2026-12-19; a fresh plan shows no changes |
 | H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops #6809 | Merged 2026-12-19, pod restarted, git identity applied. Left: the owner revokes the old token |
 | H02, secrets and the App | none | Done 2026-12-19. The Bitwarden IDs are in the two PRs below |
-| T03, PR B: Hub | home-ops #6814 | Open |
-| T04, PR C: the rudi pod | home-ops #6815 | Open, independent of #6814 |
+| T03, PR B: Hub | home-ops #6814 | Merged 2026-12-19, waits for its secrets |
+| T04, PR C: the rudi pod | home-ops #6815 | Merged 2026-12-19, waits for its secret |
+| H03, scratch repository | none | Done 2026-12-19 |
 
 Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
 [tasks.md](tasks.md).
@@ -25,9 +26,8 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 | Who | Task | Notes |
 |---|---|---|
 | Owner | **H01**, last step | The check passed on 2026-12-19: revoke the old token and delete `SSH_SIGNING_KEY` from the Bitwarden project of dev-workspace. Then tick H01 |
-| Owner | **H04**, merge home-ops #6814 and #6815 | Any order. Then an agent does the read-only check of H04 |
-| Owner | **H03**, create the scratch repository | T05 waits for it |
-| Agent | Check of **H04** after the merges; **T05** after H03 | Grade strong. T06 only after H05 |
+| Owner | **H04**, move the five new secrets | From the Bitwarden project of dev-workspace to that of the cluster; none may stay, or agents in dev-workspace can read them |
+| Agent | Check of **H04** once the secrets are moved; finish **T05** | T06 only after H05 |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
