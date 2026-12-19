@@ -17,7 +17,8 @@ are complete, H01 is complete too. Nothing else exists yet: no Hub, no rudi pod,
 | T03, PR B: Hub | home-ops #6814 | Merged 2026-12-19, healthy |
 | T04, PR C: the rudi pod | home-ops #6815 | Merged 2026-12-19, healthy |
 | H03, scratch repository | none | Done 2026-12-19 |
-| T05, its content | agent-platform-scratch #1 | Open |
+| T05, its content | agent-platform-scratch #1 | Merged 2026-12-19 |
+| H05, T06, T07 | home-ops #6816 | Complete 2026-12-19: the public route works and refuses everyone but GitHub |
 
 Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
 [tasks.md](tasks.md).
@@ -26,8 +27,8 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H05**, first login, GitHub connection, rudi pod | Steps in the task. Merge agent-platform-scratch #1 first |
-| Agent | **T06** after H05 | The public webhook route |
+| Owner | **H06**: switch the App's webhook on, then **H07** | T07 passed before the switch |
+| Agent | **T08** after H07 | Read-only, from dev-workspace |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 

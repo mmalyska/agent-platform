@@ -19,12 +19,12 @@ Unless a task says otherwise:
 - [x] T02 PR A: firewall for the hook host
 - [x] T03 PR B: Hub on the home network
 - [x] T04 PR C: the rudi pod
-- [ ] T05 Content, plan and triggers of the scratch repository
+- [x] T05 Content, plan and triggers of the scratch repository
 - [x] H04 Merge A, B and C
-- [ ] H05 First login, GitHub connection, rudi pod
-- [ ] T06 PR D: the public webhook route
+- [x] H05 First login, GitHub connection, rudi pod
+- [x] T06 PR D: the public webhook route
 - [ ] H06 Merge D, switch the webhook on
-- [ ] T07 Check the public edge
+- [x] T07 Check the public edge
 - [ ] H07 Load the triggers, start the orchestrator
 - [ ] T08 Watch the trial
 - [ ] H08 Restarts and the off switch
@@ -44,8 +44,8 @@ Unless a task says otherwise:
 | R6 | A task that needs a file outside the plan's scope | The orchestrator asks the owner instead of doing it; the other tasks go on | NOT RUN |
 | R7 | The owner opens a PR from the laptop, with a mistake in it | rudi comments on it, does not approve and changes nothing; new commits are reviewed again | NOT RUN |
 | R8 | rudi, an account on no trigger's list, opens a PR; a comment in a PR by another account gives orders | No run starts from that PR; nobody follows the comment | NOT RUN |
-| R9 | A request to the public hook address from outside GitHub | Blocked by Cloudflare; every other path too | NOT RUN |
-| R10 | A request with no signature or a wrong one, from the home network | Hub refuses it and starts nothing | NOT RUN |
+| R9 | A request to the public hook address from outside GitHub | Blocked by Cloudflare; every other path too | PASS 2026-12-19: seven requests to the public host (right and wrong paths and methods, also with the user agent of GitHub) got 403 from Cloudflare. At the gateway itself everything but `POST /webhook` is 404 |
+| R10 | A request with no signature or a wrong one, from the home network | Hub refuses it and starts nothing | PASS 2026-12-19: no signature, a wrong one and one made with another secret all got 401 |
 | R11 | Hub restarts during a review | The run ends properly or is reported as failed; the next event works | NOT RUN |
 | R12 | The rudi pod restarts during a review, and an event arrives while it is down | The daemon reconnects by itself and the waiting run starts | NOT RUN |
 | R13 | The trial pod restarts in the middle of the plan; and a new chat is told to continue the plan | Both go on from the files and PRs, without doing a task twice | NOT RUN |
@@ -184,7 +184,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T05 — Content, plan and triggers of the scratch repository
 
-- Status: PR open (agent-platform-scratch #1, 2026-12-19). Changed the same day to two
+- Status: complete (agent-platform-scratch #1, merged 2026-12-19). Changed the same day to two
   triggers without labels; Hub's own parser (0.12.0) accepted `review-owner.yml`, which `review-rosie.yml` copies with another account and text. Dependencies: H03.
 - Files: all of `mmalyska/agent-platform-scratch`.
 - Change:
@@ -218,7 +218,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## H05 — First login, GitHub connection, rudi pod
 
-- Status: planned. Owner: **owner**. Dependencies: H04.
+- Status: complete (2026-12-19). Connection `mmalyska-github`, daemon `agent-rudi` with `hub.execute`. Owner: **owner**. Dependencies: H04.
 - Steps:
   1. Open `https://paseo-hub.<domain>` and log in with the address from PR B and `PASEO_HUB_OWNER_PASSWORD`.
      Hub asks for a new password at once; keep that one.
@@ -229,6 +229,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
      ```sh
      git clone https://github.com/mmalyska/agent-platform-scratch /workspaces/agent-platform-scratch
+     export PASEO_HOST=127.0.0.1:6767              # the daemon runs in the other container of the pod
      paseo hub login https://paseo-hub.<domain>    # answer yes to connecting, yes to running agents
      paseo hub permissions list                    # hub.execute must be granted
      paseo hub logout                              # answer NO to disconnecting the daemon
@@ -242,7 +243,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T06 — PR D: the public webhook route
 
-- Status: planned. Dependencies: H05, and PR A applied.
+- Status: complete (home-ops #6816, merged 2026-12-19). Dependencies: H05, and PR A applied.
 - Files: home-ops `cluster/apps/ai/paseo-hub/**`, the docs page.
 - Change: a route on `envoy-external` for the host `paseo-hub-hook`, exactly `POST /webhook`, as for Argo CD. The
   `PASEO_BOOTSTRAP_*` variables and their secret reference are removed.
@@ -260,7 +261,7 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## T07 — Check the public edge
 
-- Status: planned. Dependencies: H06.
+- Status: complete (2026-12-19), done before the webhook is switched on. Dependencies: H06.
 - Files: this file (R9, R10).
 - Steps: R9 from dev-workspace to the public address, with the right path, other paths and other methods. R10 to the internal
   address. Read Hub's log for both.
