@@ -32,10 +32,19 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 ## Next
 
+H03 paused on 2026-12-20 at 23:25 UTC, during S8. S2, S3, S5 (the owner still confirms that the setting was removed in the trial pod),
+S6 (owner's PR) and S7 have results in stage-2/tasks.md.
+
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H03**, the steps in stage-2/tasks.md: merge scratch #16 and save the three triggers again; S2 with home-ops #6831 and #6832; S5, S7, then the chat; S6, S8, S4 | One evening |
-| Agent | During H03: watch, read-only; after S2 close #6831 and #6832; then **T10** | |
+| Owner | Say whether the push "rudi: no review of mmalyska/agent-platform-scratch#23" arrived (due about 00:01 UTC) and how many | Then turn `review-missing` on again in Hub |
+| Owner | Confirm S5: the attribution setting was removed in the **trial pod** before the chat | |
+| Agent | S8 from the log: `kubectl -n agent-workspaces logs deploy/ws-mmalyska-agent-rudi -c review-watch` (lost if the pod restarts; the state file `~/.local/state/review-watch/state.json` then still shows `pushed: true`). Close scratch #23 | |
+| Owner | **S4**: in the rudi pod `paseo hub permissions revoke hub.execute`, 15 minutes, then `grant` | Expected: one push within 10 minutes, one when it is back |
+| Agent | **T10**: results, and the plan for stage 3 | Also: the owner asked whether `review-watch`'s times (10/25/40 minutes) could be shorter, as settings; reviews took under a minute. And whether Alertmanager should carry these alerts (first move alerts from Discord to ntfy) |
+
+The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
+the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 
