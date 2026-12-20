@@ -13,7 +13,8 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 - **T06 is complete** (agent-platform #43). **H02, first part, done:** trigger `review-missing` saved, its secret in the cluster's
   Bitwarden project as `PASEO_HUB_REVIEW_WEBHOOK_SECRET` (the owner gave the ID in the chat of 2026-12-20; it goes only into home-ops
   `allowedBwsRefs` in T08, never into this repository). **The webhook address Hub shows is still missing.**
-- **T07 is in review:** containers #860 (`AGENT_PLATFORM_SHA` = `7b86456f`).
+- **T07 is in review:** containers #860 (`AGENT_PLATFORM_SHA` = `7b86456f`), build and Goss green on both platforms.
+- **T08, first PR, in review:** home-ops #6829 (the secret's ID in `allowedBwsRefs`; changes only the guardrail's ConfigMap).
 - **The owner asked 2026-12-20 whether Alertmanager could report failing reviews.** Answer in the chat; no decision yet.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
@@ -30,8 +31,7 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Merge containers #860, send the webhook address of `review-missing` | |
-| Agent | **T08**, first PR: the secret's ID in `allowedBwsRefs` | Can be opened now |
+| Owner | Merge containers #860 and home-ops #6829, send the webhook address of `review-missing` | |
 | Agent | **T08**, second PR: new image, `review-watch` container, start push names its pod, Hub 768 MiB | After #860 is published and the first PR is merged |
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).

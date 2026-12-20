@@ -100,7 +100,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T08 — Pods
 
-- Status: planned. Grade: strong. Dependencies: T07 merged and the image published.
+- Status: in_progress: first PR home-ops #6829. Grade: strong. Dependencies: T07 merged and the image published.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `cluster/apps/ai/paseo-hub/values.yaml`, `docs/src/k8s/agent-workspaces.md`,
   `docs/src/k8s/paseo-hub.md`.
 - Two PRs, since a new secret of an existing workspace needs its ID in the allowlist first.
