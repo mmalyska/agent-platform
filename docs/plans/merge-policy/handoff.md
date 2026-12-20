@@ -10,9 +10,9 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 - **T01 is merged** (home-ops #6827, 2026-12-20). **T02 to T05 are in review: 10 PRs, none merged.** Branch `chore/merge-policy-paths` here (T02,
   with this state), `chore/codeowners-owner-paths` in the other nine. Each worktree is under `.worktrees/` of its repository. GitHub's
   `codeowners/errors` is empty on every branch.
-- **The owner's answers to the two questions of #6827, in home-ops #6828 (open):** `charts/workspace`, `charts/volsync` and `charts/pgsql-cnpg` become
-  the owner's paths; `.github/mkdocs/` goes back to rudi (24 of the 54 Renovate PRs of the last month that the new paths would have held).
-  Branch `chore/merge-policy-paths-charts`.
+- **The owner's answers to the two questions of #6827 are merged (home-ops #6828, 2026-12-20):** `charts/workspace`, `charts/volsync` and
+  `charts/pgsql-cnpg` are the owner's paths; `.github/mkdocs/` is rudi's again. Hermes' denylist on `main` matches. `codeowners/errors` on
+  home-ops `main` is empty.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -28,7 +28,7 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H01**: merge home-ops #6828 and the 10 other PRs | #6827 is merged; any order now |
+| Owner | **H01**: merge the 10 other PRs | home-ops #6827 and #6828 are merged; any order |
 | Agent | After H01: **S1**, tick T01 to T05 and H01 | `gh api "repos/mmalyska/<repo>/codeowners/errors?ref=<default branch>"` in all 11 |
 | Agent | **T06**: rules, `review-watch`, attribution setting | After T02 is merged. With it, send the owner the trigger `review-missing` for H02 |
 
