@@ -15,7 +15,7 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
   cluster's Bitwarden project as `PASEO_HUB_REVIEW_WEBHOOK_SECRET` (ID only in home-ops `allowedBwsRefs` and `envRefs`).
 - **T08 and H02 are complete** (home-ops #6829, #6830). The H02 check passed: apps healthy, new image in the four pods, `review-watch` running
   and quiet.
-- **T09 is in review:** scratch #16, and home-ops #6831 (owner path) and #6832 (normal path) for S2, both `do-not-merge`. The trial's PRs
+- **T09 is complete:** scratch #16 merged, triggers saved again (H03 step 1); and home-ops #6831 (owner path) and #6832 (normal path) for S2, both `do-not-merge`. The trial's PRs
   #4 to #15 are closed, their branches kept.
 - **The owner asked 2026-12-20 whether Alertmanager could report failing reviews.** Answer: possible, but Alertmanager sends only to
   Discord today; first move alerts to ntfy (a small plan of its own), then `review-watch` can post to Alertmanager's API. No decision yet.

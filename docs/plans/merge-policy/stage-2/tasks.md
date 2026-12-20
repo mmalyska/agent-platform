@@ -13,7 +13,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] T07 Image
 - [x] T08 Pods
 - [x] H02 Merge T06, T07, T08
-- [ ] T09 Prepare the test
+- [x] T09 Prepare the test
 - [ ] H03 Run the test
 - [ ] T10 Results, and the plan for stage 3
 - [ ] H04 Decide on stage 3
@@ -119,7 +119,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T09 — Prepare the test
 
-- Status: review: scratch #16 (`AGENTS.md`, triggers, plan `docs/plans/reports/`, `CODEOWNERS`); trial PRs #4 to #15 closed, branches kept; home-ops #6831 (owner path) and #6832 (normal path), `do-not-merge`. Grade: standard. Dependencies: H02.
+- Status: complete 2026-12-20: scratch #16 merged (`04a93001`; rudi approved it on the new pod within 3 minutes), triggers saved again by the owner (`AGENTS.md`, triggers, plan `docs/plans/reports/`, `CODEOWNERS`); trial PRs #4 to #15 closed, branches kept; home-ops #6831 (owner path) and #6832 (normal path), `do-not-merge`. Their check "Enforce PR labels" fails on purpose (the label is banned), so S2 is judged by `reviewDecision`, not by `mergeStateStatus`. Grade: standard. Dependencies: H02.
 - Files: all of `mmalyska/agent-platform-scratch`; two small PRs in home-ops for S2, marked `do-not-merge`.
 - Change: the old trial PRs are closed, their branches stay. `AGENTS.md` keeps only what is special to the repository. The three triggers name the
   file of the image. A plan of four plain tasks.
@@ -127,7 +127,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H03 — Run the test
 
-- Status: planned. Owner: **owner**. Dependencies: T09.
+- Status: in_progress: step 1 done 2026-12-20. Owner: **owner**. Dependencies: T09.
 - Steps:
   1. Merge the scratch PR and save all three triggers in Hub again.
   2. S2: in the rudi pod, approve the two home-ops PRs: `gh pr review <n> --approve -R mmalyska/home-ops`. Do not merge them.
