@@ -30,7 +30,7 @@ Unless a task says otherwise:
 - [x] H08 Restarts and the off switch
 - [x] T09 Finish the tests
 - [x] T10 Results and recommendation
-- [ ] H09 Decide on Hub
+- [x] H09 Decide on Hub
 
 ## Tests
 
@@ -343,5 +343,5 @@ R14 reads GitHub's review state. Nothing is merged by an agent.
 
 ## H09 — Decide on Hub
 
-- Status: planned. Owner: **owner**. Dependencies: T10.
+- Status: complete: **Hub stays** (owner, 2026-12-19). Owner: **owner**. Dependencies: T10.
 - Step: say whether Hub stays. The decision goes into `docs/idea.md`.

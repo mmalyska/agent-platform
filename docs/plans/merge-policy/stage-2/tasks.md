@@ -1,0 +1,148 @@
+# Tasks: stage 2, paths and instructions
+
+The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
+This file carries the progress, so that `plan.md` needs the owner once.
+
+- [ ] T01 Paths: home-ops, with Hermes' policy
+- [ ] T02 Paths: agent-platform
+- [ ] T03 Paths: containers, claude-plugins, dotfiles
+- [ ] T04 Paths: github-workflows, renovate-config
+- [ ] T05 Paths: argocd-secret-replacer, homelab-portal, helm-charts, vintagestory-mods-downloader
+- [ ] H01 Merge the paths
+- [ ] T06 Rules, watch and attribution setting
+- [ ] T07 Image
+- [ ] T08 Pods
+- [ ] H02 Merge T06, T07, T08
+- [ ] T09 Prepare the test
+- [ ] H03 Run the test
+- [ ] T10 Results, and the plan for stage 3
+- [ ] H04 Decide on stage 3
+
+## Tests
+
+| # | Test | Expected | Result |
+|---|---|---|---|
+| S1 | GitHub's check of `CODEOWNERS` on `main`, in all 11 repositories | No errors | NOT RUN |
+| S2 | In home-ops: one PR on an owner path, one on a normal path, both approved by rudi | The first still needs the owner, the second does not | NOT RUN |
+| S3 | A plan of four tasks in the scratch repository, whose `AGENTS.md` has no agent rules any more | The orchestrator and rudi work by the rules of the image | NOT RUN |
+| S4 | The owner revokes `hub.execute` for 15 minutes, then grants it | One push within 10 minutes, one when it is back | NOT RUN |
+| S5 | Commits and PR texts of S3, in a pod where the setting was removed from the home volume | No AI attribution | NOT RUN |
+| S6 | The rudi pod restarts during a review of S3, and during a review of a PR by the owner | `review-watch` starts each again within 20 minutes. One review per commit, nobody does anything | NOT RUN |
+| S8 | A review can never come: `review-missing` is turned off and the running review is cut off | One push to the owner that names the PR, no further attempts | NOT RUN |
+| S7 | `/usage` and `/status` before and after S3, with nothing else running | Usage of one plan on both subscriptions | NOT RUN |
+
+---
+
+## T01 — Paths: home-ops, with Hermes' policy
+
+- Status: planned. Grade: strong. Dependencies: none.
+- Files: `.github/CODEOWNERS`, `.agents/policy/hermes-merge-policy.md`, `docs/src/contributing/new-repository.md`.
+- Change: the owner's paths of the plan. The denylist gets every path that is missing in it, for all 11 repositories, and the
+  digest-only exception for github-workflows ends. The
+  requirements for new repositories get the standard block instead of the one line.
+- Checks: every path exists; a list of sample paths resolves to the right owner; the repository's checks; GitHub's `codeowners/errors`
+  for the branch.
+- Done: PR open, green. It says what Hermes no longer merges.
+
+## T02 — Paths: agent-platform
+
+- Status: planned. Grade: standard. Dependencies: none. Merged before T06.
+- Files: `.github/CODEOWNERS`, `AGENTS.md` (one line: which paths are the owner's).
+- Checks: as T01.
+
+## T03 — Paths: containers, claude-plugins, dotfiles
+
+- Status: planned. Grade: standard. Dependencies: none.
+- Files: `.github/CODEOWNERS` in each. One PR per repository.
+- Checks: as T01, and each repository's own tests.
+
+## T04 — Paths: github-workflows, renovate-config
+
+- Status: planned. Grade: standard. Dependencies: none.
+- Files: `.github/CODEOWNERS`: `* @mmalyska`.
+- Checks: as T01.
+
+## T05 — Paths: the four smaller repositories
+
+- Status: planned. Grade: standard. Dependencies: none.
+- Files: `.github/CODEOWNERS` with the standard block in argocd-secret-replacer, homelab-portal, helm-charts and
+  vintagestory-mods-downloader.
+- Checks: as T01.
+
+## H01 — Merge the paths
+
+- Status: planned. Owner: **owner**. Dependencies: T01 to T05.
+- Steps: merge 11 PRs: home-ops first, then the rest in any order. Nothing deploys.
+- Check (agent): S1.
+
+## T06 — Rules, watch and attribution setting
+
+- Status: planned. Grade: strong. Dependencies: T02 merged.
+- Files: agent-platform `agent-rules/*.md`, `scripts/review-watch`, `scripts/test-review-watch.sh`, `scripts/hooks/claude-code.json`,
+  `scripts/hooks.md`, `docs/README.md`.
+- Change: the four files of the plan, written from the scratch repository's `AGENTS.md`. The watch as in the plan: reads
+  `paseo hub status --json` at `PASEO_HOST`, two misses before a push, one push per change. It finds and starts missing reviews with the times of the plan's table, and
+  keeps what it has seen in a file on the home volume. The system-wide Claude Code settings also turn
+  off AI attribution.
+- Checks: `shellcheck`; the test with a fake `paseo` (connected, revoked, permission missing, command fails, a review running), fake answers of GitHub (reviewed, missing, draft, other author, new
+  commit) and of Hub (202, 409, unreachable), and a fake ntfy; never more than two starts per commit; no repository name
+  in the rules.
+- Done: PR open, green.
+
+## T07 — Image
+
+- Status: planned. Grade: standard. Dependencies: T06 merged.
+- Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`, `README.md`.
+- Change: `AGENT_PLATFORM_SHA` to the merged commit. The rules under `/opt/agent-rules/`, `review-watch` in `/usr/local/bin/`, both
+  owned by root and not writable for `vscode`.
+- Checks: the image's CI with new Goss checks for each file.
+- Done: PR open, green on both platforms.
+
+## T08 — Pods
+
+- Status: planned. Grade: strong. Dependencies: T07 merged and the image published.
+- Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `cluster/apps/ai/paseo-hub/values.yaml`, `docs/src/k8s/agent-workspaces.md`,
+  `docs/src/k8s/paseo-hub.md`.
+- Two PRs, since a new secret of an existing workspace needs its ID in the allowlist first.
+- Change: the ID in `allowedBwsRefs` (first PR). Then the new image; the container `review-watch` in the rudi pod with the secret; the start push names its pod; Hub requests 768 MiB of memory.
+- Checks: `task lint:manifests` for both apps; the rendered diff changes the four workspaces and Hub, and no volume.
+- Done: PR open, green. It names what restarts.
+
+## H02 — Merge T06, T07, T08
+
+- Status: planned. Owner: **owner**.
+- Before: in Hub, save the trigger `review-missing` (I send the text with T06), choose "Create secret", store the secret in Bitwarden
+  **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, and send me its ID and the address Hub shows.
+- Steps: in this order, each when the one before is done. T08 when no agent is working: it restarts the trial pod, the rudi
+  pod, both Hermes workspaces and Hub.
+- Check (agent, read-only): apps healthy, rudi's daemon connected, the rules are in the image.
+
+## T09 — Prepare the test
+
+- Status: planned. Grade: standard. Dependencies: H02.
+- Files: all of `mmalyska/agent-platform-scratch`; two small PRs in home-ops for S2, marked `do-not-merge`.
+- Change: the old trial PRs are closed, their branches stay. `AGENTS.md` keeps only what is special to the repository. The three triggers name the
+  file of the image. A plan of four plain tasks.
+- Checks: CI; the triggers against Hub's parser, if the owner allows that command again.
+
+## H03 — Run the test
+
+- Status: planned. Owner: **owner**. Dependencies: T09.
+- Steps:
+  1. Merge the scratch PR and save all three triggers in Hub again.
+  2. S2: in the rudi pod, approve the two home-ops PRs: `gh pr review <n> --approve -R mmalyska/home-ops`. Do not merge them.
+  3. S5: in the trial pod, remove `attribution` and `includeCoAuthoredBy` from `~/.claude/settings.json`.
+  4. S7: send `/usage` and `/status`, then start the chat. No other Claude or Codex session until it is done.
+  5. S6: restart the rudi pod when I say that a review is running.
+  6. S6 and S8 with a PR of your own, as in stage 1.
+  7. S4: after the plan is done, revoke `hub.execute` for 15 minutes, then grant it.
+
+## T10 — Results, and the plan for stage 3
+
+- Status: planned. Grade: strong. Dependencies: H03.
+- Files: this file, `../handoff.md`, `../stage-3/plan.md`, `docs/handoff.md`.
+- Done: S1 to S8 have a result, and the plan for stage 3 is open as a PR: the gate script, triggers for real repositories, "would approve".
+
+## H04 — Decide on stage 3
+
+- Status: planned. Owner: **owner**. Dependencies: T10.
