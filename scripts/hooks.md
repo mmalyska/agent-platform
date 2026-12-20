@@ -1,4 +1,4 @@
-# Hook configuration for agent-ntfy
+# Hook configuration for agent-ntfy, and the attribution setting
 
 The agent image installs [agent-ntfy](agent-ntfy) and these hooks system-wide, so a new home volume needs no hook setup:
 
@@ -12,6 +12,10 @@ trust. Without `NTFY_URL` and `NTFY_TOKEN` in the environment, `agent-ntfy` does
 
 Paseo runs hidden turns to name a new workspace and to write commit and PR texts. `agent-ntfy` recognises their JSON reply
 and sends no push for them. After raising Paseo, check that the fields are still the same.
+
+The Claude Code file also turns off AI attribution in commits and pull requests (`attribution` with empty texts, and the
+older `includeCoAuthoredBy: false`). As a managed setting it wins over the settings in the home directory, so every agent pod
+has it. Codex adds no attribution by itself.
 
 `idle_prompt` is left out for Claude Code: it fires a minute after every finished turn and repeats the "finished" push.
 

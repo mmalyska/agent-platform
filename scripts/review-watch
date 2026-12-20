@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# review-watch: watch over the reviewer. Runs as a container next to the Paseo daemon of rudi-the-brain and uses no model.
+# Every five minutes it
+#   1. reads `paseo hub status --json`. If the daemon is not connected to Hub, or `hub.execute` is missing, twice in a row,
+#      it sends one push, and one more when it is well again;
+#   2. asks GitHub for the open pull requests by agent-rosie and the owner, not drafts, in the watched repositories, and whether
+#      rudi-the-brain has reviewed their latest commit. A commit without a review is started again through Hub (the trigger
+#      `review-missing`) 10 minutes after it was first seen and 15 minutes after that, never while a review runs, at most
+#      twice. 40 minutes after it was first seen, and 15 minutes after the last start, the owner gets one push that names
+#      the pull request. Then it is left alone.
+#
+# Usage: review-watch          run for ever
+#        review-watch --once   one round, for tests and by hand
+#
+# Environment:
+#   REVIEW_WATCH_REPOS     watched repositories, owner/name, separated by spaces (required)
+#   REVIEW_WEBHOOK_URL     Hub's address of the trigger review-missing, inside the cluster (required to start reviews)
+#   REVIEW_WEBHOOK_SECRET  its Bearer secret (required to start reviews)
+#   NTFY_URL, NTFY_TOKEN   ntfy topic and token for pushes (without them: log only)
+#   PASEO_HOST             the daemon, default 127.0.0.1:6767
+#   REVIEW_WATCH_STATE     state file, default ~/.local/state/review-watch/state.json (keep it on the home volume)
+#   REVIEW_WATCH_INTERVAL  seconds between rounds, default 300
+#   REVIEW_WATCH_NOW       the time in epoch seconds, for tests only
+# `gh` must be logged in as an account that may read the repositories.
+# shellcheck disable=SC2016 # the $ in single quotes are jq and GraphQL variables
+set -u -o pipefail
+
+export PASEO_HOST="${PASEO_HOST:-127.0.0.1:6767}"
+state_file="${REVIEW_WATCH_STATE:-$HOME/.local/state/review-watch/state.json}"
+interval="${REVIEW_WATCH_INTERVAL:-300}"
+reviewer=rudi-the-brain
+authors=(agent-rosie mmalyska)
+first_start=600   # start 1: seconds after the commit was first seen
+second_start=900  # start 2: seconds after start 1; also the least time between a start and the push
+give_up=2400      # push: seconds after the commit was first seen
+
+log() { echo "$(date -u +%FT%TZ) $*" >&2; } # stderr: functions return their results on stdout
+now() { echo "${REVIEW_WATCH_NOW:-$(date +%s)}"; }
+
+push() { # push <title> <message> <priority>
+  if [ -z "${NTFY_URL:-}" ] || [ -z "${NTFY_TOKEN:-}" ]; then log "push (no ntfy): $1: $2"; return 0; fi
+  local code
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Authorization: Bearer $NTFY_TOKEN" -H "Title: $1" \
+    -H "Priority: ${3:-default}" -H "Tags: warning" --data-binary "$2" "$NTFY_URL")
+  log "push $1: $2 -> $code"
+}
+
+# 1. The daemon. Prints nothing when it is well, else the reason.
+daemon_problem() {
+  local out
+  if ! out=$(paseo hub status --json 2>&1); then echo "paseo hub status failed: ${out:0:200}"; return; fi
+  # A list with one row; `permissions` is a string such as "hub.execute, hub.read".
+  jq -r '(if type == "array" then .[0] else . end) as $s
+    | if ($s | type) != "object" then "no status"
+      elif $s.state != "connected" then "state \($s.state)" + (if $s.error then ": \($s.error)" else "" end)
+      elif ($s.permissions | if type == "array" then . else [(. // "") | splits(", *")] end | index("hub.execute")) == null
+        then "hub.execute is missing"
+      else empty end' <<<"$out" 2>/dev/null || echo "unreadable status"
+}
+
+check_daemon() {
+  local problem misses alerted
+  problem=$(daemon_problem)
+  misses=$(jq -r '.daemon.misses // 0' "$state_file"); alerted=$(jq -r '.daemon.alerted // false' "$state_file")
+  if [ -n "$problem" ]; then
+    misses=$((misses + 1)); log "daemon: $problem (miss $misses)"
+    if [ "$misses" -ge 2 ] && [ "$alerted" != true ]; then
+      push "rudi: reviewer not available" "The daemon of rudi-the-brain is not ready for Hub: $problem. No review starts until it is." high
+      alerted=true
+    fi
+  else
+    [ "$alerted" = true ] && push "rudi: reviewer back" "The daemon of rudi-the-brain is connected to Hub again." default
+    misses=0; alerted=false
+  fi
+  set_state --argjson m "$misses" --argjson a "$alerted" '.daemon = {misses: $m, alerted: $a}'
+}
+
+# 2. Missing reviews.
+query='query($q: String!) {
+  search(query: $q, type: ISSUE, first: 100) {
+    nodes { ... on PullRequest {
+      number isDraft headRefOid author { login } repository { nameWithOwner }
+      reviews(last: 20, author: "'"$reviewer"'") { nodes { state commit { oid } } }
+    } }
+  }
+}'
+
+# Prints one line per open PR: "<repo>#<number> <head sha> <reviewed: true|false>".
+pull_requests() {
+  local q="is:pr is:open draft:false" r a
+  for r in $REVIEW_WATCH_REPOS; do q+=" repo:$r"; done
+  for a in "${authors[@]}"; do q+=" author:$a"; done
+  gh api graphql -f query="$query" -f q="$q" | jq -r --argjson authors "$(printf '%s\n' "${authors[@]}" | jq -R . | jq -s .)" '
+    .data.search.nodes[] | select(.isDraft | not) | select(.author.login as $l | $authors | index($l))
+    | .headRefOid as $h
+    | "\(.repository.nameWithOwner)#\(.number) \($h) \([.reviews.nodes[] | select(.state != "PENDING" and .commit.oid == $h)] | length > 0)"'
+}
+
+review_running() { # true when the daemon runs an agent, or when that cannot be told
+  local out
+  out=$(paseo ls --all --global --json 2>/dev/null) || return 0
+  jq -e '[.[]? | select(.status == "running")] | length > 0' <<<"$out" >/dev/null 2>&1 && return 0
+  jq -e 'type == "array"' <<<"$out" >/dev/null 2>&1 || return 0
+  return 1
+}
+
+start_review() { # start_review <repo> <number> <sha> <attempt>; prints Hub's HTTP code
+  if [ -z "${REVIEW_WEBHOOK_URL:-}" ] || [ -z "${REVIEW_WEBHOOK_SECRET:-}" ]; then echo "no-webhook"; return; fi
+  local body
+  body=$(jq -nc --arg r "$1" --argjson n "$2" --arg s "$3" --argjson a "$4" \
+    '{repository: $r, pull_request: $n, head_sha: $s, attempt: $a}')
+  curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X POST "$REVIEW_WEBHOOK_URL" \
+    -H "Authorization: Bearer $REVIEW_WEBHOOK_SECRET" -H "Content-Type: application/json" \
+    -H "Idempotency-Key: review-${1/\//.}-$2-$3-$4" --data-binary "$body" || true
+}
+
+check_reviews() {
+  local prs t key sha reviewed seen
+  if ! prs=$(pull_requests); then log "GitHub query failed"; return; fi
+  t=$(now)
+  # Forget pull requests that are closed, drafts, or no longer listed.
+  set_state --argjson keys "$(cut -d' ' -f1 <<<"$prs" | jq -R 'select(length > 0)' | jq -s .)" \
+    '.prs = ((.prs // {}) | with_entries(select(.key as $k | $keys | index($k))))'
+  while read -r key sha reviewed; do
+    [ -n "$key" ] || continue
+    if [ "$reviewed" = true ]; then set_state --arg k "$key" 'del(.prs[$k])'; continue; fi
+    seen=$(jq -c --arg k "$key" '.prs[$k] // {}' "$state_file")
+    if [ "$(jq -r '.sha // ""' <<<"$seen")" != "$sha" ]; then
+      seen=$(jq -nc --arg s "$sha" --argjson t "$t" '{sha: $s, first_seen: $t, starts: 0, last_start: null, pushed: false, last_error: null}')
+      log "$key ${sha:0:7}: no review yet"
+    fi
+    seen=$(handle_missing "$key" "$sha" "$t" "$seen")
+    set_state --arg k "$key" --argjson v "$seen" '.prs[$k] = $v'
+  done <<<"$prs"
+}
+
+# handle_missing <key> <sha> <now> <entry JSON>: acts, prints the new entry.
+# Start 1 is due 10 minutes after the commit was first seen, start 2 15 minutes after start 1. A failed start is tried
+# again in the next round. The push is due 40 minutes after the commit was first seen, and 15 minutes after the last start.
+handle_missing() {
+  local key=$1 sha=$2 t=$3 e=$4 age starts last due="" code
+  age=$((t - $(jq -r .first_seen <<<"$e"))); starts=$(jq -r .starts <<<"$e"); last=$(jq -r '.last_start // empty' <<<"$e")
+  [ "$(jq -r .pushed <<<"$e")" = true ] && { echo "$e"; return; }
+  case "$starts" in
+    0) due=$(($(jq -r .first_seen <<<"$e") + first_start)) ;;
+    1) due=$((last + second_start)) ;;
+  esac
+  if [ -n "$due" ] && [ "$t" -ge "$due" ]; then
+    if review_running; then
+      log "$key: start $((starts + 1)) is due, but a review runs or paseo cannot tell: waiting"
+    else
+      code=$(start_review "${key%#*}" "${key##*#}" "$sha" $((starts + 1)))
+      log "$key ${sha:0:7}: start $((starts + 1)) -> $code"
+      if [ "$code" = 202 ]; then
+        jq -c --argjson t "$t" '.starts += 1 | .last_start = $t | .last_error = null' <<<"$e"; return
+      fi
+      e=$(jq -c --arg c "Hub answered $code" '.last_error = $c' <<<"$e")
+    fi
+  fi
+  if [ "$age" -ge "$give_up" ] && { [ -z "$last" ] || [ $((t - last)) -ge "$second_start" ]; }; then
+    push "rudi: no review of $key" "rudi-the-brain has not reviewed $key (commit ${sha:0:7}) in $((age / 60)) minutes. \
+review-watch started it $starts time(s)$(jq -r '.last_error // empty | ", last error: " + .' <<<"$e"). Nothing more is tried for this commit." high
+    e=$(jq -c '.pushed = true' <<<"$e")
+  fi
+  echo "$e"
+}
+
+set_state() { # set_state <jq args...> <filter>: rewrite the state file atomically
+  local tmp="$state_file.tmp"
+  jq "$@" "$state_file" >"$tmp" && mv "$tmp" "$state_file"
+}
+
+round() {
+  check_daemon
+  check_reviews
+}
+
+: "${REVIEW_WATCH_REPOS:?set REVIEW_WATCH_REPOS to the watched repositories, owner/name separated by spaces}"
+mkdir -p "$(dirname "$state_file")"
+jq -e 'type == "object"' "$state_file" >/dev/null 2>&1 || echo '{}' >"$state_file"
+if [ "${1:-}" = --once ]; then round; exit 0; fi
+log "watching $REVIEW_WATCH_REPOS every ${interval}s"
+while true; do round; sleep "$interval"; done

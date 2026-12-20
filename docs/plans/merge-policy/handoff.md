@@ -10,7 +10,8 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 - **T01 to T05 and H01 are complete** (2026-12-20): `CODEOWNERS` with the owner's paths is on the default branch of all 11 repositories, S1
   passed. The owner's answers in home-ops #6828: `charts/workspace`, `charts/volsync`, `charts/pgsql-cnpg` are the owner's; `.github/mkdocs/` is
   rudi's. Hermes' denylist on home-ops `main` matches.
-- **T06 is in progress** on branch `feat/merge-policy-rules` (worktree `.worktrees/feat/merge-policy-rules`).
+- **T06 is in review** on branch `feat/merge-policy-rules` (worktree `.worktrees/feat/merge-policy-rules`). The trigger `review-missing`
+  for H02 is in `scripts/review-watch.md`.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -26,8 +27,9 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Agent | **T06**: rules, `review-watch`, attribution setting | On `feat/merge-policy-rules`. With its PR, send the owner the trigger `review-missing` for H02 |
-| Agent | **T07**: image | After T06 is merged |
+| Owner | **H02, first part**: save the trigger `review-missing` in Hub, create its secret, store it in Bitwarden **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, send its ID and the address | Text in `scripts/review-watch.md` |
+| Owner | Merge T06 | |
+| Agent | **T07**: image | After T06 is merged: `AGENT_PLATFORM_SHA` to the merged commit |
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 
