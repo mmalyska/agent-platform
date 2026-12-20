@@ -1,13 +1,21 @@
 # Handoff: governance and merge policy
 
-Updated 2026-12-20, end of session 10. Replace outdated text here instead of adding to it.
+Updated 2026-12-20, end of session 11. Replace outdated text here instead of adding to it.
 
 ## Where it stands
 
 - **Stage 1 is complete.** Paseo Hub and the orchestrator were tried, and **Hub stays** (owner). [Results](../../research/hub-trial.md), tests R1–R16 in
   [tasks.md](tasks.md).
-- **Stage 2 is approved:** PR #40 merged on 2026-12-20, with D1–D7 as recommended. [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
-  **No task of it is started.** No branch, worktree or PR of this work is open, apart from the trial's PRs in the scratch repository.
+- **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
+- **T01 to T05 are in review: 11 PRs, one per repository, all green or waiting for CI, none merged.** Branch `chore/merge-policy-paths` here (T02,
+  with this state); `chore/merge-policy-owner-paths` in home-ops (T01, #6827); `chore/codeowners-owner-paths` in the other nine. Each worktree is
+  under `.worktrees/` of its repository. GitHub's `codeowners/errors` is empty on every branch.
+- **Found in T01, waiting for the owner** (written in home-ops #6827):
+  - 54 of the 239 Renovate PRs that rudi merged from 2026-11-20 to 2026-12-20 touch a path that is now the owner's (the plan expected 10 to 13).
+    24 of them are `.github/mkdocs/` in home-ops, the docs build's pip requirements. Giving that folder back to rudi would be a change of D1 and D2.
+  - Three local charts of home-ops are not in the plan's list, though the listed apps render from them: `charts/workspace`, `charts/volsync`,
+    `charts/pgsql-cnpg`. Not added; one line each in `CODEOWNERS` and in Hermes' policy if the owner wants them.
+  - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
 |---|---|
@@ -22,9 +30,8 @@ Updated 2026-12-20, end of session 10. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Agent | **T01** of stage 2: the owner's paths in home-ops, with Hermes' denylist | First, since Hermes reads its denylist for every repository from home-ops `main`. Grade strong |
-| Agent | **T02 to T05**: the other ten repositories | May be prepared at once. Say in each PR that home-ops goes first |
-| Owner | **H01**: merge the 11 PRs | home-ops first |
+| Owner | **H01**: merge the 11 PRs | home-ops #6827 first. Answer the two questions above; a change goes into #6827 and the PR of that repository |
+| Agent | After H01: **S1**, tick T01 to T05 and H01 | `gh api "repos/mmalyska/<repo>/codeowners/errors?ref=<default branch>"` in all 11 |
 | Agent | **T06**: rules, `review-watch`, attribution setting | After T02 is merged. With it, send the owner the trigger `review-missing` for H02 |
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
