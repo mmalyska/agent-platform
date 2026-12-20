@@ -1,0 +1,18 @@
+# Agent rules
+
+The rules for agents that carry out and review the owner's plans, in any repository. The agent image installs this folder
+as `/opt/agent-rules/`, owned by root, so no agent can change them. They change by a PR that the owner merges.
+
+| File | For |
+|---|---|
+| [orchestrator.md](orchestrator.md) | The chat that carries out a plan, as `agent-rosie` |
+| [sub-agent.md](sub-agent.md) | One task of the plan, as `agent-rosie` |
+| [reviewer.md](reviewer.md) | The review of a pull request, as `rudi-the-brain` |
+| [models.md](models.md) | Grades and models |
+
+A repository adds only what is its own in its `AGENTS.md`: its checks, where its plans and their state live, and its owner's
+paths. Where the two disagree, the stricter rule wins.
+
+The owner starts a plan with:
+
+> Carry out `<path of the plan>` as its orchestrator. Your rules are in /opt/agent-rules/orchestrator.md.

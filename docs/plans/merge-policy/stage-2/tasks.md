@@ -4,11 +4,11 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 This file carries the progress, so that `plan.md` needs the owner once.
 
 - [x] T01 Paths: home-ops, with Hermes' policy
-- [ ] T02 Paths: agent-platform
-- [ ] T03 Paths: containers, claude-plugins, dotfiles
-- [ ] T04 Paths: github-workflows, renovate-config
-- [ ] T05 Paths: argocd-secret-replacer, homelab-portal, helm-charts, vintagestory-mods-downloader
-- [ ] H01 Merge the paths
+- [x] T02 Paths: agent-platform
+- [x] T03 Paths: containers, claude-plugins, dotfiles
+- [x] T04 Paths: github-workflows, renovate-config
+- [x] T05 Paths: argocd-secret-replacer, homelab-portal, helm-charts, vintagestory-mods-downloader
+- [x] H01 Merge the paths
 - [ ] T06 Rules, watch and attribution setting
 - [ ] T07 Image
 - [ ] T08 Pods
@@ -22,7 +22,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 | # | Test | Expected | Result |
 |---|---|---|---|
-| S1 | GitHub's check of `CODEOWNERS` on `main`, in all 11 repositories | No errors | NOT RUN |
+| S1 | GitHub's check of `CODEOWNERS` on `main`, in all 11 repositories | No errors | PASS 2026-12-20: no errors in all 11; each file as merged |
 | S2 | In home-ops: one PR on an owner path, one on a normal path, both approved by rudi | The first still needs the owner, the second does not | NOT RUN |
 | S3 | A plan of four tasks in the scratch repository, whose `AGENTS.md` has no agent rules any more | The orchestrator and rudi work by the rules of the image | NOT RUN |
 | S4 | The owner revokes `hub.execute` for 15 minutes, then grants it | One push within 10 minutes, one when it is back | NOT RUN |
@@ -46,38 +46,38 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T02 — Paths: agent-platform
 
-- Status: review: agent-platform #42, which also carries this state. Grade: standard. Dependencies: none. Merged before T06.
+- Status: complete: agent-platform #42, merged 2026-12-20. Grade: standard. Dependencies: none. Merged before T06.
 - Files: `.github/CODEOWNERS`, `AGENTS.md` (one line: which paths are the owner's).
 - Checks: as T01.
 
 ## T03 — Paths: containers, claude-plugins, dotfiles
 
-- Status: review: containers #859, claude-plugins #51, dotfiles #45. Grade: standard. Dependencies: none.
+- Status: complete: containers #859, claude-plugins #51, dotfiles #45, merged 2026-12-20. Grade: standard. Dependencies: none.
 - Files: `.github/CODEOWNERS` in each. One PR per repository. containers keeps its plans in `.plans/`, so its `plan.md` and `spec.md` are there.
 - Checks: as T01, and each repository's own tests.
 
 ## T04 — Paths: github-workflows, renovate-config
 
-- Status: review: github-workflows #57, renovate-config #6. Grade: standard. Dependencies: none.
+- Status: complete: github-workflows #57, renovate-config #6, merged 2026-12-20. Grade: standard. Dependencies: none.
 - Files: `.github/CODEOWNERS`: `* @mmalyska`.
 - Checks: as T01.
 
 ## T05 — Paths: the four smaller repositories
 
-- Status: review: argocd-secret-replacer #194, homelab-portal #162, helm-charts #2, vintagestory-mods-downloader #4. Grade: standard. Dependencies: none.
+- Status: complete: argocd-secret-replacer #194, homelab-portal #162, helm-charts #2, vintagestory-mods-downloader #4, merged 2026-12-20. Grade: standard. Dependencies: none.
 - Files: `.github/CODEOWNERS` with the standard block in argocd-secret-replacer, homelab-portal, helm-charts and
   vintagestory-mods-downloader.
 - Checks: as T01.
 
 ## H01 — Merge the paths
 
-- Status: planned. Owner: **owner**. Dependencies: T01 to T05.
+- Status: complete 2026-12-20 (with home-ops #6828). Owner: **owner**. Dependencies: T01 to T05.
 - Steps: merge 11 PRs: home-ops first, then the rest in any order. Nothing deploys.
 - Check (agent): S1.
 
 ## T06 — Rules, watch and attribution setting
 
-- Status: planned. Grade: strong. Dependencies: T02 merged.
+- Status: review, agent-platform #43. Besides the four rule files: `agent-rules/README.md`, and `scripts/review-watch.md` with the trigger `review-missing` for H02. Start 2 is due 15 minutes after start 1, and the push 15 minutes after the last start (at least 40 after the commit was first seen), so a late start is not followed at once by a push. Grade: strong. Dependencies: T02 merged.
 - Files: agent-platform `agent-rules/*.md`, `scripts/review-watch`, `scripts/test-review-watch.sh`, `scripts/hooks/claude-code.json`,
   `scripts/hooks.md`, `docs/README.md`.
 - Change: the four files of the plan, written from the scratch repository's `AGENTS.md`. The watch as in the plan: reads

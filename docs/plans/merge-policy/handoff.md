@@ -7,12 +7,11 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 - **Stage 1 is complete.** Paseo Hub and the orchestrator were tried, and **Hub stays** (owner). [Results](../../research/hub-trial.md), tests R1–R16 in
   [tasks.md](tasks.md).
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
-- **T01 is merged** (home-ops #6827, 2026-12-20). **T02 to T05 are in review: 10 PRs, none merged.** Branch `chore/merge-policy-paths` here (T02,
-  with this state), `chore/codeowners-owner-paths` in the other nine. Each worktree is under `.worktrees/` of its repository. GitHub's
-  `codeowners/errors` is empty on every branch.
-- **The owner's answers to the two questions of #6827 are merged (home-ops #6828, 2026-12-20):** `charts/workspace`, `charts/volsync` and
-  `charts/pgsql-cnpg` are the owner's paths; `.github/mkdocs/` is rudi's again. Hermes' denylist on `main` matches. `codeowners/errors` on
-  home-ops `main` is empty.
+- **T01 to T05 and H01 are complete** (2026-12-20): `CODEOWNERS` with the owner's paths is on the default branch of all 11 repositories, S1
+  passed. The owner's answers in home-ops #6828: `charts/workspace`, `charts/volsync`, `charts/pgsql-cnpg` are the owner's; `.github/mkdocs/` is
+  rudi's. Hermes' denylist on home-ops `main` matches.
+- **T06 is in review:** agent-platform #43, branch `feat/merge-policy-rules` (worktree `.worktrees/feat/merge-policy-rules`). The trigger `review-missing`
+  for H02 is in `scripts/review-watch.md`.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -28,9 +27,9 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H01**: merge the 10 other PRs | home-ops #6827 and #6828 are merged; any order |
-| Agent | After H01: **S1**, tick T01 to T05 and H01 | `gh api "repos/mmalyska/<repo>/codeowners/errors?ref=<default branch>"` in all 11 |
-| Agent | **T06**: rules, `review-watch`, attribution setting | After T02 is merged. With it, send the owner the trigger `review-missing` for H02 |
+| Owner | **H02, first part**: save the trigger `review-missing` in Hub, create its secret, store it in Bitwarden **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, send its ID and the address | Text in `scripts/review-watch.md` |
+| Owner | Merge T06 | |
+| Agent | **T07**: image | After T06 is merged: `AGENT_PLATFORM_SHA` to the merged commit |
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 
