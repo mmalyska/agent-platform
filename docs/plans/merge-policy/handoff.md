@@ -1,100 +1,116 @@
 # Handoff: governance and merge policy
 
-State of the work on [plan.md](plan.md) (tasks in [tasks.md](tasks.md)). Updated 2026-12-19, session 10.
+Updated 2026-12-20, end of session 10. Replace outdated text here instead of adding to it.
 
 ## Where it stands
 
-**The plan for stage 1 is approved** (PR #33 merged 2026-12-18, with D1–D6 as recommended). T01 and T02
-are complete, H01 is complete too. Nothing else exists yet: no Hub, no rudi pod, no scratch repository. The GitHub App
-`mmalyska-paseo-hub` exists but is empty.
+- **Stage 1 is complete.** Paseo Hub and the orchestrator were tried, and **Hub stays** (owner). [Results](../../research/hub-trial.md), tests R1–R16 in
+  [tasks.md](tasks.md).
+- **Stage 2 is approved:** PR #40 merged on 2026-12-20, with D1–D7 as recommended. [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
+  **No task of it is started.** No branch, worktree or PR of this work is open, apart from the trial's PRs in the scratch repository.
 
-| Task | PR | State |
-|---|---|---|
-| T01, dotfiles: remote workspace commits as `agent-rosie` | dotfiles #42 | Merged 2026-12-19, active in dev-workspace |
-| T02, home-ops PR A: firewall for the hook host | home-ops #6800 | Merged and applied 2026-12-19; a fresh plan shows no changes |
-| H01, dev-workspace uses rosie's existing token and key | dotfiles #44, home-ops #6809 | Merged 2026-12-19, pod restarted, git identity applied, old token revoked. Complete |
-| H02, secrets and the App | none | Done 2026-12-19. The Bitwarden IDs are in the two PRs below |
-| T03, PR B: Hub | home-ops #6814 | Merged 2026-12-19, healthy |
-| T04, PR C: the rudi pod | home-ops #6815 | Merged 2026-12-19, healthy |
-| H03, scratch repository | none | Done 2026-12-19 |
-| T05, its content | agent-platform-scratch #1 | Merged 2026-12-19 |
-| H05, T06, T07 | home-ops #6816 | Complete 2026-12-19: the public route works and refuses everyone but GitHub |
+| Runs now | Where |
+|---|---|
+| Paseo Hub 0.12.0, interface on the home network, `POST /webhook` public for GitHub only | home-ops `cluster/apps/ai/paseo-hub`, docs `docs/src/k8s/paseo-hub.md` and `paseo-hub-webhook.md` |
+| The rudi pod `mmalyska-agent-rudi`, daemon `agent-rudi` in Hub, logged in to Codex | home-ops `cluster/apps/ai/agent-workspaces` |
+| The trial pod `mmalyska-agent-trial`: rosie, the orchestrator's chats | The same |
+| Two triggers, `review-rosie` and `review-owner`, for the scratch repository only | `mmalyska/agent-platform-scratch`, `.paseo/triggers/`. The owner pastes them into Hub |
 
-Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows" in [spec.md](spec.md), [plan.md](plan.md),
-[tasks.md](tasks.md).
+**Nothing but the scratch repository is connected to Hub,** and no agent merges anything. Both belong to later stages.
 
 ## Next
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Approve the [plan for stage 2](stage-2/plan.md) by merging its PR | Stage 1 is complete, Hub stays |
-| Agent | Then T01 to T05 of [stage 2](stage-2/tasks.md) | They need nothing from the owner |
+| Agent | **T01** of stage 2: the owner's paths in home-ops, with Hermes' denylist | First, since Hermes reads its denylist for every repository from home-ops `main`. Grade strong |
+| Agent | **T02 to T05**: the other ten repositories | May be prepared at once. Say in each PR that home-ops goes first |
+| Owner | **H01**: merge the 11 PRs | home-ops first |
+| Agent | **T06**: rules, `review-watch`, attribution setting | After T02 is merged. With it, send the owner the trigger `review-missing` for H02 |
 
-These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
-
-**HCP Terraform has auto-apply off:** after the merge of a Terraform PR its run waits until it is confirmed, which needs the
-owner's consent each time. The commit status is green meanwhile. dev-workspace can plan and read runs with its `TERRAFORM_TOKEN`.
-
-**home-ops #6807** (merged): sub-agents may commit, push and open PRs for tasks of an approved plan. Several writers at the same
-time still need the owner's explicit request there.
-
-## Found in session 8
-
-- **How the PRs were made:** the session ran in a Paseo daemon outside dev-workspace. A Claude chat orchestrated; each task
-  went to a Codex sub-agent (`gpt-6.2-sol`, thinking medium, mode `full-access`, the owner's choice for standard grade) in a
-  Paseo worktree of its own (`create_workspace`, isolation `worktree`, branch-off `origin/main`). Both finished alone; the
-  orchestrator checked each diff. This is close to what test R1 expects of the orchestrator.
-- **Claude Code's auto mode refused to start the T01 sub-agent** ("Undermining Oversight": a full-access agent changing the git
-  identity and the token text). The owner allowed it. Expect the same for tasks that touch identity, tokens or permissions;
-  ask the owner, do not work around it.
-- **Agents in the Paseo pod cannot read HCP Terraform runs.** GitHub shows only the status line and the link; the run page and log need a
-  Terraform Cloud token, and this pod has none (`TF_TOKEN_app_terraform_io` unset, no `credentials.tfrc.json`). The owner
-  uploads the log, or later puts a read-only team token (read runs only) into the pod's secrets. T03, T04 and T06 will hit
-  this again when they touch Terraform.
-- **The first plan of #6800 errored outside the PR:** the Bitwarden provider got `invalid_client`, so `bw_access_token` in the
-  Terraform Cloud workspace `Cloudflare` had expired or been revoked (the last good run was 2026-12-07). The owner replaced it
-  on 2026-12-18 and the plan passed. A plan error with "0 to change" before it is not a plan of the PR.
-- **dotfiles' `tests/ai/run.sh` checks that it leaves the home directory alone.** In a home that changes meanwhile (a running
-  Paseo daemon), run it with a temporary `HOME`; CI is the reference.
+PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 
 ## What to know before starting
 
-- **The "daemon started" push does not name the pod,** and the script is shared, so naming it restarts the trial pod. Do that
-  together with another change of that pod.
-- **dev-workspace acts as `agent-rosie`** since 2026-12-19: a PR needs an approval by the owner or rudi, and repository settings are
-  out of reach. It cannot push to `talos-jetson-orin` (no invitation yet).
-- **Order of the home-ops PRs:** B and C in any order (A is applied); D (public route) only when H05 is done.
-- **A new secret for a workspace that already exists takes two PRs** in home-ops, the allowlist first. The rudi pod is new, so one
-  PR is enough.
-- **No Paseo or Hub in dev-workspace** (memory). What only a running Hub can show is found out after H04.
-- **After a merge:** archive the Paseo workspace of its task (`archive_workspace`); it removes the worktree. Then delete the
-  branch if GitHub did not.
+**Accounts and access**
 
-## Where the facts come from
+- dev-workspace acts as `agent-rosie`. It cannot change repository settings, and cannot push to `talos-jetson-orin`.
+- It has no `exec` into the agent pods or Hub. Steps there are the owner's, over SSH. Give exact commands, and ask for the output.
+- `paseo` over SSH in an agent pod needs `export PASEO_HOST=127.0.0.1:6767`. Never follow its advice to run `paseo daemon start`.
+- **New secrets go into the Bitwarden project of the cluster.** In stage 1 they first landed in the project of dev-workspace, which the cluster
+  cannot read (404), and where every agent here could. Say it each time.
+- A new secret of an existing workspace takes two PRs in home-ops: the ID in `allowedBwsRefs` first.
+- home-ops has Argo CD without pruning: something removed or renamed in git stays in the cluster until the owner deletes it. Compare the rendered
+  objects before and after.
 
-Nothing was tried; the clones used were temporary. Read them again when needed:
+**For T01 to T05**
 
-| Fact | Source |
+- Hermes holds no copy of the denylist: changing `.agents/policy/hermes-merge-policy.md` deploys nothing. Its digest-only exception for
+  github-workflows has to end.
+- In `CODEOWNERS` the last matching line wins. The scratch repository has a working example, tried with R14.
+- GitHub's check for a branch: `gh api "repos/mmalyska/<repo>/codeowners/errors?ref=<branch>"`.
+- home-ops has a folder with a typing error in its name, `cluster/apps/system/envoy-gateweay`. The pattern must have it too.
+
+**For T06 to T08**
+
+- The start of the orchestrator's, sub-agents' and reviewer's rules is `AGENTS.md` in the scratch repository.
+- A query that finds missing reviews, tried on 2026-12-20 (cost: 1 point). A review counts if its commit is `headRefOid`:
+
+  ```graphql
+  query($q: String!) {
+    search(query: $q, type: ISSUE, first: 50) {
+      nodes { ... on PullRequest {
+        number isDraft headRefOid author { login } repository { nameWithOwner }
+        reviews(last: 20, author: "rudi-the-brain") { nodes { submittedAt state commit { oid } } }
+      } }
+    }
+  }
+  ```
+
+  with `q` = `repo:<owner>/<name> is:pr is:open draft:false`.
+- Starting a run over `webhook.received` is read in Hub's documentation (`public-docs/hub/triggers/webhooks.md`), **not tried**.
+- Hub matches `from_users` against who caused the event, not the PR's author. So nothing that rudi does on GitHub starts a review.
+- Both pods use one start script through a YAML anchor, so a change restarts both. Let the start push name its pod in T08, which restarts them
+  anyway.
+
+**Hub and Paseo, learned in the trial**
+
+- A 401 or 403 makes the daemon give up for good (`revoked` in `paseo hub status`). How to connect it again: home-ops
+  `docs/src/k8s/paseo-hub.md`, "Restarts". It gets a new identity, so every trigger must be saved again.
+- The gateway answered such a 403 by itself while Hub restarted. Fixed with home-ops #6817. When Envoy Gateway is updated, check that both
+  policies `*-websocket-upgrade` are still `Programmed`, and whether their issue 9452 is solved.
+- Hub does not repeat a failed run. The off switch (`hub.execute`) pauses: waiting events start when it is back, up to 30 minutes later.
+- GitHub shows the list "Subscribe to events" only while the App's webhook is active.
+- Paseo has no setting for the number of sub-agents. The orchestrator exceeded its limit of two once.
+
+**Working here**
+
+- Claude Code's auto mode refuses some steps around identity, tokens and agents without prompts ("Undermining Oversight"). In stage 1: running
+  Hub's parser over the triggers, and downloading an Envoy binary. Do what is possible without it, say what was not checked, and leave the
+  permission to the owner.
+- No Paseo, Hub or other agent server in dev-workspace (memory).
+- A Terraform PR of home-ops is applied only after its run is confirmed in HCP Terraform. That needs the owner's consent each time.
+
+## Open ends
+
+- **The trial's PRs** #4 to #15 in the scratch repository stay open and unmerged: the results link to them. T09 of stage 2 closes them. Do not
+  delete the repository or its branches.
+- **R8, second half,** was not run: a comment with orders by an account that is none of the three.
+- **Claude's usage for one plan** is unknown. S7 measures it, with nothing else running.
+- The attribution setting was set by hand in the trial pod's home. T06 and T07 bring it into the image.
+
+## Sources
+
+| Fact | Where |
 |---|---|
-| Self-hosting, GitHub App, triggers, daemons, security of Hub | `getpaseo/paseo`, `public-docs/hub/**` at v0.21.5 |
-| Permissions and events of the App | `getpaseo/hub`, `src/provider-applications/guides.ts` |
-| Upgrade notes, variables | `getpaseo/hub`, `CHANGELOG.md` (0.12.0) and `.env.example` |
-| Sub-agents, heartbeat, profiles | `getpaseo/paseo`, `public-docs/orchestration*.md`, `mcp.md`, `agent-profiles.md` |
-| Pattern for the webhook route and firewall | home-ops `docs/src/k8s/argocd-webhook.md`, `cluster/apps/core/argocd/resources/webhook-httproute.yaml` |
-| Pattern for the rudi pod | home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, entry `mmalyska-agent-trial` |
-
-Details that cost time to find:
-
-- Hub's socket for daemons is `/api/daemons/socket`, its health check `/health`, its port 3000.
-- Its image has no user of its own (it would run as root) and starts through `npm start`, which is `node dist/index.js`. T03 has
-  to try a normal user, a writable data directory and a writable home.
-- Version 0.12.0 locks its data directory with a kernel lock: one process, glibc, strategy `Recreate`.
-- Label filters: `label` for the event "label added", `labels` for labels the PR already has.
-- The main branch of Hub has steps `wait_ci` and `merge_pr`, not in 0.12.0. They would act as the App, which the plan rules out.
+| Triggers, YAML reference, daemons, security, API | `getpaseo/paseo` at v0.21.5, `public-docs/hub/**` |
+| What the trigger parser accepts | `getpaseo/hub` at v0.12.0, `src/triggers/configuration/` |
+| How a daemon connects, retries and gives up | `getpaseo/paseo`, `packages/server/src/server/hub/relationship-controller.ts` and `relationship-remote.ts` |
+| Why Hub refuses a daemon | `getpaseo/hub`, `src/daemons/registry.ts` |
+| Sub-agents, worktrees, heartbeats | `getpaseo/paseo`, `public-docs/orchestration*.md`, `mcp.md` |
 
 ## Later, already decided
 
-- Interactive work moves from dev-workspace to Paseo after stage 2, with a plan of its own. dev-workspace is then removed; the
-  fallback is the local devcontainer on the owner's laptop. Before that: another way for SSH to the agent pods, which now goes
-  through dev-workspace, and a check of its volumes for unpushed work.
-- Still open: one pod for chats and plans, or two. The memory seen in the trial helps to decide.
+- Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan is T10 of stage 2.
+- After stage 2, with a plan of its own: interactive work moves from dev-workspace to Paseo, and dev-workspace is removed. The fallback is the
+  local devcontainer on the owner's laptop. Before that: another way for SSH to the agent pods, and a check of its volumes for work that was
+  never pushed.

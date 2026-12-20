@@ -10,11 +10,11 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **stage 1 of the merge policy is done and Hub stays; the [plan for stage 2](plans/merge-policy/stage-2/plan.md) waits for the owner** ([results](research/hub-trial.md), [handoff](plans/merge-policy/handoff.md), 2026-12-19). Our own Paseo plugin for auto resume and continuity
+Phase: **stage 2 of the merge policy is approved and not started** ([plan](plans/merge-policy/stage-2/plan.md), [handoff](plans/merge-policy/handoff.md), 2026-12-20). Stage 1, the trial of Paseo Hub, is done and Hub stays ([results](research/hub-trial.md)).md), [handoff](plans/merge-policy/handoff.md), 2026-12-19). Our own Paseo plugin for auto resume and continuity
 (`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
 the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
 owner approves specs and plans; an orchestrator as `agent-rosie` carries them out and merges what `rudi-the-brain` approved.
-Its first stage is a trial of the orchestrator and of Paseo Hub. The repository is
+The repository is
 **public** (MIT). The idea is settled (all 12 principles confirmed by the
 owner on 2026-12-15); Paseo is the chosen session client.
 
@@ -86,21 +86,21 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The merge policy, stage 1:** H01 (dev-workspace uses rosie's existing token and key), H02 (secrets and GitHub App) and
-  H03 (scratch repository) in [tasks.md](plans/merge-policy/tasks.md).
+- **The merge policy, stage 2:** nothing yet. The first is H01, merging the 11 PRs with the owner's paths, once they are open
+  ([tasks](plans/merge-policy/stage-2/tasks.md)).
 - **Optional:** a read-only HCP Terraform token for the agents' pod, so agents can read plan logs themselves.
 - **Rulesets:** nine older repositories still call theirs `hermes-protection`. Rename to `default-branch-protection` and turn on
   signed commits and squash-only on the website. The unused GitHub App `rudi-the-brain` can be deleted.
 - **On later limit stops**, send `paseo plugin logs platform-resume` and the pushes. Still not seen live: the
   fresh-agent path (a stop more than 55 minutes old at the reset), a Codex agent, a gate cancelling (for example
   writing to the agent while it waits).
-- **Plugin upgrade:** dotfiles accepts `ai-workflow-v0.1.7` (#43, merged 2026-12-19). After H01 run
+- **Plugin upgrade:** dotfiles accepts `ai-workflow-v0.1.7` (#43, merged 2026-12-19). Run
   `AI_WORKFLOW_UPGRADE=1 chezmoi apply` in each workspace. dev-workspace already has the new `/workspaces/AGENTS.md`.
 
 ## Start of the next session
 
-1. Read [plans/merge-policy/handoff.md](plans/merge-policy/handoff.md). T01 and T02 are complete; the next agent tasks wait
-   for the owner (the H01 check after H01, T03 and T04 after H02, T05 after H03). Ask the owner which H tasks are done.
+1. Read [plans/merge-policy/handoff.md](plans/merge-policy/handoff.md) and begin with T01 of stage 2. T01 to T05 need nothing from the
+   owner.
 2. Work on it on branches `<type>/merge-policy-<suffix>`. Push your own
    branch at milestones. Its PRs need no question (`AGENTS.md`).
 3. If a usage limit stops an agent, look at "Open checks" in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md).
