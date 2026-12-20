@@ -9,7 +9,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] T04 Paths: github-workflows, renovate-config
 - [x] T05 Paths: argocd-secret-replacer, homelab-portal, helm-charts, vintagestory-mods-downloader
 - [x] H01 Merge the paths
-- [ ] T06 Rules, watch and attribution setting
+- [x] T06 Rules, watch and attribution setting
 - [ ] T07 Image
 - [ ] T08 Pods
 - [ ] H02 Merge T06, T07, T08
@@ -77,7 +77,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T06 — Rules, watch and attribution setting
 
-- Status: review, agent-platform #43. Besides the four rule files: `agent-rules/README.md`, and `scripts/review-watch.md` with the trigger `review-missing` for H02. Start 2 is due 15 minutes after start 1, and the push 15 minutes after the last start (at least 40 after the commit was first seen), so a late start is not followed at once by a push. Grade: strong. Dependencies: T02 merged.
+- Status: complete: agent-platform #43, merged 2026-12-20 (`7b86456f`). Besides the four rule files: `agent-rules/README.md`, and `scripts/review-watch.md` with the trigger `review-missing` for H02. Start 2 is due 15 minutes after start 1, and the push 15 minutes after the last start (at least 40 after the commit was first seen), so a late start is not followed at once by a push. Grade: strong. Dependencies: T02 merged.
 - Files: agent-platform `agent-rules/*.md`, `scripts/review-watch`, `scripts/test-review-watch.sh`, `scripts/hooks/claude-code.json`,
   `scripts/hooks.md`, `docs/README.md`.
 - Change: the four files of the plan, written from the scratch repository's `AGENTS.md`. The watch as in the plan: reads
@@ -91,7 +91,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T07 — Image
 
-- Status: planned. Grade: standard. Dependencies: T06 merged.
+- Status: review: containers #860, branch `feat/merge-policy-image`. Grade: standard. Dependencies: T06 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`, `README.md`.
 - Change: `AGENT_PLATFORM_SHA` to the merged commit. The rules under `/opt/agent-rules/`, `review-watch` in `/usr/local/bin/`, both
   owned by root and not writable for `vscode`.
@@ -110,7 +110,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H02 — Merge T06, T07, T08
 
-- Status: planned. Owner: **owner**.
+- Status: in_progress. Done 2026-12-20: trigger `review-missing` saved in Hub, secret stored in the cluster's Bitwarden project (ID given in the chat, not written here: public repository), T06 merged. Still needed: the webhook address Hub shows. Owner: **owner**.
 - Before: in Hub, save the trigger `review-missing` (I send the text with T06), choose "Create secret", store the secret in Bitwarden
   **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, and send me its ID and the address Hub shows.
 - Steps: in this order, each when the one before is done. T08 when no agent is working: it restarts the trial pod, the rudi
