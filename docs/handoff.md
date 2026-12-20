@@ -10,7 +10,7 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **stage 2 of the merge policy is approved and not started** ([plan](plans/merge-policy/stage-2/plan.md), [handoff](plans/merge-policy/handoff.md), 2026-12-20). Stage 1, the trial of Paseo Hub, is done and Hub stays ([results](research/hub-trial.md)).md), [handoff](plans/merge-policy/handoff.md), 2026-12-19). Our own Paseo plugin for auto resume and continuity
+Phase: **stage 2 of the merge policy is approved and not started** ([plan](plans/merge-policy/stage-2/plan.md), [handoff](plans/merge-policy/handoff.md), 2026-12-20). Stage 1, the trial of Paseo Hub, is done and Hub stays ([results](research/hub-trial.md)). Our own Paseo plugin for auto resume and continuity
 (`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
 the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
 owner approves specs and plans; an orchestrator as `agent-rosie` carries them out and merges what `rudi-the-brain` approved.
