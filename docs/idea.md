@@ -197,6 +197,7 @@ Not part of the platform:
 | 2026-12-18 | **An orchestrator carries out a plan** (changes who merges and what Hub starts, in the two governance rows above). It is a Paseo chat as `agent-rosie`, with a sub-agent per task. Hub starts only `rudi-the-brain`, which reviews; after its approval the orchestrator merges and checks the result. rudi merges only Renovate PRs. PRs by the owner get a review, and only the owner merges them. |
 | 2026-12-18 | Agents in dev-workspace work as `agent-rosie`. The owner's own GitHub token is used only in the local container on the laptop, so a PR by `mmalyska` is always the owner's own. |
 | 2026-12-19 | **Reviews always run on Codex,** on a strong model, whoever wrote the change (replaces "the provider that did not write the change" in the row on models of 2026-12-18). Most work is done by Claude, so most changes are still checked by the other provider, and Hub needs no labels to choose one. |
+| 2026-12-19 | **Paseo Hub stays.** It starts `rudi-the-brain` for every review. Its embedded database is enough for now. Before real repositories are connected, the gaps of the trial are closed ([results](research/hub-trial.md)). |
 | 2026-12-18 | The owner's interactive sessions move from dev-workspace to Paseo at some point, after the paths stage of the merge policy and with a plan of its own. dev-workspace is then removed. The way in when Paseo is down is the local devcontainer on the owner's laptop, which uses the same image. |
 
 ## Private repositories

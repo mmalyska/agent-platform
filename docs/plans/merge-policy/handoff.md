@@ -27,8 +27,8 @@ Read in this order: "Target setup" in [idea.md](../../idea.md), "How work flows"
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H09**, decide whether Hub stays | [Results and recommendation](../../research/hub-trial.md) |
-| Agent | After H09: the decision into `idea.md`, then the plan for stage 2 | The four gaps in the results belong into the plans of stages 2 and 3 |
+| Owner | Approve the [plan for stage 2](stage-2/plan.md) by merging its PR | Stage 1 is complete, Hub stays |
+| Agent | Then T01 to T05 of [stage 2](stage-2/tasks.md) | They need nothing from the owner |
 
 These PRs are covered by the approved plan, so they are opened without asking. Every merge is the owner's.
 
