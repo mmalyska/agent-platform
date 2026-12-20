@@ -46,7 +46,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T02 — Paths: agent-platform
 
-- Status: review: agent-platform PR of branch `chore/merge-policy-paths`, which also carries this state. Grade: standard. Dependencies: none. Merged before T06.
+- Status: review: agent-platform #42, which also carries this state. Grade: standard. Dependencies: none. Merged before T06.
 - Files: `.github/CODEOWNERS`, `AGENTS.md` (one line: which paths are the owner's).
 - Checks: as T01.
 
