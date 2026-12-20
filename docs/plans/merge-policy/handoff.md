@@ -13,9 +13,10 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 - **T06 and T07 are complete** (agent-platform #43, containers #860; image `dev-workstation` `sha256:73a479f8…` from `7120d97c`).
   **H02, first part, done:** trigger `review-missing` saved (path `/webhooks/wh_PAhALXxHI6EwgHVDSPXmuE9FV5w0Yrt5`), its secret in the
   cluster's Bitwarden project as `PASEO_HUB_REVIEW_WEBHOOK_SECRET` (ID only in home-ops `allowedBwsRefs` and `envRefs`).
-- **T08:** first PR home-ops #6829 merged and synced. **Second PR home-ops #6830 in review**: new image, `review-watch` container in the
-  rudi pod (calls Hub through the internal gateway, Hub's NetworkPolicy unchanged), the start push names its workspace, Hub 768 MiB.
-  Merging restarts the trial pod, the rudi pod, both Hermes workspaces and Hub.
+- **T08 and H02 are complete** (home-ops #6829, #6830). The H02 check passed: apps healthy, new image in the four pods, `review-watch` running
+  and quiet.
+- **T09 is in review:** scratch #16, and home-ops #6831 (owner path) and #6832 (normal path) for S2, both `do-not-merge`. The trial's PRs
+  #4 to #15 are closed, their branches kept.
 - **The owner asked 2026-12-20 whether Alertmanager could report failing reviews.** Answer: possible, but Alertmanager sends only to
   Discord today; first move alerts to ntfy (a small plan of its own), then `review-watch` can post to Alertmanager's API. No decision yet.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
@@ -33,8 +34,8 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H02, last part**: merge home-ops #6830 when no agent works | Restarts four pods and Hub |
-| Agent | H02 check (read-only): apps healthy, rudi's daemon connected, `review-watch` logs, the rules in the image | Then T09 |
+| Owner | **H03**, the steps in stage-2/tasks.md: merge scratch #16 and save the three triggers again; S2 with home-ops #6831 and #6832; S5, S7, then the chat; S6, S8, S4 | One evening |
+| Agent | During H03: watch, read-only; after S2 close #6831 and #6832; then **T10** | |
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 

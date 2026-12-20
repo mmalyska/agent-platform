@@ -11,8 +11,8 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] H01 Merge the paths
 - [x] T06 Rules, watch and attribution setting
 - [x] T07 Image
-- [ ] T08 Pods
-- [ ] H02 Merge T06, T07, T08
+- [x] T08 Pods
+- [x] H02 Merge T06, T07, T08
 - [ ] T09 Prepare the test
 - [ ] H03 Run the test
 - [ ] T10 Results, and the plan for stage 3
@@ -100,7 +100,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T08 — Pods
 
-- Status: review: home-ops #6829 (merged, synced), #6830 (open). Grade: strong. Dependencies: T07 merged and the image published.
+- Status: complete: home-ops #6829 and #6830, merged 2026-12-20. Grade: strong. Dependencies: T07 merged and the image published.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `cluster/apps/ai/paseo-hub/values.yaml`, `docs/src/k8s/agent-workspaces.md`,
   `docs/src/k8s/paseo-hub.md`.
 - Two PRs, since a new secret of an existing workspace needs its ID in the allowlist first.
@@ -110,7 +110,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H02 — Merge T06, T07, T08
 
-- Status: in_progress. Done 2026-12-20: trigger `review-missing` saved in Hub, secret stored in the cluster's Bitwarden project (ID given in the chat, not written here: public repository), T06 merged. Address received. Left: merge #6830, then the agent's check. Owner: **owner**.
+- Status: complete 2026-12-20. Check (agent, read-only): `agent-workspaces` and `paseo-hub` Synced and Healthy at `c33505ee`; the four pods run `sha256:73a479f8…`; the start push names `mmalyska-agent-rudi`; `review-watch` logged one miss while the daemon started, then nothing (it logs only problems): daemon connected with `hub.execute`, no review missing.
 - Before: in Hub, save the trigger `review-missing` (I send the text with T06), choose "Create secret", store the secret in Bitwarden
   **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, and send me its ID and the address Hub shows.
 - Steps: in this order, each when the one before is done. T08 when no agent is working: it restarts the trial pod, the rudi
@@ -119,7 +119,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T09 — Prepare the test
 
-- Status: planned. Grade: standard. Dependencies: H02.
+- Status: review: scratch #16 (`AGENTS.md`, triggers, plan `docs/plans/reports/`, `CODEOWNERS`); trial PRs #4 to #15 closed, branches kept; home-ops #6831 (owner path) and #6832 (normal path), `do-not-merge`. Grade: standard. Dependencies: H02.
 - Files: all of `mmalyska/agent-platform-scratch`; two small PRs in home-ops for S2, marked `do-not-merge`.
 - Change: the old trial PRs are closed, their branches stay. `AGENTS.md` keeps only what is special to the repository. The three triggers name the
   file of the image. A plan of four plain tasks.
