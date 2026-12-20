@@ -1,13 +1,19 @@
 # Handoff: governance and merge policy
 
-Updated 2026-12-20, end of session 10. Replace outdated text here instead of adding to it.
+Updated 2026-12-20, end of session 11. Replace outdated text here instead of adding to it.
 
 ## Where it stands
 
 - **Stage 1 is complete.** Paseo Hub and the orchestrator were tried, and **Hub stays** (owner). [Results](../../research/hub-trial.md), tests R1–R16 in
   [tasks.md](tasks.md).
-- **Stage 2 is approved:** PR #40 merged on 2026-12-20, with D1–D7 as recommended. [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
-  **No task of it is started.** No branch, worktree or PR of this work is open, apart from the trial's PRs in the scratch repository.
+- **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
+- **T01 is merged** (home-ops #6827, 2026-12-20). **T02 to T05 are in review: 10 PRs, none merged.** Branch `chore/merge-policy-paths` here (T02,
+  with this state), `chore/codeowners-owner-paths` in the other nine. Each worktree is under `.worktrees/` of its repository. GitHub's
+  `codeowners/errors` is empty on every branch.
+- **The owner's answers to the two questions of #6827 are merged (home-ops #6828, 2026-12-20):** `charts/workspace`, `charts/volsync` and
+  `charts/pgsql-cnpg` are the owner's paths; `.github/mkdocs/` is rudi's again. Hermes' denylist on `main` matches. `codeowners/errors` on
+  home-ops `main` is empty.
+- home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
 |---|---|
@@ -22,9 +28,8 @@ Updated 2026-12-20, end of session 10. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Agent | **T01** of stage 2: the owner's paths in home-ops, with Hermes' denylist | First, since Hermes reads its denylist for every repository from home-ops `main`. Grade strong |
-| Agent | **T02 to T05**: the other ten repositories | May be prepared at once. Say in each PR that home-ops goes first |
-| Owner | **H01**: merge the 11 PRs | home-ops first |
+| Owner | **H01**: merge the 10 other PRs | home-ops #6827 and #6828 are merged; any order |
+| Agent | After H01: **S1**, tick T01 to T05 and H01 | `gh api "repos/mmalyska/<repo>/codeowners/errors?ref=<default branch>"` in all 11 |
 | Agent | **T06**: rules, `review-watch`, attribution setting | After T02 is merged. With it, send the owner the trigger `review-missing` for H02 |
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).

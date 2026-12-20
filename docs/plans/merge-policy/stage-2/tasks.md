@@ -3,7 +3,7 @@
 The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
 This file carries the progress, so that `plan.md` needs the owner once.
 
-- [ ] T01 Paths: home-ops, with Hermes' policy
+- [x] T01 Paths: home-ops, with Hermes' policy
 - [ ] T02 Paths: agent-platform
 - [ ] T03 Paths: containers, claude-plugins, dotfiles
 - [ ] T04 Paths: github-workflows, renovate-config
@@ -35,7 +35,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T01 — Paths: home-ops, with Hermes' policy
 
-- Status: planned. Grade: strong. Dependencies: none.
+- Status: complete: home-ops #6827, merged 2026-12-20; the owner's answers in #6828, merged the same day (three charts to the owner, `.github/mkdocs/` to rudi). Grade: strong. Dependencies: none.
 - Files: `.github/CODEOWNERS`, `.agents/policy/hermes-merge-policy.md`, `docs/src/contributing/new-repository.md`.
 - Change: the owner's paths of the plan. The denylist gets every path that is missing in it, for all 11 repositories, and the
   digest-only exception for github-workflows ends. The
@@ -46,25 +46,25 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T02 — Paths: agent-platform
 
-- Status: planned. Grade: standard. Dependencies: none. Merged before T06.
+- Status: review: agent-platform #42, which also carries this state. Grade: standard. Dependencies: none. Merged before T06.
 - Files: `.github/CODEOWNERS`, `AGENTS.md` (one line: which paths are the owner's).
 - Checks: as T01.
 
 ## T03 — Paths: containers, claude-plugins, dotfiles
 
-- Status: planned. Grade: standard. Dependencies: none.
-- Files: `.github/CODEOWNERS` in each. One PR per repository.
+- Status: review: containers #859, claude-plugins #51, dotfiles #45. Grade: standard. Dependencies: none.
+- Files: `.github/CODEOWNERS` in each. One PR per repository. containers keeps its plans in `.plans/`, so its `plan.md` and `spec.md` are there.
 - Checks: as T01, and each repository's own tests.
 
 ## T04 — Paths: github-workflows, renovate-config
 
-- Status: planned. Grade: standard. Dependencies: none.
+- Status: review: github-workflows #57, renovate-config #6. Grade: standard. Dependencies: none.
 - Files: `.github/CODEOWNERS`: `* @mmalyska`.
 - Checks: as T01.
 
 ## T05 — Paths: the four smaller repositories
 
-- Status: planned. Grade: standard. Dependencies: none.
+- Status: review: argocd-secret-replacer #194, homelab-portal #162, helm-charts #2, vintagestory-mods-downloader #4. Grade: standard. Dependencies: none.
 - Files: `.github/CODEOWNERS` with the standard block in argocd-secret-replacer, homelab-portal, helm-charts and
   vintagestory-mods-downloader.
 - Checks: as T01.
