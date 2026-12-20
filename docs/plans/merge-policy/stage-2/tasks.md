@@ -3,7 +3,7 @@
 The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
 This file carries the progress, so that `plan.md` needs the owner once.
 
-- [ ] T01 Paths: home-ops, with Hermes' policy
+- [x] T01 Paths: home-ops, with Hermes' policy
 - [ ] T02 Paths: agent-platform
 - [ ] T03 Paths: containers, claude-plugins, dotfiles
 - [ ] T04 Paths: github-workflows, renovate-config
@@ -35,7 +35,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T01 — Paths: home-ops, with Hermes' policy
 
-- Status: review: home-ops #6827. Grade: strong. Dependencies: none.
+- Status: complete: home-ops #6827, merged 2026-12-20; the owner's answers in #6828 (three charts to the owner, `.github/mkdocs/` to rudi). Grade: strong. Dependencies: none.
 - Files: `.github/CODEOWNERS`, `.agents/policy/hermes-merge-policy.md`, `docs/src/contributing/new-repository.md`.
 - Change: the owner's paths of the plan. The denylist gets every path that is missing in it, for all 11 repositories, and the
   digest-only exception for github-workflows ends. The
