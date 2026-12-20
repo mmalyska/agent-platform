@@ -23,7 +23,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 | # | Test | Expected | Result |
 |---|---|---|---|
 | S1 | GitHub's check of `CODEOWNERS` on `main`, in all 11 repositories | No errors | PASS 2026-12-20: no errors in all 11; each file as merged |
-| S2 | In home-ops: one PR on an owner path, one on a normal path, both approved by rudi | The first still needs the owner, the second does not | NOT RUN |
+| S2 | In home-ops: one PR on an owner path, one on a normal path, both approved by rudi | The first still needs the owner, the second does not | PASS 2026-12-20: #6831 (`.agents/README.md`) `REVIEW_REQUIRED`, #6832 (`docs/src/`) `APPROVED`, each with rudi's approval only. Both closed unmerged |
 | S3 | A plan of four tasks in the scratch repository, whose `AGENTS.md` has no agent rules any more | The orchestrator and rudi work by the rules of the image | NOT RUN |
 | S4 | The owner revokes `hub.execute` for 15 minutes, then grants it | One push within 10 minutes, one when it is back | NOT RUN |
 | S5 | Commits and PR texts of S3, in a pod where the setting was removed from the home volume | No AI attribution | NOT RUN |
@@ -127,7 +127,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H03 — Run the test
 
-- Status: in_progress: step 1 done 2026-12-20. Owner: **owner**. Dependencies: T09.
+- Status: in_progress: steps 1 and 2 done 2026-12-20. Owner: **owner**. Dependencies: T09.
 - Steps:
   1. Merge the scratch PR and save all three triggers in Hub again.
   2. S2: in the rudi pod, approve the two home-ops PRs: `gh pr review <n> --approve -R mmalyska/home-ops`. Do not merge them.
