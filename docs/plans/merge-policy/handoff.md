@@ -10,12 +10,14 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 - **T01 to T05 and H01 are complete** (2026-12-20): `CODEOWNERS` with the owner's paths is on the default branch of all 11 repositories, S1
   passed. The owner's answers in home-ops #6828: `charts/workspace`, `charts/volsync`, `charts/pgsql-cnpg` are the owner's; `.github/mkdocs/` is
   rudi's. Hermes' denylist on home-ops `main` matches.
-- **T06 is complete** (agent-platform #43). **H02, first part, done:** trigger `review-missing` saved, its secret in the cluster's
-  Bitwarden project as `PASEO_HUB_REVIEW_WEBHOOK_SECRET` (the owner gave the ID in the chat of 2026-12-20; it goes only into home-ops
-  `allowedBwsRefs` in T08, never into this repository). **The webhook address Hub shows is still missing.**
-- **T07 is in review:** containers #860 (`AGENT_PLATFORM_SHA` = `7b86456f`), build and Goss green on both platforms.
-- **T08, first PR, in review:** home-ops #6829 (the secret's ID in `allowedBwsRefs`; changes only the guardrail's ConfigMap).
-- **The owner asked 2026-12-20 whether Alertmanager could report failing reviews.** Answer in the chat; no decision yet.
+- **T06 and T07 are complete** (agent-platform #43, containers #860; image `dev-workstation` `sha256:73a479f8…` from `7120d97c`).
+  **H02, first part, done:** trigger `review-missing` saved (path `/webhooks/wh_PAhALXxHI6EwgHVDSPXmuE9FV5w0Yrt5`), its secret in the
+  cluster's Bitwarden project as `PASEO_HUB_REVIEW_WEBHOOK_SECRET` (ID only in home-ops `allowedBwsRefs` and `envRefs`).
+- **T08:** first PR home-ops #6829 merged and synced. **Second PR home-ops #6830 in review**: new image, `review-watch` container in the
+  rudi pod (calls Hub through the internal gateway, Hub's NetworkPolicy unchanged), the start push names its workspace, Hub 768 MiB.
+  Merging restarts the trial pod, the rudi pod, both Hermes workspaces and Hub.
+- **The owner asked 2026-12-20 whether Alertmanager could report failing reviews.** Answer: possible, but Alertmanager sends only to
+  Discord today; first move alerts to ntfy (a small plan of its own), then `review-watch` can post to Alertmanager's API. No decision yet.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -31,8 +33,8 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Merge containers #860 and home-ops #6829, send the webhook address of `review-missing` | |
-| Agent | **T08**, second PR: new image, `review-watch` container, start push names its pod, Hub 768 MiB | After #860 is published and the first PR is merged |
+| Owner | **H02, last part**: merge home-ops #6830 when no agent works | Restarts four pods and Hub |
+| Agent | H02 check (read-only): apps healthy, rudi's daemon connected, `review-watch` logs, the rules in the image | Then T09 |
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 

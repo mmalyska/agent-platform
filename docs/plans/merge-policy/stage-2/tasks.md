@@ -10,7 +10,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] T05 Paths: argocd-secret-replacer, homelab-portal, helm-charts, vintagestory-mods-downloader
 - [x] H01 Merge the paths
 - [x] T06 Rules, watch and attribution setting
-- [ ] T07 Image
+- [x] T07 Image
 - [ ] T08 Pods
 - [ ] H02 Merge T06, T07, T08
 - [ ] T09 Prepare the test
@@ -91,7 +91,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T07 — Image
 
-- Status: review: containers #860, branch `feat/merge-policy-image`. Grade: standard. Dependencies: T06 merged.
+- Status: complete: containers #860, merged 2026-12-20; image `sha256:73a479f8…`. Grade: standard. Dependencies: T06 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`, `README.md`.
 - Change: `AGENT_PLATFORM_SHA` to the merged commit. The rules under `/opt/agent-rules/`, `review-watch` in `/usr/local/bin/`, both
   owned by root and not writable for `vscode`.
@@ -100,7 +100,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T08 — Pods
 
-- Status: in_progress: first PR home-ops #6829. Grade: strong. Dependencies: T07 merged and the image published.
+- Status: review: home-ops #6829 (merged, synced), #6830 (open). Grade: strong. Dependencies: T07 merged and the image published.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `cluster/apps/ai/paseo-hub/values.yaml`, `docs/src/k8s/agent-workspaces.md`,
   `docs/src/k8s/paseo-hub.md`.
 - Two PRs, since a new secret of an existing workspace needs its ID in the allowlist first.
@@ -110,7 +110,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H02 — Merge T06, T07, T08
 
-- Status: in_progress. Done 2026-12-20: trigger `review-missing` saved in Hub, secret stored in the cluster's Bitwarden project (ID given in the chat, not written here: public repository), T06 merged. Still needed: the webhook address Hub shows. Owner: **owner**.
+- Status: in_progress. Done 2026-12-20: trigger `review-missing` saved in Hub, secret stored in the cluster's Bitwarden project (ID given in the chat, not written here: public repository), T06 merged. Address received. Left: merge #6830, then the agent's check. Owner: **owner**.
 - Before: in Hub, save the trigger `review-missing` (I send the text with T06), choose "Create secret", store the secret in Bitwarden
   **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, and send me its ID and the address Hub shows.
 - Steps: in this order, each when the one before is done. T08 when no agent is working: it restarts the trial pod, the rudi
