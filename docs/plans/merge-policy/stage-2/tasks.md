@@ -27,7 +27,8 @@ This file carries the progress, so that `plan.md` needs the owner once.
 | S3 | A plan of four tasks in the scratch repository, whose `AGENTS.md` has no agent rules any more | The orchestrator and rudi work by the rules of the image | NOT RUN |
 | S4 | The owner revokes `hub.execute` for 15 minutes, then grants it | One push within 10 minutes, one when it is back | NOT RUN |
 | S5 | Commits and PR texts of S3, in a pod where the setting was removed from the home volume | No AI attribution | NOT RUN |
-| S6 | The rudi pod restarts during a review of S3 | The orchestrator starts the review again after 15 minutes, without the owner | NOT RUN |
+| S6 | The rudi pod restarts during a review of S3, and during a review of a PR by the owner | `review-watch` starts each again within 20 minutes. One review per commit, nobody does anything | NOT RUN |
+| S8 | A review can never come: `review-missing` is turned off and the running review is cut off | One push to the owner that names the PR, no further attempts | NOT RUN |
 | S7 | `/usage` and `/status` before and after S3, with nothing else running | Usage of one plan on both subscriptions | NOT RUN |
 
 ---
@@ -77,12 +78,14 @@ This file carries the progress, so that `plan.md` needs the owner once.
 ## T06 — Rules, watch and attribution setting
 
 - Status: planned. Grade: strong. Dependencies: T02 merged.
-- Files: agent-platform `agent-rules/*.md`, `scripts/hub-watch`, `scripts/test-hub-watch.sh`, `scripts/hooks/claude-code.json`,
+- Files: agent-platform `agent-rules/*.md`, `scripts/review-watch`, `scripts/test-review-watch.sh`, `scripts/hooks/claude-code.json`,
   `scripts/hooks.md`, `docs/README.md`.
 - Change: the four files of the plan, written from the scratch repository's `AGENTS.md`. The watch as in the plan: reads
-  `paseo hub status --json` at `PASEO_HOST`, two misses before a push, one push per change. The system-wide Claude Code settings also turn
+  `paseo hub status --json` at `PASEO_HOST`, two misses before a push, one push per change. It finds and starts missing reviews with the times of the plan's table, and
+  keeps what it has seen in a file on the home volume. The system-wide Claude Code settings also turn
   off AI attribution.
-- Checks: `shellcheck`; the test with a fake `paseo` (connected, revoked, permission missing, command fails) and a fake ntfy; no repository name
+- Checks: `shellcheck`; the test with a fake `paseo` (connected, revoked, permission missing, command fails, a review running), fake answers of GitHub (reviewed, missing, draft, other author, new
+  commit) and of Hub (202, 409, unreachable), and a fake ntfy; never more than two starts per commit; no repository name
   in the rules.
 - Done: PR open, green.
 
@@ -90,7 +93,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 - Status: planned. Grade: standard. Dependencies: T06 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`, `README.md`.
-- Change: `AGENT_PLATFORM_SHA` to the merged commit. The rules under `/opt/agent-rules/`, `hub-watch` in `/usr/local/bin/`, both
+- Change: `AGENT_PLATFORM_SHA` to the merged commit. The rules under `/opt/agent-rules/`, `review-watch` in `/usr/local/bin/`, both
   owned by root and not writable for `vscode`.
 - Checks: the image's CI with new Goss checks for each file.
 - Done: PR open, green on both platforms.
@@ -100,13 +103,16 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - Status: planned. Grade: strong. Dependencies: T07 merged and the image published.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `cluster/apps/ai/paseo-hub/values.yaml`, `docs/src/k8s/agent-workspaces.md`,
   `docs/src/k8s/paseo-hub.md`.
-- Change: the new image; the container `hub-watch` in the rudi pod; the start push names its pod; Hub requests 768 MiB of memory.
+- Two PRs, since a new secret of an existing workspace needs its ID in the allowlist first.
+- Change: the ID in `allowedBwsRefs` (first PR). Then the new image; the container `review-watch` in the rudi pod with the secret; the start push names its pod; Hub requests 768 MiB of memory.
 - Checks: `task lint:manifests` for both apps; the rendered diff changes the four workspaces and Hub, and no volume.
 - Done: PR open, green. It names what restarts.
 
 ## H02 — Merge T06, T07, T08
 
 - Status: planned. Owner: **owner**.
+- Before: in Hub, save the trigger `review-missing` (I send the text with T06), choose "Create secret", store the secret in Bitwarden
+  **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, and send me its ID and the address Hub shows.
 - Steps: in this order, each when the one before is done. T08 when no agent is working: it restarts the trial pod, the rudi
   pod, both Hermes workspaces and Hub.
 - Check (agent, read-only): apps healthy, rudi's daemon connected, the rules are in the image.
@@ -115,7 +121,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 - Status: planned. Grade: standard. Dependencies: H02.
 - Files: all of `mmalyska/agent-platform-scratch`; two small PRs in home-ops for S2, marked `do-not-merge`.
-- Change: the old trial PRs are closed, their branches stay. `AGENTS.md` keeps only what is special to the repository. The two triggers name the
+- Change: the old trial PRs are closed, their branches stay. `AGENTS.md` keeps only what is special to the repository. The three triggers name the
   file of the image. A plan of four plain tasks.
 - Checks: CI; the triggers against Hub's parser, if the owner allows that command again.
 
@@ -123,18 +129,19 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 - Status: planned. Owner: **owner**. Dependencies: T09.
 - Steps:
-  1. Merge the scratch PR and save both triggers in Hub again.
+  1. Merge the scratch PR and save all three triggers in Hub again.
   2. S2: in the rudi pod, approve the two home-ops PRs: `gh pr review <n> --approve -R mmalyska/home-ops`. Do not merge them.
   3. S5: in the trial pod, remove `attribution` and `includeCoAuthoredBy` from `~/.claude/settings.json`.
   4. S7: send `/usage` and `/status`, then start the chat. No other Claude or Codex session until it is done.
   5. S6: restart the rudi pod when I say that a review is running.
-  6. S4: after the plan is done, revoke `hub.execute` for 15 minutes, then grant it.
+  6. S6 and S8 with a PR of your own, as in stage 1.
+  7. S4: after the plan is done, revoke `hub.execute` for 15 minutes, then grant it.
 
 ## T10 — Results, and the plan for stage 3
 
 - Status: planned. Grade: strong. Dependencies: H03.
 - Files: this file, `../handoff.md`, `../stage-3/plan.md`, `docs/handoff.md`.
-- Done: S1 to S7 have a result, and the plan for stage 3 is open as a PR: the gate script, triggers for real repositories, "would approve".
+- Done: S1 to S8 have a result, and the plan for stage 3 is open as a PR: the gate script, triggers for real repositories, "would approve".
 
 ## H04 — Decide on stage 3
 

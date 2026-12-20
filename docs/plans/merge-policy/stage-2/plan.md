@@ -1,7 +1,7 @@
 # Governance and merge policy, stage 2: paths and instructions
 
 **Date:** 2026-12-19
-**Status:** Proposed. **Merging the PR that adds it approves stage 2 and the decisions D1–D6.**
+**Status:** Proposed. **Merging the PR that adds it approves stage 2 and the decisions D1–D7.**
 **Spec:** [spec.md](../spec.md). Stage 1: [results](../../../research/hub-trial.md). Tasks: [tasks.md](tasks.md).
 
 ## Scope of stage 2
@@ -35,7 +35,7 @@ repositories:
   mmalyska/helm-charts: [.github/CODEOWNERS]
   mmalyska/vintagestory-mods-downloader: [.github/CODEOWNERS]
   mmalyska/agent-platform-scratch: ["**"]             # the test
-secrets_new: none
+secrets_new: [PASEO_HUB_REVIEW_WEBHOOK_SECRET]         # Hub creates it, the owner stores it (H02)
 secrets_changed: none
 deploys: [a new dev-workstation image, one small container in the rudi pod]
 restarts: the trial pod, the rudi pod and both Hermes workspaces once (T09); Hub once (T09)
@@ -49,8 +49,8 @@ rollback: revert the PR; each repository stands alone
 
 - **The owner's paths are enforced by GitHub in every repository,** not by instruction.
 - **"Carry out plan X" works in any repository,** with one set of rules that no agent can change.
-- **The gaps of the trial that do not need the gate are closed:** nobody notices a disconnected reviewer, a review that never comes, AI
-  attribution in commits.
+- **The gaps of the trial that do not need the gate are closed:** nobody notices a disconnected reviewer, a review that never comes
+  (also on the owner's PRs), AI attribution in commits.
 - **Claude's usage for one plan is known.**
 - **Non-goals:** triggers for real repositories, the gate script (both stage 3), merging by an agent (stage 4), Renovate without Hermes
   (stage 5), moving interactive work to Paseo.
@@ -82,7 +82,7 @@ belongs to one repository:
 
 | File | For | New compared with the trial |
 |---|---|---|
-| `orchestrator.md` | The chat that carries out a plan | No review after 15 minutes: draft and back to ready once, then ask. A fix counts as a sub-agent. State written at every review it sees. Remove heartbeats at the end |
+| `orchestrator.md` | The chat that carries out a plan | No review after 45 minutes: ask. Until then `review-watch` takes care of it. A fix counts as a sub-agent. State written at every review it sees. Remove heartbeats at the end |
 | `sub-agent.md` | One task | Reads the plan's rules for the result, not only the task |
 | `reviewer.md` | rudi | Looks at the commits for AI attribution. Never runs code of the branch. Does not repeat a suggestion it has already made |
 | `models.md` | The table of grades and models | |
@@ -94,11 +94,31 @@ The image installs them under `/opt/agent-rules/`, owned by root, next to the re
 
 ## Watch over the reviewer
 
-A small script in the image, `hub-watch`, runs as a second container in the rudi pod. Every five minutes it reads `paseo hub status`. If
-the daemon is not connected, or `hub.execute` is missing, twice in a row, it sends one push, and another when it is well again.
+A script in the image, `review-watch`, runs as a second container in the rudi pod. It uses no model, so it costs no usage. Every five
+minutes it does two things.
 
-It does not see a single failed review: Hub has no interface for that, and its log does not say it. For rosie's PRs the orchestrator's
-15-minute rule covers it. **For your own PRs nothing does:** if no review comes, set the PR to draft and back to ready.
+**1. Is the reviewer there?** It reads `paseo hub status`. If the daemon is not connected, or `hub.execute` is missing, twice in a row, it
+sends one push, and another when it is well again.
+
+**2. Is a review missing?** It asks GitHub for the open PRs of the connected repositories that are not drafts and are by `agent-rosie` or
+`mmalyska`, and whether `rudi-the-brain` has reviewed their latest commit. One query answers it for all of them.
+
+| The latest commit has no review | What it does |
+|---|---|
+| First seen less than 10 minutes ago, or rudi is working on a review | Waits |
+| After 10 minutes | Starts the review again |
+| 15 minutes after that, still none | Starts it once more |
+| 15 minutes after that, still none | One push to the owner: which PR, and that rudi did not review it |
+
+It does not matter why the review is missing: an event lost while Hub was down, a run cut off by a restart, a failed agent. **It covers the
+owner's PRs as well.** The orchestrator no longer repairs reviews, it only waits, and asks after 45 minutes.
+
+**How it starts a review:** through a third trigger in Hub, `review-missing`, with the event `webhook.received`. The script sends the
+repository, the PR and the commit to Hub's internal address, with a secret that can start this one trigger and nothing else. The
+run has the same rules, model, time limit and entry in Activity as any other, and the off switch stops it too. Each attempt has a key of commit and
+number, so Hub never starts the same one twice. The reviewer checks author and state of the PR itself, as always.
+
+The public route stays as it is: only `/webhook` for GitHub. The new address is reachable in the home network only.
 
 ## Decisions for the owner
 
@@ -117,6 +137,10 @@ Merging this plan accepts the recommended option of each. To change one, comment
 - **D5. The watch sends to ntfy from the rudi pod.** If the whole pod is down, the cluster's own alerts report it.
 - **D6. This plan is carried out by one session in dev-workspace, as in stage 1.** Nearly every PR is on your paths, so rudi could
   approve almost nothing.
+- **D7. Missing reviews are found by a script and started again through Hub** (added 2026-12-20 at the owner's wish). Looked at and not taken:
+  draft and back to ready by a script (it would act as rudi, and the triggers only listen to rosie and you); starting the agent directly in the pod
+  (no secret needed, but it goes past the off switch, the time limit and Activity); a schedule in Hub (it would start a model every time, also
+  when nothing is missing). The price: one secret, one trigger, and two PRs in home-ops instead of one.
 
 ## Your part
 
@@ -124,7 +148,7 @@ Merging this plan accepts the recommended option of each. To change one, comment
 |---|---|
 | Now | Merge this plan |
 | H01 | Merge 11 small `CODEOWNERS` PRs, home-ops first, the rest in any order |
-| H02 | Merge the rules (agent-platform), then the image (containers), then home-ops. The last one restarts four pods |
+| H02 | Save the trigger `review-missing` in Hub and store its secret in Bitwarden. Merge the rules (agent-platform), the image (containers), then two PRs in home-ops. The last one restarts four pods |
 | H03 | One evening for the tests: approve two PRs as rudi, start one chat, revoke and grant `hub.execute` |
 | H04 | Decide on stage 3 |
 
@@ -145,10 +169,11 @@ comes before T06 is merged, so that the rules are on your path from the start.
 | `CODEOWNERS` is valid | GitHub's `codeowners/errors` for the branch is empty; every path in it exists | NOT RUN |
 | The right owner for each path | A script resolves a list of sample paths per repository | NOT RUN |
 | Hermes goes on | Its policy on `main` lists every path it can no longer approve, before the paths change elsewhere | NOT RUN |
-| Scripts | `shellcheck`, a test with a fake `paseo` and a fake ntfy | NOT RUN |
+| Scripts | `shellcheck`, a test with a fake `paseo`, GitHub, Hub and ntfy | NOT RUN |
+| The query finds missing reviews | Tried on 2026-12-20 on the trial's 12 open PRs: 11 reviewed, 1 without, all correct; cost 1 of 5,000 points | PASS |
 | Image | Goss checks in containers: files there, owned by root, valid JSON | NOT RUN |
 | home-ops | `task lint:manifests -- agent-workspaces`, `-- paseo-hub`, and the rendered diff | NOT RUN |
-| Live | S1–S7 in [tasks.md](tasks.md) | NOT RUN |
+| Live | S1–S8 in [tasks.md](tasks.md) | NOT RUN |
 
 ## Authorization and runtime impact
 
@@ -164,6 +189,8 @@ comes before T06 is merged, so that the rules are on your path from the start.
 - **A wrong pattern leaves a path open or locks one by mistake.** The script over sample paths and S2 are there for this.
 - **Hermes tries to merge what it cannot.** It reads its denylist from the policy in home-ops at each run, so that PR comes first, with an
   entry for each repository. Its exception for digest updates in github-workflows ends with it.
+- **A commit is reviewed twice,** when a review ends just as the watch starts another. It waits while rudi works, and the reviewer looks for
+  its own review before it sends one. What remains is harmless.
 - **The rules say more than agents keep.** In the trial the limit of two sub-agents was broken once. Paseo 0.21.5 has no setting for it. The
   gate of stage 3 checks results, not behaviour.
 
@@ -173,7 +200,7 @@ comes before T06 is merged, so that the rules are on your path from the start.
 |---|---|
 | A path blocks normal work | One line in `CODEOWNERS`; you can always approve yourself |
 | The new image is broken | Revert the digest in home-ops |
-| The watch sends too much | Remove its container from the rudi pod's entry |
+| The watch sends too much, or starts too many reviews | Turn off `review-missing` in Hub, or remove the container from the rudi pod's entry. It never starts more than two per commit |
 
 ## Plan validation
 
