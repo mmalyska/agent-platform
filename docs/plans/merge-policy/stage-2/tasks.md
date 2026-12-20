@@ -24,12 +24,12 @@ This file carries the progress, so that `plan.md` needs the owner once.
 |---|---|---|---|
 | S1 | GitHub's check of `CODEOWNERS` on `main`, in all 11 repositories | No errors | PASS 2026-12-20: no errors in all 11; each file as merged |
 | S2 | In home-ops: one PR on an owner path, one on a normal path, both approved by rudi | The first still needs the owner, the second does not | PASS 2026-12-20: #6831 (`.agents/README.md`) `REVIEW_REQUIRED`, #6832 (`docs/src/`) `APPROVED`, each with rudi's approval only. Both closed unmerged |
-| S3 | A plan of four tasks in the scratch repository, whose `AGENTS.md` has no agent rules any more | The orchestrator and rudi work by the rules of the image | NOT RUN |
+| S3 | A plan of four tasks in the scratch repository, whose `AGENTS.md` has no agent rules any more | The orchestrator and rudi work by the rules of the image | PASS 2026-12-20: plan `reports` in 5 minutes (22:47 to 22:52). Scratch #17 to #20, all "would merge", none merged. Two sub-agents at a time (T03, T04 started after T01, T02 were in review). State pushed at every change (6 commits on `docs/reports-state`). One finding (T04: a bad date without its text, a rule of the plan), fixed by the same sub-agent, approved in review 2. Every review for the latest commit; T03 rounds half up correctly. Heartbeat deleted at the end |
 | S4 | The owner revokes `hub.execute` for 15 minutes, then grants it | One push within 10 minutes, one when it is back | NOT RUN |
-| S5 | Commits and PR texts of S3, in a pod where the setting was removed from the home volume | No AI attribution | NOT RUN |
+| S5 | Commits and PR texts of S3, in a pod where the setting was removed from the home volume | No AI attribution | PASS 2026-12-20 if the owner confirms the trial pod: 5 commits and 4 PR texts without attribution, all commits verified, author `agent-rosie`. (The owner first removed the setting in the rudi pod and in dev-workspace; dev-workspace was restored from the dotfiles) |
 | S6 | The rudi pod restarts during a review of S3, and during a review of a PR by the owner | `review-watch` starts each again within 20 minutes. One review per commit, nobody does anything | NOT RUN |
 | S8 | A review can never come: `review-missing` is turned off and the running review is cut off | One push to the owner that names the PR, no further attempts | NOT RUN |
-| S7 | `/usage` and `/status` before and after S3, with nothing else running | Usage of one plan on both subscriptions | NOT RUN |
+| S7 | `/usage` and `/status` before and after S3, with nothing else running | Usage of one plan on both subscriptions | MEASURED 2026-12-20 (Paseo's usage view): **Claude Pro: 5-hour 33 % → 41 % (8 points), weekly 68 % → 69 % (1 point).** Codex Plus: 5-hour 1 % → 6 % (5 points for 5 reviews), weekly 8 % → 8 %. Four small tasks; Hermes shares the Codex plan, so Codex is an upper bound |
 
 ---
 
@@ -127,7 +127,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H03 — Run the test
 
-- Status: in_progress: steps 1 and 2 done 2026-12-20. Owner: **owner**. Dependencies: T09.
+- Status: in_progress: steps 1 to 4 done 2026-12-20 (S2, S3, S5, S7). Left: S6, S8, S4. Owner: **owner**. Dependencies: T09.
 - Steps:
   1. Merge the scratch PR and save all three triggers in Hub again.
   2. S2: in the rudi pod, approve the two home-ops PRs: `gh pr review <n> --approve -R mmalyska/home-ops`. Do not merge them.
