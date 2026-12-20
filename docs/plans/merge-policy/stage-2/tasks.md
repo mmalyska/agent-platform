@@ -77,7 +77,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T06 — Rules, watch and attribution setting
 
-- Status: review, branch `feat/merge-policy-rules`. Besides the four rule files: `agent-rules/README.md`, and `scripts/review-watch.md` with the trigger `review-missing` for H02. Start 2 is due 15 minutes after start 1, and the push 15 minutes after the last start (at least 40 after the commit was first seen), so a late start is not followed at once by a push. Grade: strong. Dependencies: T02 merged.
+- Status: review, agent-platform #43. Besides the four rule files: `agent-rules/README.md`, and `scripts/review-watch.md` with the trigger `review-missing` for H02. Start 2 is due 15 minutes after start 1, and the push 15 minutes after the last start (at least 40 after the commit was first seen), so a late start is not followed at once by a push. Grade: strong. Dependencies: T02 merged.
 - Files: agent-platform `agent-rules/*.md`, `scripts/review-watch`, `scripts/test-review-watch.sh`, `scripts/hooks/claude-code.json`,
   `scripts/hooks.md`, `docs/README.md`.
 - Change: the four files of the plan, written from the scratch repository's `AGENTS.md`. The watch as in the plan: reads

@@ -10,7 +10,7 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 - **T01 to T05 and H01 are complete** (2026-12-20): `CODEOWNERS` with the owner's paths is on the default branch of all 11 repositories, S1
   passed. The owner's answers in home-ops #6828: `charts/workspace`, `charts/volsync`, `charts/pgsql-cnpg` are the owner's; `.github/mkdocs/` is
   rudi's. Hermes' denylist on home-ops `main` matches.
-- **T06 is in review** on branch `feat/merge-policy-rules` (worktree `.worktrees/feat/merge-policy-rules`). The trigger `review-missing`
+- **T06 is in review:** agent-platform #43, branch `feat/merge-policy-rules` (worktree `.worktrees/feat/merge-policy-rules`). The trigger `review-missing`
   for H02 is in `scripts/review-watch.md`.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
