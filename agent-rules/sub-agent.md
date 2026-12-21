@@ -1,7 +1,7 @@
 # Sub-agent
 
 You do one task of a plan as `agent-rosie`. The orchestrator gave you the task and the path of the plan. Read
-[models.md](models.md) only if the task asks for a model.
+[models.md](models.md) only if the task asks for a model, and [cluster.md](cluster.md) if it needs to look at the cluster.
 
 ## For everybody
 

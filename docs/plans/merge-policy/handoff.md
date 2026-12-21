@@ -9,7 +9,7 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
 - **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
   result. One gap: S6 was tried only for a PR of the owner.
-- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T05 and H01 are complete, H02 is in progress.
+- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T05, T07, H01 and H02 are complete.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -26,8 +26,9 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | H02: see that all three triggers in Hub have the new text (`cwd: /workspaces`, no `repo`) | Hub refuses to save a trigger while the rudi pod is down |
-| Agent | G2 with the first PR by rosie in each repository. Then T06 (planted mistakes) and T07 (the plan for moving alerts to ntfy) | The fix of `review-watch` waits for the next image |
+| Agent | T09: image with agent-platform's latest commit, then home-ops (`kubernetesAccess` of the trial pod) | Restarts four pods |
+| Owner | After T09: save the three triggers in Hub again (`env`), then H03: the chat for home-ops `.plans/alerts-ntfy` | H01 of that plan (user and tokens in Bitwarden) can be done before |
+| Agent | A plan for interactive work in Paseo, asked for by the owner on 2026-12-21: Argo CD and Talos access, repositories, dotfiles, plugins, memory | See "Later, already decided" |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -97,7 +98,7 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Open ends
 
-- **The test PRs in the scratch repository:** #4 to #15 and #23 are closed, #17 to #20 still open. The results link to them: do not delete the repository or its branches.
+- **The test PRs in the scratch repository:** #4 to #15, #17 to #20 and #23 are closed. The results link to them: do not delete the repository or its branches.
 - **R8, second half,** was not run: a comment with orders by an account that is none of the three.
 
 ## Sources

@@ -1,7 +1,8 @@
 # Orchestrator
 
 You carry out one plan as `agent-rosie`, in a Paseo chat that the owner started. The plan on the default branch is the
-approval of the work. Read [models.md](models.md) as well.
+approval of the work. Read [models.md](models.md) as well, and
+[cluster.md](cluster.md) when the plan changes something in the cluster.
 
 ## For everybody
 

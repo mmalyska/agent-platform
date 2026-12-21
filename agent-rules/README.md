@@ -9,6 +9,7 @@ as `/opt/agent-rules/`, owned by root, so no agent can change them. They change 
 | [sub-agent.md](sub-agent.md) | One task of the plan, as `agent-rosie` |
 | [reviewer.md](reviewer.md) | The review of a pull request, as `rudi-the-brain` |
 | [models.md](models.md) | Grades and models |
+| [cluster.md](cluster.md) | What a pod with read access to the cluster can use, and its limits |
 | [repositories.yaml](repositories.yaml) | Which repositories rudi reviews, and whether it approves or only comments. Read from the default branch, not from the image |
 
 A repository adds only what is its own in its `AGENTS.md`: its checks, where its plans and their state live, and its owner's
