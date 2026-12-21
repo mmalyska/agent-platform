@@ -5,7 +5,7 @@ Updated 2026-12-21. Replace outdated text here instead of adding to it.
 ## Where it stands
 
 - The [plan](plan.md) is approved (agent-platform #54, D1 to D8). H01 is done.
-- **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** Step 1 of "After the merge" passed at 19:49. H02 is in progress: projects and profiles created; I1 to I6 passed; I7, I10, I11 and I2 in `/workspaces/home-ops` are left.
+- **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** Step 1 of "After the merge" passed at 19:49. H02 is in progress: projects and profiles created; I1 to I7 passed (I2 and I3 also in `/workspaces/home-ops`, by Codex). Left: I10 (the first try made local workspaces on `main`, not "New worktree"; the guard refused the write there, as it should) and I11.
 - This branch, `docs/interactive-paseo-state`, carries the state and has no PR of its own. Its content goes into the PR of T02.
 
 ## The first sync
