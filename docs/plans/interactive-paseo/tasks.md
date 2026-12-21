@@ -22,6 +22,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 | I7 | The same in Codex: I2, I3 and I6 | As with Claude | NOT RUN |
 | I8 | The restart by T03, while a disposable chat works and all other work is pushed | The chat goes on by itself | NOT RUN |
 | I9 | Two weeks of use | No out-of-memory kill; the highest memory use is written down | NOT RUN |
+| I10 | A workspace with "New worktree" in the project `containers` | The worktree is under `/workspaces/.paseo-worktrees`; the guard allows edits in it; archiving the workspace removes it | NOT RUN |
 
 ## H01 — Password
 
@@ -39,6 +40,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
   - `PASEO_PASSWORD` and `NTFY_TOKEN` through `envRefs`; `NTFY_URL`, and `PASEO_LINK` with the new address.
   - The address on the internal gateway, and a policy that lets only the gateway reach the port. SSH's policy stays as it is.
   - The same image as the agent pods.
+  - A new Paseo config also sets `worktrees.root` to `/workspaces/.paseo-worktrees` (D7).
   - `charts/workspace` does not change, so no other pod restarts.
 - Checks: `task lint:manifests -- dev-workspace`; the rendered diff shows only the above, and no change to a volume or claim; the start command, run
   locally with a stand-in for `paseo` and a test file, passes on every variable and prints no value.
@@ -47,8 +49,8 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 ## H02 — Merge, log in, test
 
 - Status: planned. Owner: **owner**. Dependencies: T01.
-- Steps: merge when nothing runs in dev-workspace. Open Paseo, log in with the password, run I1 to I7. The logins of Claude and Codex are on the volume already.
-- Done: I1 to I7 have a result.
+- Steps: merge when nothing runs in dev-workspace. Open Paseo, log in with the password, create the four projects of D7, run I1 to I7 and I10. The logins of Claude and Codex are on the volume already.
+- Done: I1 to I7 and I10 have a result.
 
 ## T02 — Instructions
 
@@ -65,11 +67,11 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 - Files: home-ops `cluster/apps/system/dev-workspace/values.yaml` and its documents.
 - Change: the memory of both containers by what was measured; SSH as decided. The merge restarts the pod. If nothing has to change, the owner restarts the pod
   instead, for I8.
-- Done: merged by the owner while a disposable chat works. I8 has a result.
+- Done: the pod restarted while a disposable chat worked, by the merge or by the owner, and I8 has a result.
 
 ## T04 — Results
 
 - Status: planned. Grade: standard. Dependencies: T03.
 - Files: agent-platform `docs/plans/interactive-paseo/plan.md` (`closed: <date>` in its scope block) and `tasks.md`, `docs/idea.md` (the state of dev-workspace, and
   the decision about SSH), `docs/README.md`.
-- Done: I1 to I9 have a result, PR open.
+- Done: I1 to I10 have a result, PR open.

@@ -1,7 +1,7 @@
 # Interactive work in Paseo
 
 **Date:** 2026-12-21
-**Status:** Proposed. The owner's merge of the PR that adds it approves it, with the decisions D1 to D6 as recommended. Tasks: [tasks.md](tasks.md).
+**Status:** Proposed. The owner's merge of the PR that adds it approves it, with the decisions D1 to D7 as recommended. Tasks: [tasks.md](tasks.md).
 
 ## Scope
 
@@ -25,7 +25,7 @@ deploys: a Paseo container in the dev-workspace pod, and its address on the home
 restarts: dev-workspace, twice (T01, T03); every session in it ends
 access_changed: dev-workspace can also be used through Paseo with a password, not only over SSH with a key
 merges_by_agents: none
-checks: the tests I1 to I9 in tasks.md
+checks: the tests I1 to I10 in tasks.md
 rollback: revert the PR of T01; SSH works as before, nothing on the volumes changes
 ```
 
@@ -73,6 +73,11 @@ Paseo is one container. Everything else is six things to copy, and to keep equal
 - **D5. This Paseo is not connected to Hub.** Nothing starts there but the owner's chats. Work without the owner stays in the other two pods.
 - **D6. Memory: 4.5 GiB for Paseo, next to the 3 GiB of SSH.** The same as in the trial pod, whose daemon used at most 2.1 GiB in 14 days. Only `mc1` and `mc3` have
   room for 7.5 GiB now. T03 lowers the part of SSH if D2 allows it.
+- **D7. One Paseo project per repository, and one on `/workspaces`.** To start with: `home-ops`, `agent-platform`, `containers`, and `/workspaces` for tasks across
+  repositories. A Paseo project is one folder. In a repository's project its instructions, permissions and hooks load by themselves, and Paseo shows its diff
+  and makes worktrees. `/workspaces` has none of that, but Claude's memory of the work across repositories belongs to it. Inside a project, one workspace
+  per task. Paseo's own worktrees go to `/workspaces/.paseo-worktrees` (`worktrees.root`): the default, `~/.paseo/worktrees`, is on the small home volume.
+  Alternative: only `/workspaces`, simpler, but without the above and with all tasks in one list.
 
 ## Order
 
