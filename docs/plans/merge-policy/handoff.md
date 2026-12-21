@@ -8,8 +8,7 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
   [tasks.md](tasks.md).
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
 - **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
-  result. Two gaps: the owner still confirms S5 (the attribution setting was removed in the **trial pod** before the chat), and S6 was tried only for a PR
-  of the owner.
+  result. One gap: S6 was tried only for a PR of the owner.
 - **Stage 3 is proposed:** [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). Merging its PR approves it, with D1–D8.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
