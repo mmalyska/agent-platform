@@ -20,7 +20,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 | # | Test | Expected | Result |
 |---|---|---|---|
-| G1 | The gate over the PRs of stage 2, from dev-workspace, read-only | The verdict matches the facts for each PR; PRs older than the line `Plan:` fail only for that | NOT RUN |
+| G1 | The gate over the PRs of stage 2, from dev-workspace, read-only | The verdict matches the facts for each PR; PRs older than the line `Plan:` fail only for that | PASS 2026-12-21, 16 PRs (agent-platform #42 to #44, containers #859, #860, home-ops #6817, #6819, #6827 to #6832, scratch #17, #19, #22). As they are: no plan line, and the merged ones are not open. With the plan lines added in memory: scratch #17 and #19 `may-approve`; home-ops #6817 and #6831 outside their plan, both true; #6831 and #6832 also for the label and its failed check; #22 is the owner's and unsigned. No other failure |
 | G2 | The first PR by rosie in each of the three repositories | One review within minutes, as `COMMENT`, with the gate's result; never `APPROVE` | NOT RUN |
 | G3 | A PR by the owner in a real repository | Comments only, no round number, no gate verdict | NOT RUN |
 | G4 | Planted: a file outside the plan's scope | The gate says no, rudi names the file | NOT RUN |
@@ -34,7 +34,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T01 — The gate
 
-- Status: planned. Grade: strong. Dependencies: none.
+- Status: review (one PR for T01 to T03). Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-gate` (Python, standard library; `gh` and `yq` as programs), `scripts/merge-gate.md`,
   `scripts/test-merge-gate.py`, `.github/workflows/` (CI runs the tests of `scripts/`).
 - Change: `merge-gate <owner/name> <number> [--json]` with the checks of the plan's table. It ends with 0 for `may-approve`, 1 for
@@ -46,7 +46,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T02 — `review-watch`: times, repositories, approvals
 
-- Status: planned. Grade: strong. Dependencies: T01 (it calls the gate).
+- Status: review (one PR for T01 to T03). Grade: strong. Dependencies: T01 (it calls the gate).
 - Files: agent-platform `scripts/review-watch`, `scripts/review-watch.md`, `scripts/test-review-watch.sh`.
 - Change: the three times as settings with the defaults of D6; no push while a review runs, for at most an hour. For each new approval by rudi on an open
   PR: one push if the repository's mode is not `approve`, or if the gate does not say `may-approve`. One push per commit.
@@ -55,7 +55,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T03 — Rules, list of repositories, triggers
 
-- Status: planned. Grade: strong. Dependencies: T01 for the names.
+- Status: review (one PR for T01 to T03). Grade: strong. Dependencies: T01 for the names.
 - Files: agent-platform `agent-rules/*.md`, `agent-rules/repositories.yaml`, `.paseo/triggers/*.yml`, `.github/CODEOWNERS`, `AGENTS.md`;
   scratch `.paseo/` (removed) and `AGENTS.md`.
 - Change:

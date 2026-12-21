@@ -10,7 +10,7 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **stage 2 of the merge policy is complete, and stage 3 is proposed** ([plan](plans/merge-policy/stage-3/plan.md), [handoff](plans/merge-policy/handoff.md), 2026-12-21). Stage 1, the trial of Paseo Hub, is done and Hub stays ([results](research/hub-trial.md)). Our own Paseo plugin for auto resume and continuity
+Phase: **stage 2 of the merge policy is complete, and stage 3 is approved and in progress** ([plan](plans/merge-policy/stage-3/plan.md), [handoff](plans/merge-policy/handoff.md), 2026-12-21). Stage 1, the trial of Paseo Hub, is done and Hub stays ([results](research/hub-trial.md)). Our own Paseo plugin for auto resume and continuity
 (`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
 the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
 owner approves specs and plans; an orchestrator as `agent-rosie` carries them out and merges what `rudi-the-brain` approved.
@@ -86,7 +86,7 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The merge policy, stage 3:** merge its plan, or comment on a decision ([plan](plans/merge-policy/stage-3/plan.md)).
+- **The merge policy, stage 3:** see "Next" in its [handoff](plans/merge-policy/handoff.md).
 - **Optional:** a read-only HCP Terraform token for the agents' pod, so agents can read plan logs themselves.
 - **Rulesets:** nine older repositories still call theirs `hermes-protection`. Rename to `default-branch-protection` and turn on
   signed commits and squash-only on the website. The unused GitHub App `rudi-the-brain` can be deleted.
@@ -98,8 +98,7 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Start of the next session
 
-1. Read [plans/merge-policy/handoff.md](plans/merge-policy/handoff.md) and, once the plan of stage 3 is merged, begin with its T01. T01 to T03 need nothing from
-   the owner.
+1. Read [plans/merge-policy/handoff.md](plans/merge-policy/handoff.md) and go on with its "Next".
 2. Work on it on branches `<type>/merge-policy-<suffix>`. Push your own
    branch at milestones. Its PRs need no question (`AGENTS.md`).
 3. If a usage limit stops an agent, look at "Open checks" in [plans/resume-plugin/handoff.md](plans/resume-plugin/handoff.md).

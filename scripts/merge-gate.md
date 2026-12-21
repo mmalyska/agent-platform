@@ -1,0 +1,46 @@
+# merge-gate
+
+[merge-gate](merge-gate) decides whether `rudi-the-brain` **may** approve a pull request. It is a script and uses no model. rudi runs it
+before each review and then decides whether it **should** approve. [review-watch](review-watch.md) runs it again after an approval. Stage 3 of
+the [merge policy](../docs/plans/merge-policy/stage-3/plan.md).
+
+```sh
+merge-gate <owner/name> <number> [--json]
+```
+
+| Exit | Verdict | Meaning |
+|---|---|---|
+| 0 | `may-approve` | Every check passed |
+| 1 | `may-not-approve` | At least one did not; the lines say which and why |
+| 2 | `error` | It could not tell: GitHub did not answer, a list was cut off, a new commit arrived meanwhile. Counts as no |
+
+| Check | Passes when |
+|---|---|
+| repository | It is in [repositories.yaml](../agent-rules/repositories.yaml) and not `off` |
+| pull request | Open, not a draft, into the default branch, by `agent-rosie`, without the label `do-not-merge` |
+| plan | The description has one line `Plan: <owner>/<repository>:<path of plan.md>` and one line `Task: T03`. The plan is on the default branch of a listed repository, on a path that is only the owner's in `CODEOWNERS`, not closed, and its `tasks.md` has the task |
+| scope | Every changed file, and the old name of a renamed one, matches the plan's scope for this repository |
+| commits | Verified, by `agent-rosie`, no AI attribution in them or in the description |
+| CI | The latest run of every check ended with success, skipped or neutral, and the required ones are there |
+| ruleset | The default branch asks for a code owner's approval and for approval of the last push, and drops old approvals |
+
+A file on the owner's path is a note, not a failure: GitHub then asks for the owner's approval as well.
+
+**What it does not see:** whether the change is right, whether a file belongs to the *task* (only to the plan), and a check that GitHub
+has not started yet and that the list does not require.
+
+## The scope block of a plan
+
+The first YAML block of `plan.md` with `repositories:`. `*` stays inside one folder, `**` crosses folders. A line `closed: <date>`
+ends the plan: nothing can be approved with it any more. The last pull request of a plan adds it.
+
+```yaml
+repositories:
+  mmalyska/home-ops:
+    - cluster/apps/monitoring/**
+    - docs/src/**
+# closed: 2027-01-15
+```
+
+It needs `gh`, logged in as an account that can read the repositories, and `yq`. It only reads. Tests:
+`python3 scripts/test-merge-gate.py` (GitHub's answers are faked).

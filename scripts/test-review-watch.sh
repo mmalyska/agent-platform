@@ -29,17 +29,22 @@ done
 if [ "$url" = "$REVIEW_WEBHOOK_URL" ]; then echo "hub $key" >>"$FAKE/calls"; printf '%s' "$(cat "$FAKE/hub-code")"
 else echo "ntfy $title" >>"$FAKE/calls"; printf 200; fi
 EOF
+# merge-gate: prints $fake/gate; records each call.
+cat >"$tmp/bin/merge-gate" <<'EOF'
+#!/usr/bin/env bash
+echo "gate $*" >>"$FAKE/calls"; cat "$FAKE/gate"
+EOF
 chmod +x "$tmp/bin/"*
 
 connected='[{"state":"connected","daemonId":"d1","hub":"http://hub","permissions":"hub.execute, hub.read","connectedAt":"x","error":null}]'
 idle='[{"id":"a1","status":"idle"}]'
 running='[{"id":"a1","status":"idle"},{"id":"a2","status":"running"}]'
-# pr <repo#n> <sha> <author> [reviewed sha] [draft]: one pull request as GitHub's search returns it
+# pr <repo#n> <sha> <author> [reviewed sha] [draft] [state]: one pull request as GitHub's search returns it
 pr() {
-  jq -nc --arg k "$1" --arg s "$2" --arg a "$3" --arg r "${4:-}" --argjson d "${5:-false}" '{
+  jq -nc --arg k "$1" --arg s "$2" --arg a "$3" --arg r "${4:-}" --argjson d "${5:-false}" --arg t "${6:-COMMENTED}" '{
     number: ($k | split("#")[1] | tonumber), isDraft: $d, headRefOid: $s, author: {login: $a},
     repository: {nameWithOwner: ($k | split("#")[0])},
-    reviews: {nodes: (if $r == "" then [] else [{state: "APPROVED", commit: {oid: $r}}] end)}}'
+    reviews: {nodes: (if $r == "" then [] else [{state: $t, commit: {oid: $r}}] end)}}'
 }
 prs() { jq -nc --argjson n "$(printf '%s\n' "$@" | jq -s .)" '{data: {search: {nodes: $n}}}' >"$fake/prs"; }
 
@@ -51,7 +56,7 @@ reset() {
 at() {
   local t=$1; shift
   env -i PATH="$tmp/bin:$PATH" HOME="$tmp/home" FAKE="$fake" REVIEW_WATCH_NOW="$((1000000 + t))" \
-    REVIEW_WATCH_STATE="$tmp/home/state.json" REVIEW_WATCH_REPOS="o/a o/b" \
+    REVIEW_WATCH_STATE="$tmp/home/state.json" REVIEW_WATCH_REPOS="o/a o/b" REVIEW_WATCH_TIMES="600 900 2400" \
     REVIEW_WEBHOOK_URL=http://hub.internal/webhooks/wh_x REVIEW_WEBHOOK_SECRET=s \
     NTFY_URL=http://ntfy.example.org/t NTFY_TOKEN=t "$@" "$here/review-watch" --once >"$fake/out" 2>>"$fake/log" || {
     echo "  review-watch failed"; failed=1; }
@@ -82,7 +87,7 @@ reset; echo '[{"state":"revoked"}]' >"$fake/status"; at 0; echo "$connected" >"$
 echo '[{"state":"revoked"}]' >"$fake/status"; at 600
 expect "a miss between good rounds: no push" "^ntfy" 0
 
-# --- Missing reviews ---
+# --- Missing reviews, with the times 10, 15 and 40 minutes ---
 reset; prs "$(pr o/a#1 aaa1111 agent-rosie aaa1111)" "$(pr o/b#2 bbb2222 mmalyska bbb2222)"
 at 0; at 700; at 1600; at 2500
 expect "reviewed: nothing" "." 0
@@ -151,5 +156,60 @@ if jq -e '.prs == {}' "$tmp/home/state.json" >/dev/null; then echo "PASS closed 
 
 reset; prs "$(pr o/a#12 kkk1212 agent-rosie)"; at 0 NTFY_URL=; at 2400 NTFY_URL=
 expect "no ntfy: no call, log only" "^ntfy" 0
+
+# --- The default times, and the push while a review runs ---
+d=REVIEW_WATCH_TIMES=
+reset; prs "$(pr o/a#13 lll1313 agent-rosie)"
+at 0 $d; at 299 $d
+expect "default: waits under 5 minutes" "^hub" 0
+at 300 $d; at 899 $d
+expect "default: start 1 after 5 minutes" "^hub" 1
+at 900 $d
+expect "default: start 2 10 minutes later" "^hub review-o.a-13-lll1313-2$" 1
+at 1200 $d; at 1499 $d
+expect "default: no push within 10 minutes of a start" "^ntfy" 0
+at 1500 $d
+expect "default: push" "^ntfy rudi: no review of o/a#13" 1
+
+reset; prs "$(pr o/a#14 mmm1414 agent-rosie)"; echo "$running" >"$fake/ls"
+at 0 $d; at 1200 $d; at 3599 $d
+expect "a long review runs: no push" "." 0
+at 3600 $d
+expect "after an hour the push does not wait any more" "^ntfy rudi: no review of o/a#14" 1
+
+for bad in "300 600" "300 600 x" "1 2 3 4"; do
+  if REVIEW_WATCH_REPOS=o/a REVIEW_WATCH_TIMES="$bad" "$here/review-watch" --once 2>/dev/null; then echo "FAIL times '$bad' accepted"; failed=1
+  else echo "PASS times '$bad' refused"; fi
+done
+
+# --- Approvals ---
+gate() { # gate <verdict> <mode> <sha>
+  jq -nc --arg v "$1" --arg m "$2" --arg s "$3" '{verdict: $v, mode: $m, commit: $s, error: (if $v == "error" then "timeout" else null end),
+    checks: [{check: "scope", ok: ($v == "may-approve"), detail: "outside the plan: x"}]}' >"$fake/gate"
+}
+approved() { prs "$(pr o/a#20 "$1" agent-rosie "$1" false APPROVED)"; }
+reset; prs "$(pr o/a#20 aaa agent-rosie aaa)"; at 0
+expect "a comment is no approval" "^gate" 0
+reset; approved aaa; gate may-approve approve aaa; at 0; at 300
+expect "approval that the gate allows: checked once" "^gate o/a 20 --json$" 1
+expect "approval that the gate allows: no push" "^ntfy" 0
+gate may-not-approve approve bbb; approved bbb; at 600; at 900
+expect "approval against the gate, next commit: one push" "^ntfy rudi: approval to check, o/a#20" 1
+if grep -q "scope: outside the plan: x" "$fake/log"; then echo "PASS the push says what the gate found"; else echo "FAIL push text"; failed=1; fi
+reset; approved aaa; gate may-approve report aaa; at 0; at 300
+expect "approval in a repository in mode report: one push" "^ntfy rudi: approval to check" 1
+reset; approved aaa; jq -nc '{verdict: "may-not-approve", mode: "off", commit: null, checks: []}' >"$fake/gate"; at 0; at 300
+expect "approval in a repository that is off: one push" "^ntfy rudi: approval to check" 1
+reset; approved aaa; gate error approve aaa; at 0; at 300
+expect "the gate fails twice: no push yet" "^ntfy" 0
+at 600; at 900
+expect "the gate fails three times: one push" "^ntfy rudi: approval to check" 1
+reset; approved aaa; : >"$fake/gate"; at 0; gate may-approve approve aaa; at 300; at 600
+expect "the gate works again: no push" "^ntfy" 0
+expect "the gate works again: checked once more" "^gate" 2
+reset; approved aaa; gate may-not-approve approve ccc; at 0
+expect "a new commit meanwhile: no push" "^ntfy" 0
+prs; at 300
+if jq -e '.approvals == {}' "$tmp/home/state.json" >/dev/null; then echo "PASS approval of a closed PR forgotten"; else echo "FAIL $(cat "$tmp/home/state.json")"; failed=1; fi
 
 exit "$failed"

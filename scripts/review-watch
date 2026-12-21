@@ -5,9 +5,11 @@
 #      it sends one push, and one more when it is well again;
 #   2. asks GitHub for the open pull requests by agent-rosie and the owner, not drafts, in the watched repositories, and whether
 #      rudi-the-brain has reviewed their latest commit. A commit without a review is started again through Hub (the trigger
-#      `review-missing`) 10 minutes after it was first seen and 15 minutes after that, never while a review runs, at most
-#      twice. 40 minutes after it was first seen, and 15 minutes after the last start, the owner gets one push that names
-#      the pull request. Then it is left alone.
+#      `review-missing`) 5 minutes after it was first seen and 10 minutes after that, never while a review runs, at most
+#      twice. 20 minutes after it was first seen, and 10 minutes after the last start, the owner gets one push that names
+#      the pull request. The push waits while a review runs, for at most an hour. Then the commit is left alone;
+#   3. checks each approval by rudi-the-brain with `merge-gate`. An approval in a repository whose mode is not `approve`, or
+#      against the gate, is one push to the owner.
 #
 # Usage: review-watch          run for ever
 #        review-watch --once   one round, for tests and by hand
@@ -20,6 +22,8 @@
 #   PASEO_HOST             the daemon, default 127.0.0.1:6767
 #   REVIEW_WATCH_STATE     state file, default ~/.local/state/review-watch/state.json (keep it on the home volume)
 #   REVIEW_WATCH_INTERVAL  seconds between rounds, default 300
+#   REVIEW_WATCH_TIMES     three numbers of seconds, default "300 600 1200": start 1 after the commit was first seen, start 2
+#                          after start 1 (also the least time between a start and the push), the push after it was first seen
 #   REVIEW_WATCH_NOW       the time in epoch seconds, for tests only
 # `gh` must be logged in as an account that may read the repositories.
 # shellcheck disable=SC2016 # the $ in single quotes are jq and GraphQL variables
@@ -30,9 +34,12 @@ state_file="${REVIEW_WATCH_STATE:-$HOME/.local/state/review-watch/state.json}"
 interval="${REVIEW_WATCH_INTERVAL:-300}"
 reviewer=rudi-the-brain
 authors=(agent-rosie mmalyska)
-first_start=600   # start 1: seconds after the commit was first seen
-second_start=900  # start 2: seconds after start 1; also the least time between a start and the push
-give_up=2400      # push: seconds after the commit was first seen
+read -r first_start second_start give_up extra <<<"${REVIEW_WATCH_TIMES:-300 600 1200}"
+for n in "$first_start" "$second_start" "$give_up" "${extra:-0}"; do
+  [[ "$n" =~ ^[0-9]+$ ]] && [ -z "$extra" ] || { echo "REVIEW_WATCH_TIMES needs three numbers of seconds" >&2; exit 2; }
+done
+longest_review=3600  # the push waits for a running review until this many seconds after the commit was first seen
+gate_errors=3        # rounds in which merge-gate may fail before that is reported
 
 log() { echo "$(date -u +%FT%TZ) $*" >&2; } # stderr: functions return their results on stdout
 now() { echo "${REVIEW_WATCH_NOW:-$(date +%s)}"; }
@@ -85,7 +92,7 @@ query='query($q: String!) {
   }
 }'
 
-# Prints one line per open PR: "<repo>#<number> <head sha> <reviewed: true|false>".
+# Prints one line per open PR: "<repo>#<number> <head sha> <reviewed: true|false> <approved: true|false>".
 pull_requests() {
   local q="is:pr is:open draft:false" r a
   for r in $REVIEW_WATCH_REPOS; do q+=" repo:$r"; done
@@ -93,7 +100,8 @@ pull_requests() {
   gh api graphql -f query="$query" -f q="$q" | jq -r --argjson authors "$(printf '%s\n' "${authors[@]}" | jq -R . | jq -s .)" '
     .data.search.nodes[] | select(.isDraft | not) | select(.author.login as $l | $authors | index($l))
     | .headRefOid as $h
-    | "\(.repository.nameWithOwner)#\(.number) \($h) \([.reviews.nodes[] | select(.state != "PENDING" and .commit.oid == $h)] | length > 0)"'
+    | [.reviews.nodes[] | select(.state != "PENDING" and .commit.oid == $h) | .state] as $r
+    | "\(.repository.nameWithOwner)#\(.number) \($h) \($r | length > 0) \($r | index("APPROVED") != null)"'
 }
 
 review_running() { # true when the daemon runs an agent, or when that cannot be told
@@ -115,14 +123,16 @@ start_review() { # start_review <repo> <number> <sha> <attempt>; prints Hub's HT
 }
 
 check_reviews() {
-  local prs t key sha reviewed seen
+  local prs t key sha reviewed approved seen
   if ! prs=$(pull_requests); then log "GitHub query failed"; return; fi
   t=$(now)
   # Forget pull requests that are closed, drafts, or no longer listed.
   set_state --argjson keys "$(cut -d' ' -f1 <<<"$prs" | jq -R 'select(length > 0)' | jq -s .)" \
-    '.prs = ((.prs // {}) | with_entries(select(.key as $k | $keys | index($k))))'
-  while read -r key sha reviewed; do
+    'def listed: with_entries(select(.key as $k | $keys | index($k)));
+     .prs = ((.prs // {}) | listed) | .approvals = ((.approvals // {}) | listed)'
+  while read -r key sha reviewed approved; do
     [ -n "$key" ] || continue
+    [ "$approved" = true ] && check_approval "$key" "$sha"
     if [ "$reviewed" = true ]; then set_state --arg k "$key" 'del(.prs[$k])'; continue; fi
     seen=$(jq -c --arg k "$key" '.prs[$k] // {}' "$state_file")
     if [ "$(jq -r '.sha // ""' <<<"$seen")" != "$sha" ]; then
@@ -134,9 +144,39 @@ check_reviews() {
   done <<<"$prs"
 }
 
+# check_approval <key> <sha>: does merge-gate agree with this approval? Once per commit, one push at most. A gate that
+# fails is tried again in the next rounds.
+check_approval() {
+  local key=$1 sha=$2 e out verdict mode judged errors=0 problem="" done=true
+  e=$(jq -c --arg k "$key" --arg s "$sha" '.approvals[$k] // {} | select(.sha == $s)' "$state_file")
+  if [ -n "$e" ]; then
+    [ "$(jq -r .done <<<"$e")" = true ] && return
+    errors=$(jq -r .errors <<<"$e")
+  fi
+  out=$(merge-gate "${key%#*}" "${key##*#}" --json 2>/dev/null </dev/null)
+  read -r verdict mode judged < <(jq -r '"\(.verdict) \(.mode) \(.commit)"' <<<"$out" 2>/dev/null) || verdict=error
+  if [ "${verdict:-error}" != error ] && [ "$mode" != off ] && [ "$judged" != "$sha" ]; then
+    return # a new commit meanwhile: GitHub drops this approval, and the next round looks again
+  elif [ "${verdict:-error}" = error ]; then
+    errors=$((errors + 1)); done=false
+    log "$key ${sha:0:7}: approved, merge-gate failed ($errors): $(jq -r '.error // empty' <<<"$out" 2>/dev/null)"
+    [ "$errors" -ge "$gate_errors" ] && { done=true; problem="merge-gate could not check it"; }
+  elif [ "$mode" != approve ]; then
+    problem="the mode of this repository is $mode"
+  elif [ "$verdict" != may-approve ]; then
+    problem="merge-gate says no: $(jq -r '[.checks[] | select(.ok | not) | "\(.check): \(.detail)"] | join("; ")' <<<"$out")"
+  fi
+  if [ -n "$problem" ]; then
+    push "rudi: approval to check, $key" "rudi-the-brain approved $key (commit ${sha:0:7}), but ${problem:0:600}. The approval counts on GitHub until you dismiss it." high
+  elif [ "$done" = true ]; then
+    log "$key ${sha:0:7}: approved, and merge-gate agrees"
+  fi
+  set_state --arg k "$key" --arg s "$sha" --argjson n "$errors" --argjson d "$done" '.approvals[$k] = {sha: $s, errors: $n, done: $d}'
+}
+
 # handle_missing <key> <sha> <now> <entry JSON>: acts, prints the new entry.
-# Start 1 is due 10 minutes after the commit was first seen, start 2 15 minutes after start 1. A failed start is tried
-# again in the next round. The push is due 40 minutes after the commit was first seen, and 15 minutes after the last start.
+# Start 1 is due first_start after the commit was first seen, start 2 second_start after start 1. A failed start is tried
+# again in the next round. The push is due give_up after the commit was first seen, and second_start after the last start.
 handle_missing() {
   local key=$1 sha=$2 t=$3 e=$4 age starts last due="" code
   age=$((t - $(jq -r .first_seen <<<"$e"))); starts=$(jq -r .starts <<<"$e"); last=$(jq -r '.last_start // empty' <<<"$e")
@@ -158,6 +198,9 @@ handle_missing() {
     fi
   fi
   if [ "$age" -ge "$give_up" ] && { [ -z "$last" ] || [ $((t - last)) -ge "$second_start" ]; }; then
+    if [ "$age" -lt "$longest_review" ] && review_running; then
+      log "$key: the push is due, but a review runs or paseo cannot tell: waiting"; echo "$e"; return
+    fi
     push "rudi: no review of $key" "rudi-the-brain has not reviewed $key (commit ${sha:0:7}) in $((age / 60)) minutes. \
 review-watch started it $starts time(s)$(jq -r '.last_error // empty | ", last error: " + .' <<<"$e"). Nothing more is tried for this commit." high
     e=$(jq -c '.pushed = true' <<<"$e")

@@ -9,7 +9,7 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
 - **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
   result. One gap: S6 was tried only for a PR of the owner.
-- **Stage 3 is proposed:** [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). Merging its PR approves it, with D1–D8.
+- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T03 are in review.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -25,8 +25,8 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | H04 of stage 2: merge the PR with the plan of stage 3, or comment on a decision | D8 names the first real plan for the orchestrator |
-| Agent | Then T01 to T03 of stage 3: the gate, `review-watch`, the rules | Nothing is needed from the owner |
+| Owner | Merge the PR with T01 to T03 of stage 3 | Nothing deploys. The triggers in Hub stay as they are until H02 |
+| Agent | T04 (image), then T05 (pods, `AGENTS.md`), and the PR in the scratch repository that removes its triggers | T05 restarts four pods |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -111,7 +111,11 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Later, already decided
 
-- Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan: [stage-3/plan.md](stage-3/plan.md), not approved yet.
+- Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan: [stage-3/plan.md](stage-3/plan.md).
 - After stage 2, with a plan of its own: interactive work moves from dev-workspace to Paseo, and dev-workspace is removed. The fallback is the
   local devcontainer on the owner's laptop. Before that: another way for SSH to the agent pods, and a check of its volumes for work that was
   never pushed.
+- **After the trials** (owner, 2026-12-21), with a plan of its own: "from trial to permanent". A guide to set the platform up from zero
+  (`docs/bootstrap.md`: the GitHub App, Bitwarden, logins, Hub, triggers, rulesets, in order), names without "trial", the platform's own image,
+  and proof: a fresh pod set up from the guide, and Hub restored from its backup. Best together with the move of interactive work to Paseo. **No
+  documents for it before.**

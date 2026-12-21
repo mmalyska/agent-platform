@@ -1,0 +1,18 @@
+# The repositories rudi-the-brain reviews, and how far it may go in each. The owner's path.
+# merge-gate reads this file from the default branch at every run, so a merge here counts at once.
+#
+# mode:   off      no review
+#         report   comments only: "Would approve" or "Would request changes". The owner approves and merges
+#         approve  real approvals and requests for changes
+# checks: names of checks that the latest commit must have. Every other check it has must pass as well.
+repositories:
+  mmalyska/agent-platform-scratch:
+    mode: approve
+  mmalyska/agent-platform:
+    mode: report
+    checks: ["Typecheck and test (platform-resume)", "Scripts"]
+  mmalyska/containers:
+    mode: report
+  mmalyska/home-ops:
+    mode: report
+    checks: ["Lint", "Helm Lint", "No Claude attribution"]

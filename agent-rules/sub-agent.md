@@ -30,6 +30,14 @@ You do one task of a plan as `agent-rosie`. The orchestrator gave you the task a
 3. Change only the files the task names. If you need another one, stop and tell the orchestrator.
 4. Run the checks of the task and of the repository's `AGENTS.md`. Then commit, push, and open a pull request:
    - the title starts with the task's number, for example `T03: ...`;
-   - the body names the plan and the task, says what changed, and shows the result of each check;
+   - the body says what changed and shows the result of each check. It names the plan and the task in two lines of their own,
+     exactly in this form, since a script reads them:
+
+     ```text
+     Plan: <owner>/<repository>:<path of plan.md>
+     Task: T03
+     ```
+
+     The repository is the one that holds the plan, also when the pull request is in another one;
    - it is not a draft. Opening it starts the review, and so does every later push.
 5. Findings come from the orchestrator. Fix them with new commits on the same branch. Never rewrite pushed commits.
