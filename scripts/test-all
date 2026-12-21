@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# test-all: shellcheck over the shell scripts of this folder, then every test-*.sh and test-*.py.
+# Goes on after a failure, names each one that failed at the end, and ends with 1 if there was any.
+set -u
+cd "$(dirname "$0")" || exit 1
+failed=()
+shell=()
+for file in *; do
+  [ -f "$file" ] && head -n 1 "$file" | grep -qE '^#!.*\b(ba)?sh$' && shell+=("$file")
+done
+echo "== shellcheck"
+shellcheck "${shell[@]}" || failed+=(shellcheck)
+for test in test-*.sh test-*.py; do
+  [ -f "$test" ] || continue
+  echo "== $test"
+  case "$test" in
+    *.py) python3 "$test" ;;
+    *) bash "$test" ;;
+  esac || failed+=("$test")
+done
+if [ "${#failed[@]}" -gt 0 ]; then echo "FAILED: ${failed[*]}"; exit 1; fi
+echo "all passed"
