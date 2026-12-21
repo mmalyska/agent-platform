@@ -5,7 +5,8 @@ Updated 2026-12-21. Replace outdated text here instead of adding to it.
 ## Where it stands
 
 - The [plan](plan.md) is approved (agent-platform #54, D1 to D8). H01 is done.
-- **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** Step 1 of "After the merge" passed at 19:49. H02 is in progress: projects and profiles created; I1 to I7 passed (I2 and I3 also in `/workspaces/home-ops`, by Codex). Left: I10 (the first try made local workspaces on `main`, not "New worktree"; the guard refused the write there, as it should) and I11.
+- **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** Step 1 of "After the merge" passed at 19:49. H02 is complete: I1 to I7, I10 and I11 passed. **Next: T02** (dotfiles, `docs/README.md`), with this branch's content. Then two weeks of use (I9), T03 and T04.
+- Seen in I10: Paseo names a worktree's branch from the first prompt (not always `<type>/<slug>`), and archiving a workspace removes the folder but keeps the local branch. T02 can mention both.
 - This branch, `docs/interactive-paseo-state`, carries the state and has no PR of its own. Its content goes into the PR of T02.
 
 ## The first sync

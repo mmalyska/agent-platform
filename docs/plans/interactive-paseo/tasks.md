@@ -4,7 +4,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 
 - [x] H01 Password
 - [x] T01 Paseo in the dev-workspace pod
-- [ ] H02 Merge, log in, test (in progress: merged, projects and profiles created)
+- [x] H02 Merge, log in, test
 - [ ] T02 Instructions
 - [ ] T03 After two weeks: SSH and memory
 - [ ] T04 Results
@@ -22,8 +22,8 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 | I7 | The same in Codex: I2, I3 and I6 | As with Claude | PASS 2026-12-21: Codex (`gpt-6.3-astra`) in `/workspaces/home-ops`: kubectl, 77 apps, Talos; `4af918a` Verified by `agent-rosie`, test branch removed; pushes arrive |
 | I8 | The restart by T03, while a disposable chat works and all other work is pushed | The chat goes on by itself | NOT RUN |
 | I9 | Two weeks of use | No out-of-memory kill; the highest memory use is written down | NOT RUN |
-| I10 | A workspace with "New worktree" in the project `containers` | The worktree is under `/workspaces/.paseo-worktrees`; the guard allows edits in it; archiving the workspace removes it | NOT RUN |
-| I11 | A new chat from each profile | It runs with the model and mode of the profile | NOT RUN |
+| I10 | A workspace with "New worktree" in the project `containers` | The worktree is under `/workspaces/.paseo-worktrees`; the guard allows edits in it; archiving the workspace removes it | PASS 2026-12-21 in `containers` and `agent-platform`: under `/workspaces/.paseo-worktrees/<id>/<name>`, the guard allowed the write; archiving removed the folder and its `git worktree` entry, but kept the local branch (`impolite-crocodile` in home-ops) |
+| I11 | A new chat from each profile | It runs with the model and mode of the profile | PASS 2026-12-21 in `home-ops`: four chats, each with its profile's model and mode (Opus and Sonnet `auto`, Astra and Sol `auto-review`) |
 
 ## H01 — Password
 
@@ -50,7 +50,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 
 ## H02 — Merge, log in, test
 
-- Status: planned. Owner: **owner**. Dependencies: T01.
+- Status: complete 2026-12-21. Profiles as created: "Opus 5.5" and "Sonnet 5.5" (Claude, thinking medium, mode `auto`), "GPT-6.3-Astra" and "GPT-6.2-Sol" (Codex, thinking low, mode `auto-review`), each with the note of D8. Owner: **owner**. Dependencies: T01.
 - Steps: merge when nothing runs in dev-workspace. Open Paseo, log in with the password, create the four projects of D7 and the four profiles of D8, run I1 to I7, I10 and I11. The logins of Claude and Codex are on the volume already.
 - Done: I1 to I7, I10 and I11 have a result.
 
