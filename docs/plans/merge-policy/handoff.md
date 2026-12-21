@@ -1,6 +1,6 @@
 # Handoff: governance and merge policy
 
-Updated 2026-12-20, end of session 11. Replace outdated text here instead of adding to it.
+Updated 2026-12-21, session 12. Replace outdated text here instead of adding to it.
 
 ## Where it stands
 
@@ -32,14 +32,13 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 ## Next
 
-H03 paused on 2026-12-20 at 23:25 UTC, during S8. S2, S3, S5 (the owner still confirms that the setting was removed in the trial pod),
-S6 (owner's PR) and S7 have results in stage-2/tasks.md.
+H03 has one test left, S4. S2, S3, S5 (the owner still confirms that the setting was removed in the trial pod), S6 (owner's PR), S7 and S8
+have results in stage-2/tasks.md.
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Say whether the push "rudi: no review of mmalyska/agent-platform-scratch#23" arrived (due about 00:01 UTC) and how many | Then turn `review-missing` on again in Hub |
+| Owner | Turn `review-missing` on again in Hub, and say whether the push "rudi: no review of mmalyska/agent-platform-scratch#23" arrived on 2026-12-21 at 00:01 UTC | It is still off since S8. ntfy accepted one push |
 | Owner | Confirm S5: the attribution setting was removed in the **trial pod** before the chat | |
-| Agent | S8 from the log: `kubectl -n agent-workspaces logs deploy/ws-mmalyska-agent-rudi -c review-watch` (lost if the pod restarts; the state file `~/.local/state/review-watch/state.json` then still shows `pushed: true`). Close scratch #23 | |
 | Owner | **S4**: in the rudi pod `paseo hub permissions revoke hub.execute`, 15 minutes, then `grant` | Expected: one push within 10 minutes, one when it is back |
 | Agent | **T10**: results, and the plan for stage 3 | Also: the owner asked whether `review-watch`'s times (10/25/40 minutes) could be shorter, as settings; reviews took under a minute. And whether Alertmanager should carry these alerts (first move alerts from Discord to ntfy) |
 
