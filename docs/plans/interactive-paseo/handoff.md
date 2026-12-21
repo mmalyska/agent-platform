@@ -23,7 +23,8 @@ If the pod does not come back: `kubectl -n dev-workspace describe pod` from the 
 
 - The app dev-workspace now uses the `cluster-secrets` plugin of Argo CD. The plan did not name that; the address needs the private domain.
 - The Paseo container restarts every 30 s until `PASEO_PASSWORD` is in the Secret `dev-workspace-env`. That is meant to be so.
-- It waits up to five minutes for sshd, since the tokens come from there. After that it starts without them and says so in its push.
+- It does not start before sshd answers, since the tokens come from there: after five minutes it exits and tries again. A single missing token does not stop it; the start
+  push names it.
 
 ## Open elsewhere
 

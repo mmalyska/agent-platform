@@ -34,7 +34,8 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 ## T01 — Paseo in the dev-workspace pod
 
 - Status: review: home-ops #6849. Grade: strong. Dependencies: H01.
-- Files: home-ops `cluster/apps/system/dev-workspace/values.yaml`, `templates/` (Service, HTTPRoute, NetworkPolicy), both documents.
+- Files: home-ops `cluster/apps/system/dev-workspace/values.yaml`, `templates/` (Service, HTTPRoute, NetworkPolicy), `app-config.yaml` (the plugin that fills
+  in the private domain), both documents.
 - Change:
   - A container `paseo` as in the trial pod (`daemons` of `charts/workspace`): the same start command, settings, plugin and memory. Before it starts Paseo, it waits
     until sshd answers and reads the session environment (D3). It names a missing token in its log, never a value.
