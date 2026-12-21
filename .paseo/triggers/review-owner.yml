@@ -22,6 +22,8 @@ run:
     model: gpt-6.3-astra
     mode: full-access
   continuation: { mode: new }
+  # No push when a review ends. Chats that a person starts in the same pod keep theirs.
+  env: { AGENT_NTFY_FINISHED: "off" }
   max_runtime: 30m
   idle_timeout: 12m
   prompt: |

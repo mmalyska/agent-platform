@@ -18,7 +18,7 @@ if [ -z "${NTFY_URL:-}" ] || [ -z "${NTFY_TOKEN:-}" ]; then echo "$(date -Is) no
 j() { jq -r "$1 // empty" <<<"$in"; }
 ev=$(j .hook_event_name); type=$(j .notification_type); cwd=$(j .cwd); mode=$(j .permission_mode)
 [ "$(j .stop_hook_active)" = "true" ] && exit 0
-# The reviewer finishes a turn with every review, and nobody has to act on that.
+# Set by Hub's triggers: a review ends with a finished turn, and nobody has to act on that.
 [ "$ev" = Stop ] && [ "${AGENT_NTFY_FINISHED:-on}" = off ] && exit 0
 # Codex raises PermissionRequest also in Auto-review, where a reviewer model decides and the user is never asked.
 # The hook input does not say who reviews; the session transcript does ("approvals_reviewer": "user" or "auto_review").
