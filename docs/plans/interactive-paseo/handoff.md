@@ -5,8 +5,18 @@ Updated 2026-12-21. Replace outdated text here instead of adding to it.
 ## Where it stands
 
 - The [plan](plan.md) is approved (agent-platform #54, D1 to D8). H01 is done.
-- **T01 is home-ops #6849**, green and reviewed ("Would approve"). Its merge restarts dev-workspace and ends every session there. If it is merged, go on with "After the merge".
+- **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** The pod came back with two ready containers and the daemon started, but the first sync failed: no HTTPRoute, and
+  `<secret:private-domain>` stands unreplaced in the Paseo container's variables. See "The first sync".
 - This branch, `docs/interactive-paseo-state`, carries the state and has no PR of its own. Its content goes into the PR of T02.
+
+## The first sync
+
+- Cause: Argo CD's automated sync started at 19:45:19 from a copy of the app without the `cluster-secrets` plugin (`.status.operationState.operation.sync.source` has no `plugin`);
+  the merge changed the manifests and the plugin together, and the plugin arrived in the app's spec just after. Its retries (limit 5) use the same copy. The files on `main` are right.
+- Fix: a new sync from the current spec. Argo CD may start it by itself when the retries are used up. If not, the owner runs `argocd app terminate-op dev-workspace`, then
+  `argocd app sync dev-workspace --async`; this workspace may not sync its own app.
+- **The new sync changes the Paseo container's variables, so the pod restarts once more and every session in it ends.**
+- Fixed when `kubectl -n dev-workspace get httproute dev-workspace-paseo` shows the route with a real host name. Then go on below.
 
 ## After the merge
 
