@@ -10,6 +10,9 @@ The agent image installs [agent-ntfy](agent-ntfy) and these hooks system-wide, s
 Both are root-owned and add to the hooks in the home directory. Codex runs hooks from `/etc/codex` without asking for
 trust. Without `NTFY_URL` and `NTFY_TOKEN` in the environment, `agent-ntfy` does nothing.
 
+`AGENT_NTFY_FINISHED=off` turns off the push for a finished turn and keeps the one for a permission prompt. The reviewer's pod
+uses it: each review is a finished turn, and what needs the owner comes from [review-watch](review-watch.md).
+
 Paseo runs hidden turns to name a new workspace and to write commit and PR texts. `agent-ntfy` recognises their JSON reply
 and sends no push for them. After raising Paseo, check that the fields are still the same.
 
