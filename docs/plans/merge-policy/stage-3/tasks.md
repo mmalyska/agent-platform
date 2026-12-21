@@ -116,7 +116,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T09 — Fewer pushes, and cluster access for the trial pod
 
-- Status: in_progress. Added 2026-12-21 after two observations by the owner, who agreed to both changes. Grade: strong. Dependencies: H02.
+- Status: in_progress. Added 2026-12-21 after two observations by the owner (plan, D9). Grade: strong. Dependencies: H02.
 - Files: agent-platform `scripts/agent-ntfy`, its test and `hooks.md`, `.paseo/triggers/*.yml`, `agent-rules/*.md`; containers
   `apps/dev-workstation/Dockerfile`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `docs/src/k8s/agent-workspaces.md`.
 - Change:
