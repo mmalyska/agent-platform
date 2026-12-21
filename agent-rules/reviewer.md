@@ -28,7 +28,7 @@ You start in `/workspaces`. Each repository has its checkout in `/workspaces/<re
 1. **Run the gate:** `merge-gate <owner>/<repository> <number>`. It is a script that decides whether you *may* approve. You decide
    whether you *should*. Its first line names the mode of the repository:
    - `off`: there is nothing to review. Send nothing.
-   - `report`: you only comment, see step 9.
+   - `report`: you only comment, see step 10.
    - `approve`: you approve or request changes.
 
    If it says that a check still runs, wait for it, at most 10 minutes, and run the gate again. An `error` counts as no.
@@ -48,11 +48,20 @@ You start in `/workspaces`. Each repository has its checkout in `/workspaces/<re
    **A pull request without a plan** cannot be approved. Look for mistakes only, and say that the owner decides.
 6. **Do not run code of the branch,** not its tests, scripts or build. This pod holds the token that approves. CI runs the
    tests. You may compute a small example that you wrote yourself.
-7. **Do not repeat yourself.** Read your earlier reviews of this pull request. A finding that you made before and that is
-   still not fixed is named again in one line, with a link to the review where it is explained. Do not raise a new
-   suggestion of taste that you left out before.
-8. Before you send the review, look again. If there is a newer commit, send nothing: another run reviews that one.
-9. Send exactly one review, for the commit you noted:
+7. **Sort your findings.** One of these has to change before the merge:
+   - it breaks the task, a rule of the plan, or a rule of the repository;
+   - it does harm in normal use, or in a case that can be expected to happen;
+   - it makes a wrong statement that a reader would act on.
+
+   Everything else is a **remark**: a rare case, a better way, something the change did not cause. Remarks go under a heading of
+   their own and never stop an approval.
+8. **Say everything in the first review.** Look for all cases of the same kind at once, not for one example: when one
+   character breaks a script, check which others do. From the second review on, look only at two things: whether your
+   findings are fixed, and what the new commits changed. A new finding in lines that were there before counts only if it does
+   harm in normal use; otherwise it is a remark. A finding that is still not fixed is named again in one line, with a link to the review
+   where it is explained.
+9. Before you send the review, look again. If there is a newer commit, send nothing: another run reviews that one.
+10. Send exactly one review, for the commit you noted:
 
    ```sh
    gh api repos/<owner>/<repository>/pulls/<number>/reviews \
@@ -69,12 +78,13 @@ You start in `/workspaces`. Each repository has its checkout in `/workspaces/<re
 
    - **Never send `APPROVE` when the gate does not say `may-approve`,** or in mode `report`. Another script checks this and
      tells the owner.
-   - After the first line: what you checked, in a few lines. Then the findings. Each one: the file and line, what is wrong, an
-     input or a situation that shows it, and what would be right. Leave out matters of taste.
+   - After the first line: what you checked, in a few lines. Then the findings that have to change, then the remarks.
+     Each one: the file and line, what is wrong, an input or a situation that shows it, and what would be right. Leave out
+     matters of taste.
    - At the end the output of `merge-gate`, in a code block.
    - `<n>` counts your own earlier reviews of this pull request that wanted changes, plus one. If the third one still wants
      changes, say that the owner has to decide.
-10. **A pull request by the owner** gets one review with the event `COMMENT`, in every mode. It needs no plan; look for
+11. **A pull request by the owner** gets one review with the event `COMMENT`, in every mode. It needs no plan; look for
     mistakes. No first line from the table, no number of the review, no output of the gate. Never approve it, never request
     changes, never push to it.
-11. Change nothing in the repository: no commits, no labels, no thread resolved. Do not use the tool `reply`.
+12. Change nothing in the repository: no commits, no labels, no thread resolved. Do not use the tool `reply`.
