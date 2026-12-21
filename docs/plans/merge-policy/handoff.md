@@ -26,9 +26,7 @@ Updated 2026-12-21, session 13. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Merge containers #865, the image of T09 | |
-| Agent | T09: the new digest in home-ops, with `kubernetesAccess` of the trial pod. Branch `feat/merge-policy-trial-cluster-read` there is prepared, without the digest | Restarts four pods |
-| Owner | After T09: save the three triggers in Hub again (`env`), then H03: the chat for home-ops `.plans/alerts-ntfy` | H01 of that plan (user and tokens in Bitwarden) can be done before |
+| Owner | H03: H01 of home-ops `.plans/alerts-ntfy` first (user and tokens in the cluster's Bitwarden project), then the chat in the trial pod | T09 is in the pods, the triggers are saved |
 | Agent | A plan for interactive work in Paseo, asked for by the owner on 2026-12-21: Argo CD and Talos access, repositories, dotfiles, plugins, memory | See "Later, already decided" |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts

@@ -123,12 +123,15 @@ This file carries the progress, so that `plan.md` needs the owner once.
   - Every review ended in a push "finished". Reviews that Hub starts set `AGENT_NTFY_FINISHED=off`; chats of the owner in the same pod do not
     (agent-platform #48, merged).
   - Rules for the reviewer after G7: all findings in the first review, remarks do not block (agent-platform #52, merged).
-  - The image: containers #865.
+  - The image: containers #865, merged; `dev-workstation` `sha256:6c0c108b…`. In the pods with home-ops #6844, merged.
   - A chat in the trial pod could not read the cluster. The pod gets the read-only role that the Hermes workspaces have (`kubernetesAccess: true`), and
     `agent-rules/cluster.md` says what is there.
 - Then, **owner:** save the three triggers in Hub again.
 - Checks: `task lint:manifests -- agent-workspaces`, the rendered diff; after the merge a review without a push, a chat of the owner with one, and
   `kubectl get nodes` in the trial pod.
+- Results 2026-12-21: lint and rendered diff PASS; the four pods run the new image, the app is Synced and Healthy; the owner saved the triggers.
+  `kubectl get nodes` in the trial pod PASS, and the push at the end of that chat arrived (both seen by the owner). The review without a push: tried
+  with the pull request that adds this text.
 
 ## H03 — Carry it out
 
