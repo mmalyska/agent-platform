@@ -1,17 +1,15 @@
 # Handoff: governance and merge policy
 
-Updated 2026-12-20, end of session 11. Replace outdated text here instead of adding to it.
+Updated 2026-12-21, session 12. Replace outdated text here instead of adding to it.
 
 ## Where it stands
 
 - **Stage 1 is complete.** Paseo Hub and the orchestrator were tried, and **Hub stays** (owner). [Results](../../research/hub-trial.md), tests R1–R16 in
   [tasks.md](tasks.md).
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
-- **T01 to T05 and H01 are complete** (2026-12-20): `CODEOWNERS` with the owner's paths is on the default branch of all 11 repositories, S1
-  passed. The owner's answers in home-ops #6828: `charts/workspace`, `charts/volsync`, `charts/pgsql-cnpg` are the owner's; `.github/mkdocs/` is
-  rudi's. Hermes' denylist on home-ops `main` matches.
-- **T06 is in review:** agent-platform #43, branch `feat/merge-policy-rules` (worktree `.worktrees/feat/merge-policy-rules`). The trigger `review-missing`
-  for H02 is in `scripts/review-watch.md`.
+- **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
+  result. One gap: S6 was tried only for a PR of the owner.
+- **Stage 3 is proposed:** [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). Merging its PR approves it, with D1–D8.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -19,7 +17,7 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 | Paseo Hub 0.12.0, interface on the home network, `POST /webhook` public for GitHub only | home-ops `cluster/apps/ai/paseo-hub`, docs `docs/src/k8s/paseo-hub.md` and `paseo-hub-webhook.md` |
 | The rudi pod `mmalyska-agent-rudi`, daemon `agent-rudi` in Hub, logged in to Codex | home-ops `cluster/apps/ai/agent-workspaces` |
 | The trial pod `mmalyska-agent-trial`: rosie, the orchestrator's chats | The same |
-| Two triggers, `review-rosie` and `review-owner`, for the scratch repository only | `mmalyska/agent-platform-scratch`, `.paseo/triggers/`. The owner pastes them into Hub |
+| Three triggers, `review-rosie`, `review-owner` and `review-missing`, for the scratch repository only | `mmalyska/agent-platform-scratch`, `.paseo/triggers/`. The owner pastes them into Hub |
 
 **Nothing but the scratch repository is connected to Hub,** and no agent merges anything. Both belong to later stages.
 
@@ -27,9 +25,11 @@ Updated 2026-12-20, end of session 11. Replace outdated text here instead of add
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | **H02, first part**: save the trigger `review-missing` in Hub, create its secret, store it in Bitwarden **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, send its ID and the address | Text in `scripts/review-watch.md` |
-| Owner | Merge T06 | |
-| Agent | **T07**: image | After T06 is merged: `AGENT_PLATFORM_SHA` to the merged commit |
+| Owner | H04 of stage 2: merge the PR with the plan of stage 3, or comment on a decision | D8 names the first real plan for the orchestrator |
+| Agent | Then T01 to T03 of stage 3: the gate, `review-watch`, the rules | Nothing is needed from the owner |
+
+The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
+the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
 
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 
@@ -96,11 +96,8 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Open ends
 
-- **The trial's PRs** #4 to #15 in the scratch repository stay open and unmerged: the results link to them. T09 of stage 2 closes them. Do not
-  delete the repository or its branches.
+- **The test PRs in the scratch repository:** #4 to #15 and #23 are closed, #17 to #20 still open. The results link to them: do not delete the repository or its branches.
 - **R8, second half,** was not run: a comment with orders by an account that is none of the three.
-- **Claude's usage for one plan** is unknown. S7 measures it, with nothing else running.
-- The attribution setting was set by hand in the trial pod's home. T06 and T07 bring it into the image.
 
 ## Sources
 
@@ -114,7 +111,7 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Later, already decided
 
-- Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan is T10 of stage 2.
+- Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan: [stage-3/plan.md](stage-3/plan.md), not approved yet.
 - After stage 2, with a plan of its own: interactive work moves from dev-workspace to Paseo, and dev-workspace is removed. The fallback is the
   local devcontainer on the owner's laptop. Before that: another way for SSH to the agent pods, and a check of its volumes for work that was
   never pushed.

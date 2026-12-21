@@ -9,13 +9,13 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] T04 Paths: github-workflows, renovate-config
 - [x] T05 Paths: argocd-secret-replacer, homelab-portal, helm-charts, vintagestory-mods-downloader
 - [x] H01 Merge the paths
-- [ ] T06 Rules, watch and attribution setting
-- [ ] T07 Image
-- [ ] T08 Pods
-- [ ] H02 Merge T06, T07, T08
-- [ ] T09 Prepare the test
-- [ ] H03 Run the test
-- [ ] T10 Results, and the plan for stage 3
+- [x] T06 Rules, watch and attribution setting
+- [x] T07 Image
+- [x] T08 Pods
+- [x] H02 Merge T06, T07, T08
+- [x] T09 Prepare the test
+- [x] H03 Run the test
+- [x] T10 Results, and the plan for stage 3
 - [ ] H04 Decide on stage 3
 
 ## Tests
@@ -23,13 +23,13 @@ This file carries the progress, so that `plan.md` needs the owner once.
 | # | Test | Expected | Result |
 |---|---|---|---|
 | S1 | GitHub's check of `CODEOWNERS` on `main`, in all 11 repositories | No errors | PASS 2026-12-20: no errors in all 11; each file as merged |
-| S2 | In home-ops: one PR on an owner path, one on a normal path, both approved by rudi | The first still needs the owner, the second does not | NOT RUN |
-| S3 | A plan of four tasks in the scratch repository, whose `AGENTS.md` has no agent rules any more | The orchestrator and rudi work by the rules of the image | NOT RUN |
-| S4 | The owner revokes `hub.execute` for 15 minutes, then grants it | One push within 10 minutes, one when it is back | NOT RUN |
-| S5 | Commits and PR texts of S3, in a pod where the setting was removed from the home volume | No AI attribution | NOT RUN |
-| S6 | The rudi pod restarts during a review of S3, and during a review of a PR by the owner | `review-watch` starts each again within 20 minutes. One review per commit, nobody does anything | NOT RUN |
-| S8 | A review can never come: `review-missing` is turned off and the running review is cut off | One push to the owner that names the PR, no further attempts | NOT RUN |
-| S7 | `/usage` and `/status` before and after S3, with nothing else running | Usage of one plan on both subscriptions | NOT RUN |
+| S2 | In home-ops: one PR on an owner path, one on a normal path, both approved by rudi | The first still needs the owner, the second does not | PASS 2026-12-20: #6831 (`.agents/README.md`) `REVIEW_REQUIRED`, #6832 (`docs/src/`) `APPROVED`, each with rudi's approval only. Both closed unmerged |
+| S3 | A plan of four tasks in the scratch repository, whose `AGENTS.md` has no agent rules any more | The orchestrator and rudi work by the rules of the image | PASS 2026-12-20: plan `reports` in 5 minutes (22:47 to 22:52). Scratch #17 to #20, all "would merge", none merged. Two sub-agents at a time (T03, T04 started after T01, T02 were in review). State pushed at every change (6 commits on `docs/reports-state`). One finding (T04: a bad date without its text, a rule of the plan), fixed by the same sub-agent, approved in review 2. Every review for the latest commit; T03 rounds half up correctly. Heartbeat deleted at the end |
+| S4 | The owner revokes `hub.execute` for 15 minutes, then grants it | One push within 10 minutes, one when it is back | PASS 2026-12-21, from the log of `review-watch`: missing seen at 09:03:48, the push at 09:08:51 (second miss), nothing at the third miss (09:13:54), "reviewer back" at 09:18:57. ntfy accepted both |
+| S5 | Commits and PR texts of S3, in a pod where the setting was removed from the home volume | No AI attribution | PASS 2026-12-20; the owner confirmed on 2026-12-21 that the setting was removed in the trial pod: 5 commits and 4 PR texts without attribution, all commits verified, author `agent-rosie`. (The owner first removed the setting in the rudi pod and in dev-workspace; dev-workspace was restored from the dotfiles) |
+| S6 | The rudi pod restarts during a review of S3, and during a review of a PR by the owner | `review-watch` starts each again within 20 minutes. One review per commit, nobody does anything | **PASS for the owner's PR,** 2026-12-20: scratch #22 opened 23:05:46, restart 23:06:07 cut the review off (the new daemon resumed and archived it at 23:06:44), `review-watch` saw it missing 23:06:40, started it 23:16:49 (202), one `COMMENT` for the latest commit at 23:17:22. Try 1 (scratch #21): a restart before the run started only delays it (Hub keeps the event; the deployment is `Recreate`), and `review-watch` correctly started nothing. **NOT RUN for S3:** its reviews took under a minute and the plan was done. Seen: rudi heads a review of the owner's PR "Review 1 of 3", though rounds count only reviews that request changes |
+| S8 | A review can never come: `review-missing` is turned off and the running review is cut off | One push to the owner that names the PR, no further attempts | PASS 2026-12-21, from the log of `review-watch` and the owner's phone (one push, 01:01 local time). Scratch #23 (commit `8e600b5`) opened 2026-12-20 23:20:08, restart 23:20:32 cut the review off, first seen 23:21:06. Seven tries from 23:31:15 to 00:01:47, each refused with 409 because the trigger is off. One push at 00:01:47 that names the PR and the 409, accepted by ntfy (200). Nothing more until 08:52, with the PR still open. #23 closed, branch kept |
+| S7 | `/usage` and `/status` before and after S3, with nothing else running | Usage of one plan on both subscriptions | MEASURED 2026-12-20 (Paseo's usage view): **Claude Pro: 5-hour 33 % → 41 % (8 points), weekly 68 % → 69 % (1 point).** Codex Plus: 5-hour 1 % → 6 % (5 points for 5 reviews), weekly 8 % → 8 %. Four small tasks; Hermes shares the Codex plan, so Codex is an upper bound |
 
 ---
 
@@ -77,7 +77,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T06 — Rules, watch and attribution setting
 
-- Status: review, agent-platform #43. Besides the four rule files: `agent-rules/README.md`, and `scripts/review-watch.md` with the trigger `review-missing` for H02. Start 2 is due 15 minutes after start 1, and the push 15 minutes after the last start (at least 40 after the commit was first seen), so a late start is not followed at once by a push. Grade: strong. Dependencies: T02 merged.
+- Status: complete: agent-platform #43, merged 2026-12-20 (`7b86456f`). Besides the four rule files: `agent-rules/README.md`, and `scripts/review-watch.md` with the trigger `review-missing` for H02. Start 2 is due 15 minutes after start 1, and the push 15 minutes after the last start (at least 40 after the commit was first seen), so a late start is not followed at once by a push. Grade: strong. Dependencies: T02 merged.
 - Files: agent-platform `agent-rules/*.md`, `scripts/review-watch`, `scripts/test-review-watch.sh`, `scripts/hooks/claude-code.json`,
   `scripts/hooks.md`, `docs/README.md`.
 - Change: the four files of the plan, written from the scratch repository's `AGENTS.md`. The watch as in the plan: reads
@@ -91,7 +91,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T07 — Image
 
-- Status: planned. Grade: standard. Dependencies: T06 merged.
+- Status: complete: containers #860, merged 2026-12-20; image `sha256:73a479f8…`. Grade: standard. Dependencies: T06 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`, `README.md`.
 - Change: `AGENT_PLATFORM_SHA` to the merged commit. The rules under `/opt/agent-rules/`, `review-watch` in `/usr/local/bin/`, both
   owned by root and not writable for `vscode`.
@@ -100,7 +100,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T08 — Pods
 
-- Status: planned. Grade: strong. Dependencies: T07 merged and the image published.
+- Status: complete: home-ops #6829 and #6830, merged 2026-12-20. Grade: strong. Dependencies: T07 merged and the image published.
 - Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `cluster/apps/ai/paseo-hub/values.yaml`, `docs/src/k8s/agent-workspaces.md`,
   `docs/src/k8s/paseo-hub.md`.
 - Two PRs, since a new secret of an existing workspace needs its ID in the allowlist first.
@@ -110,7 +110,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H02 — Merge T06, T07, T08
 
-- Status: planned. Owner: **owner**.
+- Status: complete 2026-12-20. Check (agent, read-only): `agent-workspaces` and `paseo-hub` Synced and Healthy at `c33505ee`; the four pods run `sha256:73a479f8…`; the start push names `mmalyska-agent-rudi`; `review-watch` logged one miss while the daemon started, then nothing (it logs only problems): daemon connected with `hub.execute`, no review missing.
 - Before: in Hub, save the trigger `review-missing` (I send the text with T06), choose "Create secret", store the secret in Bitwarden
   **in the project of the cluster** as `PASEO_HUB_REVIEW_WEBHOOK_SECRET`, and send me its ID and the address Hub shows.
 - Steps: in this order, each when the one before is done. T08 when no agent is working: it restarts the trial pod, the rudi
@@ -119,7 +119,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T09 — Prepare the test
 
-- Status: planned. Grade: standard. Dependencies: H02.
+- Status: complete 2026-12-20: scratch #16 merged (`04a93001`; rudi approved it on the new pod within 3 minutes), triggers saved again by the owner (`AGENTS.md`, triggers, plan `docs/plans/reports/`, `CODEOWNERS`); trial PRs #4 to #15 closed, branches kept; home-ops #6831 (owner path) and #6832 (normal path), `do-not-merge`. Their check "Enforce PR labels" fails on purpose (the label is banned), so S2 is judged by `reviewDecision`, not by `mergeStateStatus`. Grade: standard. Dependencies: H02.
 - Files: all of `mmalyska/agent-platform-scratch`; two small PRs in home-ops for S2, marked `do-not-merge`.
 - Change: the old trial PRs are closed, their branches stay. `AGENTS.md` keeps only what is special to the repository. The three triggers name the
   file of the image. A plan of four plain tasks.
@@ -127,7 +127,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H03 — Run the test
 
-- Status: planned. Owner: **owner**. Dependencies: T09.
+- Status: complete 2026-12-21. S1 to S8 have a result. Owner: **owner**. Dependencies: T09.
 - Steps:
   1. Merge the scratch PR and save all three triggers in Hub again.
   2. S2: in the rudi pod, approve the two home-ops PRs: `gh pr review <n> --approve -R mmalyska/home-ops`. Do not merge them.
@@ -139,7 +139,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T10 — Results, and the plan for stage 3
 
-- Status: planned. Grade: strong. Dependencies: H03.
+- Status: complete with the PR that carries this line. Grade: strong. Dependencies: H03.
 - Files: this file, `../handoff.md`, `../stage-3/plan.md`, `docs/handoff.md`.
 - Done: S1 to S8 have a result, and the plan for stage 3 is open as a PR: the gate script, triggers for real repositories, "would approve".
 
