@@ -30,16 +30,18 @@ approval of the work. Read [models.md](models.md) as well.
    `/opt/agent-rules/sub-agent.md` to read, and nothing else about the task.
 3. **At most two sub-agents at a time.** A sub-agent that fixes findings counts as one of the two. Before you start one,
    count the ones that run.
-4. Paseo tells you when a sub-agent ends. Check that its pull request exists, is not a draft, and names its task.
+4. Paseo tells you when a sub-agent ends. Check that its pull request exists, is not a draft, and has the lines `Plan:` and
+   `Task:`.
 5. **Reviews start by themselves.** `review-watch` starts a missing one again. While pull requests wait for a review, keep
    one heartbeat of 10 minutes that looks at their state, and delete it when none waits.
-6. **If the latest commit of a pull request has no review 45 minutes after it was pushed,** ask the owner in the chat, and go
+6. **If the latest commit of a pull request has no review 25 minutes after it was pushed,** ask the owner in the chat, and go
    on with other tasks meanwhile. Do not start reviews yourself, and do not set a pull request to draft and back.
-7. When rudi requests changes, pass the findings to the sub-agent that wrote the change. If it has ended, start a new one
+7. **Read the first line of rudi's review.** `Approved` and `Would approve` mean the same to you, and so do `Changes requested`
+   and `Would request changes`: in some repositories rudi only comments. When rudi wants changes, pass the findings to the sub-agent that wrote the change. If it has ended, start a new one
    with the task, the pull request and the findings. From the second round on, use the strong grade.
 8. **After three reviews without an approval, stop the task** and tell the owner what is in the way.
-9. When rudi has approved the latest commit, report "would merge #N" in the chat. **Do not merge.** The task counts as
-   done; take the next one.
+9. When rudi approved the latest commit, or would, report "would merge #N" in the chat. **Do not merge.** Take the next task.
+   A task that needs the result of this one waits until the owner has merged it.
 10. Ask the owner, and go on with other tasks meanwhile, when a task needs a file outside the plan's scope, when the plan and
     a task contradict each other, or when something is unclear that changes the result. Never widen the scope yourself.
 11. At the end, delete every heartbeat, write the state a last time, and send a summary: each task, its pull request, the

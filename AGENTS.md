@@ -12,7 +12,8 @@ idea, research, specs and plans, and later the platform's own code (for example 
   the work is in progress).
 - `agent-rules/`: the rules of the orchestrator, its sub-agents and the reviewer, installed by the agent image as
   `/opt/agent-rules/`.
-- `scripts/`: `agent-ntfy` and its hooks (`hooks/`), `review-watch`, all installed by the agent image, and `paseo-start`.
+- `scripts/`: `agent-ntfy` and its hooks (`hooks/`), `review-watch`, `merge-gate`, all installed by the agent image, and `paseo-start`.
+- `.paseo/triggers/`: the triggers of Paseo Hub, for all repositories. The owner pastes them into Hub.
 - [docs/README.md](docs/README.md) indexes the documents.
 
 ## Where a branch's state lives
@@ -30,11 +31,14 @@ idea, research, specs and plans, and later the platform's own code (for example 
   work in a plan the owner approved (its tasks, and the fixes they turn out to need). Other PRs only when the owner asks.
   Never merge, and never enable auto-merge. No AI attribution. Commits are SSH-signed and show as Verified.
 - Put plan state into the PR of the work it describes, not into a PR of its own.
+- **A PR for a plan names it** in two lines of its description, which a script reads (`scripts/merge-gate.md`):
+  `Plan: mmalyska/agent-platform:docs/plans/<slug>/plan.md` and `Task: T03`.
+- Checks: `python3 scripts/test-merge-gate.py`, `bash scripts/test-review-watch.sh`, `bash scripts/test-agent-ntfy.sh`, `shellcheck`.
 - After a PR is merged: remove its worktree and branch, `git pull --ff-only` on `main`.
 - Record decisions in `docs/idea.md` (Decisions table) only after the owner agrees. Research proposes, `idea.md`
   decides; a spec records the decisions for its own work.
 - The owner's paths (`.github/CODEOWNERS`): `.github/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `docs/idea.md`, `agent-rules/`,
-  `scripts/`, `plugins/` and every `plan.md` and `spec.md` under `docs/plans/`. Only the owner's approval counts there.
+  `scripts/`, `.paseo/`, `plugins/` and every `plan.md` and `spec.md` under `docs/plans/`. Only the owner's approval counts there.
 - The repository is public: never commit secrets, private hostnames, private repository names or Bitwarden IDs.
 - Do not install or run Paseo or other agent servers in dev-workspace (3 GiB memory limit); trials belong in the trial
   pod and are the owner's steps.

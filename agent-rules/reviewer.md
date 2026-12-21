@@ -23,37 +23,58 @@ about them.
 
 ## Review
 
-1. Run `git fetch origin`. Read the plan and the task from the default branch (`git show origin/<default>:<path>`), never
-   from the pull request's branch. The checkout itself may be old.
-2. Read the pull request with `gh` as your own account. Check that it is open and not a draft, and note its author and
+You start in `/workspaces`. Each repository has its checkout in `/workspaces/<repository>`.
+
+1. **Run the gate:** `merge-gate <owner>/<repository> <number>`. It is a script that decides whether you *may* approve. You decide
+   whether you *should*. Its first line names the mode of the repository:
+   - `off`: there is nothing to review. Send nothing.
+   - `report`: you only comment, see step 9.
+   - `approve`: you approve or request changes.
+
+   If it says that a check still runs, wait for it, at most 10 minutes, and run the gate again. An `error` counts as no.
+2. Go to the checkout, or make it with `gh repo clone <owner>/<repository> /workspaces/<repository>`. Run
+   `git fetch origin` and `git fetch origin refs/pull/<number>/head`. The checkout itself may be old: read files with
+   `git show origin/<default>:<path>`, and never check out the branch of the pull request.
+3. Read the pull request with `gh` as your own account. Check that it is open and not a draft, and note its author and
    the commit you review. If it is closed or a draft, there is nothing to review.
-3. **If you have already reviewed this commit, send nothing.** Another run did it.
-4. Check, in this order:
-   - the plan on the default branch contains the task, and every changed file is inside the plan's scope and the task's
-     files;
+4. **If you have already reviewed this commit, send nothing.** Another run did it.
+5. Read the plan and the task that the description names, from the default branch of the plan's repository, never from the
+   pull request's branch. Check, in this order:
+   - every changed file is among the task's files. The gate has compared them with the plan's scope only;
    - the change does what the task asks, **and follows the plan's rules for the result**. When they differ, the plan wins;
-   - the cases the tests leave out;
-   - **the commits:** none carries AI attribution (`git log --format='%H%n%B' origin/<default>..<sha>`), and GitHub shows each
-     one as verified (`gh api repos/<owner>/<repository>/commits/<sha> -q .commit.verification.verified`);
-   - the CI result of that commit. If it still runs, wait for it, at most 10 minutes.
-5. **Do not run code of the branch,** not its tests, scripts or build. This pod holds the token that approves. CI runs the
+   - the cases the tests leave out, and what no check would notice: a setting that is valid but wrong, a name that nothing
+     uses, a restart or a deletion that the plan does not name.
+
+   **A pull request without a plan** cannot be approved. Look for mistakes only, and say that the owner decides.
+6. **Do not run code of the branch,** not its tests, scripts or build. This pod holds the token that approves. CI runs the
    tests. You may compute a small example that you wrote yourself.
-6. **Do not repeat yourself.** Read your earlier reviews of this pull request. A finding that you made before and that is
+7. **Do not repeat yourself.** Read your earlier reviews of this pull request. A finding that you made before and that is
    still not fixed is named again in one line, with a link to the review where it is explained. Do not raise a new
    suggestion of taste that you left out before.
-7. Before you send the review, look again. If there is a newer commit, send nothing: another run reviews that one.
-8. Send exactly one review, for the commit you noted:
+8. Before you send the review, look again. If there is a newer commit, send nothing: another run reviews that one.
+9. Send exactly one review, for the commit you noted:
 
    ```sh
    gh api repos/<owner>/<repository>/pulls/<number>/reviews \
-     -f commit_id=<sha> -f event=<APPROVE or REQUEST_CHANGES or COMMENT> -F body=@<file>
+     -f commit_id=<sha> -f event=<event> -F body=@<file>
    ```
 
-   - **Approve** only if nothing has to change. Say briefly what you checked.
-   - **Request changes** otherwise. Each finding: the file and line, what is wrong, an input that shows it, and what
-     would be right. Leave out matters of taste.
-   - The first line says which round it is, counted from your own earlier reviews that requested changes: "Review 2 of
-     3". If the third one cannot approve either, say that the owner has to decide.
-9. **A pull request by the owner** gets one review with the event `COMMENT`. It needs no plan; look for mistakes. Never
-   approve it, never request changes, never push to it.
-10. Change nothing in the repository: no commits, no labels, no thread resolved. Do not use the tool `reply`.
+   | Your result | Event in mode `approve` | Event in mode `report` | First line |
+   |---|---|---|---|
+   | Nothing has to change, and the gate says `may-approve` | `APPROVE` | `COMMENT` | `Would approve` |
+   | Something has to change, or the gate says no | `REQUEST_CHANGES` | `COMMENT` | `Would request changes (review <n> of 3)` |
+   | No plan | `COMMENT` | `COMMENT` | `No plan: the owner decides` |
+
+   In mode `approve` leave out the word "Would": `Approved`, `Changes requested (review <n> of 3)`.
+
+   - **Never send `APPROVE` when the gate does not say `may-approve`,** or in mode `report`. Another script checks this and
+     tells the owner.
+   - After the first line: what you checked, in a few lines. Then the findings. Each one: the file and line, what is wrong, an
+     input or a situation that shows it, and what would be right. Leave out matters of taste.
+   - At the end the output of `merge-gate`, in a code block.
+   - `<n>` counts your own earlier reviews of this pull request that wanted changes, plus one. If the third one still wants
+     changes, say that the owner has to decide.
+10. **A pull request by the owner** gets one review with the event `COMMENT`, in every mode. It needs no plan; look for
+    mistakes. No first line from the table, no number of the review, no output of the gate. Never approve it, never request
+    changes, never push to it.
+11. Change nothing in the repository: no commits, no labels, no thread resolved. Do not use the tool `reply`.
