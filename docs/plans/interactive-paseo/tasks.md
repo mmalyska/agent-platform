@@ -1,0 +1,66 @@
+# Tasks: interactive work in Paseo
+
+The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
+
+- [ ] H01 Password
+- [ ] T01 Paseo in the dev-workspace pod
+- [ ] H02 Merge, log in, test
+- [ ] T02 Instructions
+- [ ] T03 After two weeks: SSH, memory, results
+
+## Tests
+
+| # | Test | Expected | Result |
+|---|---|---|---|
+| I1 | Paseo's address, from the home network | Asks for the password; without it, nothing | NOT RUN |
+| I2 | A new chat in `/workspaces/home-ops`: `kubectl get nodes`, `argocd app list`, `talosctl -n <node> version` | All three answer | NOT RUN |
+| I3 | The same chat: a signed commit on a test branch, pushed | "Verified" on GitHub, by `agent-rosie` | NOT RUN |
+| I4 | "What do you remember about agent-platform?" in a Claude chat in `/workspaces` | It knows the memory of the sessions in VS Code | NOT RUN |
+| I5 | An edit in a primary checkout | The worktree guard refuses it | NOT RUN |
+| I6 | A chat ends, and a chat asks something | One push each, and a tap opens this Paseo, not the trial's | NOT RUN |
+| I7 | The same in Codex: I2, I3 and I6 | As with Claude | NOT RUN |
+| I8 | The next restart of the pod while a chat works | The chat goes on by itself | NOT RUN |
+| I9 | Two weeks of use | No out-of-memory kill; the highest memory use is written down | NOT RUN |
+
+## H01 — Password
+
+- Status: planned. Owner: **owner**. Dependencies: the plan is approved.
+- Steps: in Bitwarden, in the project of the **cluster**, create `DEV_WORKSPACE_PASEO_PASSWORD` with a new, long, random password. Give the agent the secret's ID,
+  not its value.
+
+## T01 — Paseo in the dev-workspace pod
+
+- Status: planned. Grade: strong. Dependencies: H01.
+- Files: home-ops `cluster/apps/system/dev-workspace/values.yaml`, `templates/` (Service, HTTPRoute, NetworkPolicy), both documents.
+- Change:
+  - A container `paseo` as in the trial pod (`daemons` of `charts/workspace`): the same start command, settings, plugin and memory. Before it starts Paseo, it waits
+    until sshd answers and reads the session environment (D3). It names a missing token in its log, never a value.
+  - `PASEO_PASSWORD` and `NTFY_TOKEN` through `envRefs`; `NTFY_URL`, and `PASEO_LINK` with the new address.
+  - The address on the internal gateway, and a policy that lets only the gateway reach the port. SSH's policy stays as it is.
+  - The same image as the agent pods.
+  - `charts/workspace` does not change, so no other pod restarts.
+- Checks: `task lint:manifests -- dev-workspace`; the rendered diff shows only the above, and no change to a volume or claim; the start command, run
+  locally with a stand-in for `paseo` and a test file, passes on every variable and prints no value.
+- Done: PR open, green. It says that the merge ends every session in dev-workspace. All work there is pushed.
+
+## H02 — Merge, log in, test
+
+- Status: planned. Owner: **owner**. Dependencies: T01.
+- Steps: merge when nothing runs in dev-workspace. Open Paseo, log in with the password, run I1 to I7. The logins of Claude and Codex are on the volume already.
+- Done: I1 to I7 have a result.
+
+## T02 — Instructions
+
+- Status: planned. Grade: standard. Dependencies: H02.
+- Files: dotfiles `home/.chezmoitemplates/workspace-agents.md`, `docs/remote-workspace.md`; agent-platform `AGENTS.md` (its last rule), `docs/idea.md` (D1, in the
+  decisions table), `docs/README.md`.
+- Change: the pod has two ways in; Paseo is started by the pod and never by an agent; what a restart does to a chat in each of them.
+- Checks: `bash tests/ai/run.sh` in dotfiles.
+- Done: PRs open, green.
+
+## T03 — After two weeks: SSH, memory, results
+
+- Status: planned. Grade: standard. Dependencies: I8, I9, and the owner's answer to D2.
+- Files: home-ops `cluster/apps/system/dev-workspace/values.yaml` and its documents; this file.
+- Change: the memory of both containers by what was measured; SSH as decided.
+- Done: I1 to I9 have a result, and the plan's last PR closes it (`closed: <date>`).

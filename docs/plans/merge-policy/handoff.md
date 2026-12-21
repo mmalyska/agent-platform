@@ -27,7 +27,7 @@ Updated 2026-12-21, session 13. Replace outdated text here instead of adding to 
 | Who | Task | Notes |
 |---|---|---|
 | Owner | H03: H01 of home-ops `.plans/alerts-ntfy` first (user and tokens in the cluster's Bitwarden project), then the chat in the trial pod | T09 is in the pods, the triggers are saved |
-| Agent | A plan for interactive work in Paseo, asked for by the owner on 2026-12-21: Argo CD and Talos access, repositories, dotfiles, plugins, memory | See "Later, already decided" |
+| Owner | Decide on the [plan for interactive work in Paseo](../interactive-paseo/plan.md); its merge approves it, then H01 there | It keeps the pod dev-workspace (D1) |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -113,7 +113,8 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 ## Later, already decided
 
 - Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan: [stage-3/plan.md](stage-3/plan.md).
-- After stage 2, with a plan of its own: interactive work moves from dev-workspace to Paseo, and dev-workspace is removed. The fallback is the
+- After stage 2, with a [plan of its own](../interactive-paseo/plan.md): interactive work moves from dev-workspace to Paseo, and dev-workspace is removed (its D1 proposes to
+  keep the pod). The fallback is the
   local devcontainer on the owner's laptop. Before that: another way for SSH to the agent pods, and a check of its volumes for work that was
   never pushed.
 - **After the trials** (owner, 2026-12-21), with a plan of its own: "from trial to permanent". A guide to set the platform up from zero
