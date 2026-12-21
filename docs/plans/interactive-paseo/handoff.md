@@ -7,7 +7,7 @@ Updated 2026-12-21. Replace outdated text here instead of adding to it.
 - The [plan](plan.md) is approved (agent-platform #54, D1 to D8). H01 is done.
 - **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** Step 1 of "After the merge" passed at 19:49. H02 is complete: I1 to I7, I10 and I11 passed. **T02 is in review:** dotfiles #46 and this branch's PR (it carries the plan's state). After both merge: `chezmoi apply` in the workspace rewrites `/workspaces/AGENTS.md`; then two weeks of use (I9, until about 2027-01-04), T03 and T04.
 - Seen in I10: Paseo names a worktree's branch from the first prompt (not always `<type>/<slug>`), and archiving a workspace removes the folder but keeps the local branch. Both are in dotfiles #46.
-- Left over from the tests: six test workspaces (two of I10, four of I11) and their local branches. The owner archives the workspaces; then the agent deletes the branches (none is pushed).
+- The test workspaces of I10 and I11 are archived and their seven local branches deleted (2026-12-21). Archiving also leaves an empty folder per project in `/workspaces/.paseo-worktrees`; harmless.
 - This branch, `docs/interactive-paseo-state`, carries the state and is the PR of T02 on the agent-platform side. After it merges, T03 and T04 keep their state on a new branch `docs/interactive-paseo-<suffix>`.
 
 ## The first sync
