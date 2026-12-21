@@ -5,22 +5,19 @@ Updated 2026-12-21. Replace outdated text here instead of adding to it.
 ## Where it stands
 
 - The [plan](plan.md) is approved (agent-platform #54, D1 to D8). H01 is done.
-- **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** The pod came back with two ready containers and the daemon started, but the first sync failed: no HTTPRoute, and
-  `<secret:private-domain>` stands unreplaced in the Paseo container's variables. See "The first sync".
+- **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** Step 1 of "After the merge" passed at 19:49: next is H02, the owner's.
 - This branch, `docs/interactive-paseo-state`, carries the state and has no PR of its own. Its content goes into the PR of T02.
 
 ## The first sync
 
-- Cause: Argo CD's automated sync started at 19:45:19 from a copy of the app without the `cluster-secrets` plugin (`.status.operationState.operation.sync.source` has no `plugin`);
-  the merge changed the manifests and the plugin together, and the plugin arrived in the app's spec just after. Its retries (limit 5) use the same copy. The files on `main` are right.
-- Fix: a new sync from the current spec. Argo CD may start it by itself when the retries are used up. If not, the owner runs `argocd app terminate-op dev-workspace`, then
-  `argocd app sync dev-workspace --async`; this workspace may not sync its own app.
-- **The new sync changes the Paseo container's variables, so the pod restarts once more and every session in it ends.**
-- Fixed when `kubectl -n dev-workspace get httproute dev-workspace-paseo` shows the route with a real host name. Then go on below.
+The first automated sync (19:45:19) ran from a copy of the app without the `cluster-secrets` plugin, because the merge brought the plugin and the manifests together: the
+HTTPRoute was refused (`<secret:private-domain>` is not a host name) and the Paseo container got the placeholder in its variables. Argo CD started a new sync from the current
+spec by itself at 19:48:17, with the plugin; it succeeded and restarted the pod once more. Nobody had to step in. A later change that adds the plugin to an app together with
+`<secret:...>` tokens can do the same: expect one failed sync and a second restart.
 
 ## After the merge
 
-1. Agent, read-only: `kubectl -n argocd get application dev-workspace` is Synced and Healthy; the pod in the namespace `dev-workspace` has two ready containers;
+1. Done 2026-12-21 19:49 (Synced and Healthy on `fd5ef76`, 2/2 ready, "daemon started", route Accepted with a real host name, no placeholder left). Agent, read-only: `kubectl -n argocd get application dev-workspace` is Synced and Healthy; the pod in the namespace `dev-workspace` has two ready containers;
    `kubectl -n dev-workspace logs deploy/ws-dev-workspace -c paseo` shows "daemon started" without a missing token; the HTTPRoute is accepted.
 2. Owner, H02: open `paseo-dev` on the home network, log in, create the projects (D7) and profiles (D8), run I1 to I7, I10 and I11.
 3. Agent: results into [tasks.md](tasks.md), then T02 (dotfiles, `docs/README.md`), with this branch's content.
