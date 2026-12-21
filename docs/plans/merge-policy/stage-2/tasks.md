@@ -139,7 +139,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T10 — Results, and the plan for stage 3
 
-- Status: planned. Grade: strong. Dependencies: H03.
+- Status: in_progress: the plan for stage 3 is drafted (2026-12-21); its PR waits for S4. Grade: strong. Dependencies: H03.
 - Files: this file, `../handoff.md`, `../stage-3/plan.md`, `docs/handoff.md`.
 - Done: S1 to S8 have a result, and the plan for stage 3 is open as a PR: the gate script, triggers for real repositories, "would approve".
 

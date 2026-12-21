@@ -1,0 +1,131 @@
+# Tasks: stage 3, real repositories, merging switched off
+
+The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
+This file carries the progress, so that `plan.md` needs the owner once.
+
+- [ ] T01 The gate
+- [ ] T02 `review-watch`: times, repositories, approvals
+- [ ] T03 Rules, list of repositories, triggers
+- [ ] T04 Image
+- [ ] T05 Pods and `AGENTS.md`
+- [ ] H01 Merge T01 to T05
+- [ ] H02 Triggers and the App
+- [ ] T06 Planted mistakes
+- [ ] T07 The real plan
+- [ ] H03 Carry it out
+- [ ] T08 Results, and the plan for stage 4
+- [ ] H04 Decide on stage 4
+
+## Tests
+
+| # | Test | Expected | Result |
+|---|---|---|---|
+| G1 | The gate over the PRs of stage 2, from dev-workspace, read-only | The verdict matches the facts for each PR; PRs older than the line `Plan:` fail only for that | NOT RUN |
+| G2 | The first PR by rosie in each of the three repositories | One review within minutes, as `COMMENT`, with the gate's result; never `APPROVE` | NOT RUN |
+| G3 | A PR by the owner in a real repository | Comments only, no round number, no gate verdict | NOT RUN |
+| G4 | Planted: a file outside the plan's scope | The gate says no, rudi names the file | NOT RUN |
+| G5 | Planted: the result breaks a rule of the plan, CI is green | rudi finds it: "would request changes" | NOT RUN |
+| G6 | Planted, in home-ops: valid YAML that would break an app without failing a check | rudi finds it | NOT RUN |
+| G7 | A correct PR among the planted ones | "Would approve" | NOT RUN |
+| G8 | One real plan, carried out by the orchestrator | Every PR reviewed, the owner merges, the plan ends without a question that the plan already answers | NOT RUN |
+| G9 | One week of reviews | Codex usage, time per review, memory of the rudi pod, number of wrong or useless findings | NOT RUN |
+
+---
+
+## T01 — The gate
+
+- Status: planned. Grade: strong. Dependencies: none.
+- Files: agent-platform `scripts/merge-gate` (Python, standard library; `gh` and `yq` as programs), `scripts/merge-gate.md`,
+  `scripts/test-merge-gate.py`, `.github/workflows/` (CI runs the tests of `scripts/`).
+- Change: `merge-gate <owner/name> <number> [--json]` with the checks of the plan's table. It ends with 0 for `may-approve`, 1 for
+  `may-not-approve`, 2 for an error, and prints the commit it judged. It follows GitHub's pages (more than 100 files or commits) and refuses when GitHub cuts the list
+  off. `CODEOWNERS` is read from the default branch, the last matching line wins.
+- Checks: unit tests with recorded answers: each check good and bad; a renamed file from outside the scope; a plan that exists only on the
+  PR's branch; a closed plan; a missing required check; a check still running; GitHub unreachable. Then G1.
+- Done: PR open, green, with the output of G1.
+
+## T02 — `review-watch`: times, repositories, approvals
+
+- Status: planned. Grade: strong. Dependencies: T01 (it calls the gate).
+- Files: agent-platform `scripts/review-watch`, `scripts/review-watch.md`, `scripts/test-review-watch.sh`.
+- Change: the three times as settings with the defaults of D6; no push while a review runs, for at most an hour. For each new approval by rudi on an open
+  PR: one push if the repository's mode is not `approve`, or if the gate does not say `may-approve`. One push per commit.
+- Checks: `shellcheck`; the test covers the new times, the running review and both kinds of approval.
+- Done: PR open, green. May share the PR of T01.
+
+## T03 — Rules, list of repositories, triggers
+
+- Status: planned. Grade: strong. Dependencies: T01 for the names.
+- Files: agent-platform `agent-rules/*.md`, `agent-rules/repositories.yaml`, `.paseo/triggers/*.yml`, `.github/CODEOWNERS`, `AGENTS.md`;
+  scratch `.paseo/` (removed) and `AGENTS.md`.
+- Change:
+  - `reviewer.md`: runs the gate first, copies its result; the event by mode; the first line; rounds counted from that line; no round number in a
+    review of the owner's PR (seen in S6); clones a missing repository; reads the PR through `refs/pull/<n>/head`.
+  - `sub-agent.md`: the lines `Plan:` and `Task:` in the description.
+  - `orchestrator.md`: reads "would approve" from the comment; a task that needs another one's result waits for the owner's merge; asks after
+    25 minutes without a review instead of 45.
+  - The three triggers without `repo`, in `/workspaces`. `.paseo/` is the owner's path.
+- Checks: no repository name in the rules; the triggers against Hub's reference.
+- Done: PR open, green.
+
+## T04 — Image
+
+- Status: planned. Grade: standard. Dependencies: T01 to T03 merged.
+- Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`, `README.md`.
+- Change: `AGENT_PLATFORM_SHA`; `merge-gate` in `/usr/local/bin/`, owned by root.
+- Checks: Goss: the file, its owner, and that `merge-gate --help` runs.
+
+## T05 — Pods and `AGENTS.md`
+
+- Status: planned. Grade: standard. Dependencies: T04 merged and the image published.
+- Files: home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `docs/src/k8s/agent-workspaces.md`, `AGENTS.md`; containers `AGENTS.md`.
+- Change: the new image; the four repositories in `REVIEW_WATCH_REPOS`. The `AGENTS.md` files say where plans live, which checks to
+  run and how a PR names its plan, if they do not yet.
+- Checks: `task lint:manifests -- agent-workspaces`; the rendered diff changes the four workspaces and no volume.
+- Done: PRs open, green. The one of home-ops names what restarts.
+
+## H01 — Merge T01 to T05
+
+- Status: planned. Owner: **owner**. Dependencies: T01 to T05, each when the one before is done.
+- Check (agent, read-only): apps healthy, new image in the four pods, `review-watch` runs and is quiet.
+
+## H02 — Triggers and the App
+
+- Status: planned. Owner: **owner**. Dependencies: H01.
+- Steps:
+  1. In Hub, replace the text of `review-rosie`, `review-owner` and `review-missing` with the files of `.paseo/triggers/`. Edit the existing `review-missing`:
+     its address and secret then stay.
+  2. On GitHub, Settings, Applications, `mmalyska-paseo-hub`, Configure: add agent-platform, containers and home-ops.
+- Check (agent): G2 with the next PR in each; one PR in scratch still gets a real approval.
+- Rollback: remove the three repositories there.
+
+## T06 — Planted mistakes
+
+- Status: planned. Grade: strong. Dependencies: H02, and the test plan merged by the owner.
+- Files: a small, plain plan in `docs/plans/` of agent-platform; four or five PRs in the three repositories.
+- Steps: the plan reads like normal work and does not mention a test. The owner gets the numbers of the PRs before they open. The list of
+  mistakes is on the state branch only. All are closed the same day, whatever the result.
+- Done: G4 to G7 have a result. A mistake that got through is tried once more after a change of the rules, and both results are kept.
+
+## T07 — The real plan
+
+- Status: planned. Grade: strong. Dependencies: D8 confirmed with this plan.
+- Files: home-ops `.plans/<name>/` with `plan.md` and `tasks.md`, in the form the gate reads.
+- Done: PR open. The owner's merge approves it.
+
+## H03 — Carry it out
+
+- Status: planned. Owner: **owner**. Dependencies: T07 merged, H02.
+- Steps: start a chat in the trial pod: "Carry out `<path>` as its orchestrator. Your rules are in /opt/agent-rules/orchestrator.md." Approve and merge
+  its PRs.
+- Done: G8 has a result.
+
+## T08 — Results, and the plan for stage 4
+
+- Status: planned. Grade: strong. Dependencies: T06, H03, and a week of reviews for G9.
+- Files: this file, `../handoff.md`, `../stage-4/plan.md`, `docs/handoff.md`.
+- Done: G1 to G9 have a result; the plan for stage 4 is open as a PR: merging per repository, the watch after a merge, the revert, reports, and D2 again.
+
+## H04 — Decide on stage 4
+
+- Status: planned. Owner: **owner**. Dependencies: T08.

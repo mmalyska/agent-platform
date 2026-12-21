@@ -40,7 +40,7 @@ have results in stage-2/tasks.md.
 | Owner | Turn `review-missing` on again in Hub, and say whether the push "rudi: no review of mmalyska/agent-platform-scratch#23" arrived on 2026-12-21 at 00:01 UTC | It is still off since S8. ntfy accepted one push |
 | Owner | Confirm S5: the attribution setting was removed in the **trial pod** before the chat | |
 | Owner | **S4**: in the rudi pod `paseo hub permissions revoke hub.execute`, 15 minutes, then `grant` | Expected: one push within 10 minutes, one when it is back |
-| Agent | **T10**: results, and the plan for stage 3 | Also: the owner asked whether `review-watch`'s times (10/25/40 minutes) could be shorter, as settings; reviews took under a minute. And whether Alertmanager should carry these alerts (first move alerts from Discord to ntfy) |
+| Agent | **T10**: after S4, record it, mark H03 and T10, take "Draft until" out of the status of [stage-3/plan.md](stage-3/plan.md), update `docs/handoff.md`, open the PR from this branch | The plan for stage 3 is written (2026-12-21, D1–D8). It answers the owner's two questions: shorter times (D6), Alertmanager (D7, D8) |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -128,7 +128,7 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Later, already decided
 
-- Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan is T10 of stage 2.
+- Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan: [stage-3/plan.md](stage-3/plan.md), not approved yet.
 - After stage 2, with a plan of its own: interactive work moves from dev-workspace to Paseo, and dev-workspace is removed. The fallback is the
   local devcontainer on the owner's laptop. Before that: another way for SSH to the agent pods, and a check of its volumes for work that was
   never pushed.
