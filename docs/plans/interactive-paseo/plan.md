@@ -55,7 +55,7 @@ Paseo is one container. Everything else is six things to copy, and to keep equal
 ## Decisions
 
 - **D1. Paseo comes to dev-workspace, not dev-workspace to the trial pod.** Recommended. This changes a decision of 2026-12-18 (`idea.md`), which removes
-  dev-workspace after the move. The pod and its volumes stay; what goes, later, is SSH as the way to work. Reasons:
+  dev-workspace after the move; `idea.md` and `AGENTS.md` change with the PR of this plan. The pod and its volumes stay; what goes, later, is SSH as the way to work. Reasons:
   - Nothing is copied and nothing can be forgotten. The rollback is one revert.
   - It fits "one pod per credential set": the orchestrators in the trial pod work without the owner watching, and do not need a token that can sync Argo CD.
   - In the trial pod, Talos access would need its namespace on Talos' list. Whatever may create Talos service accounts there could then ask for
@@ -77,7 +77,7 @@ Paseo is one container. Everything else is six things to copy, and to keep equal
 ## Order
 
 ```text
-H01 (password) ─> T01 (home-ops) ─> H02 (merge, log in, tests) ─> T02 (instructions) ─> two weeks ─> T03 (SSH, memory, results)
+H01 (password) ─> T01 (home-ops) ─> H02 (merge, log in, tests) ─> T02 (instructions) ─> two weeks ─> T03 (SSH, memory) ─> T04 (results)
 ```
 
 ## Risks

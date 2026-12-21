@@ -124,15 +124,15 @@ has moved to Paseo (2026-12-18). Everything in the cluster is a pod on the exist
 | Part | What it does | GitHub account | State on 2026-12-18 |
 |---|---|---|---|
 | Laptop devcontainer | The owner's own PRs; the fallback when Paseo is down | `mmalyska` | Exists |
-| rosie pod | The owner's chats, the orchestrator of a plan and its sub-agents | `agent-rosie` | Exists as the trial pod |
+| rosie pod | The orchestrator of a plan and its sub-agents; the owner's chats until dev-workspace has Paseo | `agent-rosie` | Exists as the trial pod |
 | rudi pod | Reviews PRs; merges Renovate PRs | `rudi-the-brain` | Planned |
 | Paseo Hub | Turns GitHub events into reviews by rudi | A GitHub App of its own | Planned |
 | ntfy | Pushes to the phone | None | Exists |
-| dev-workspace | Interactive sessions until they move to Paseo | `agent-rosie` (planned; today `mmalyska`) | Removed after the move |
+| dev-workspace | The owner's interactive sessions: over SSH, and in a Paseo of its own ([plan](plans/interactive-paseo/plan.md)) | `agent-rosie` | Exists; its Paseo is planned (2026-12-21) |
 | Hermes and its two workspaces | Renovate until rudi takes over | Both agent accounts | Removed at the end |
 
-- **Interactive work:** the owner connects Paseo on the laptop or phone to the daemon in the rosie pod. Chats go on when the
-  laptop is closed. Agents there act as rosie. Whether chats and plans share one pod for good is still open.
+- **Interactive work:** the owner connects Paseo on the laptop or phone to the daemon in dev-workspace (planned; until then in the
+  rosie pod). Chats go on when the laptop is closed. Agents there act as rosie. Chats and plans do not share a pod (2026-12-21).
 - **From the internet,** only GitHub reaches Hub, on one webhook path. Hub's web UI and both daemons stay on the home network.
 - **Hub and rudi are connected, Hub and rosie are not.** The rudi pod opens the connection, and Hub starts reviews through
   it. rosie and rudi work together only through PRs.
@@ -199,6 +199,7 @@ Not part of the platform:
 | 2026-12-19 | **Reviews always run on Codex,** on a strong model, whoever wrote the change (replaces "the provider that did not write the change" in the row on models of 2026-12-18). Most work is done by Claude, so most changes are still checked by the other provider, and Hub needs no labels to choose one. |
 | 2026-12-19 | **Paseo Hub stays.** It starts `rudi-the-brain` for every review. Its embedded database is enough for now. Before real repositories are connected, the gaps of the trial are closed ([results](research/hub-trial.md)). |
 | 2026-12-18 | The owner's interactive sessions move from dev-workspace to Paseo at some point, after the paths stage of the merge policy and with a plan of its own. dev-workspace is then removed. The way in when Paseo is down is the local devcontainer on the owner's laptop, which uses the same image. |
+| 2026-12-21 | **Interactive work moves to Paseo inside dev-workspace:** the pod and its volumes stay and get a Paseo container. This replaces the removal of dev-workspace in the row above. Whether SSH stays as a way to work is decided after two weeks of use. See the [plan](plans/interactive-paseo/plan.md). |
 
 ## Private repositories
 

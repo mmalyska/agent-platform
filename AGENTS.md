@@ -40,5 +40,6 @@ idea, research, specs and plans, and later the platform's own code (for example 
 - The owner's paths (`.github/CODEOWNERS`): `.github/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `docs/idea.md`, `agent-rules/`,
   `scripts/`, `.paseo/`, `plugins/` and every `plan.md` and `spec.md` under `docs/plans/`. Only the owner's approval counts there.
 - The repository is public: never commit secrets, private hostnames, private repository names or Bitwarden IDs.
-- Do not install or run Paseo or other agent servers in dev-workspace (3 GiB memory limit); trials belong in the trial
-  pod and are the owner's steps.
+- Do not install or start Paseo or other agent servers yourself in dev-workspace (3 GiB memory limit); trials belong in the
+  trial pod and are the owner's steps. The only exception is the container with its own memory that home-ops adds to the pod
+  (`docs/plans/interactive-paseo/`).

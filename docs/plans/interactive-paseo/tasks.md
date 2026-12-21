@@ -6,7 +6,8 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 - [ ] T01 Paseo in the dev-workspace pod
 - [ ] H02 Merge, log in, test
 - [ ] T02 Instructions
-- [ ] T03 After two weeks: SSH, memory, results
+- [ ] T03 After two weeks: SSH and memory
+- [ ] T04 Results
 
 ## Tests
 
@@ -19,7 +20,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 | I5 | An edit in a primary checkout | The worktree guard refuses it | NOT RUN |
 | I6 | A chat ends, and a chat asks something | One push each, and a tap opens this Paseo, not the trial's | NOT RUN |
 | I7 | The same in Codex: I2, I3 and I6 | As with Claude | NOT RUN |
-| I8 | The next restart of the pod while a chat works | The chat goes on by itself | NOT RUN |
+| I8 | The restart by T03, while a disposable chat works and all other work is pushed | The chat goes on by itself | NOT RUN |
 | I9 | Two weeks of use | No out-of-memory kill; the highest memory use is written down | NOT RUN |
 
 ## H01 — Password
@@ -52,15 +53,23 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 ## T02 — Instructions
 
 - Status: planned. Grade: standard. Dependencies: H02.
-- Files: dotfiles `home/.chezmoitemplates/workspace-agents.md`, `docs/remote-workspace.md`; agent-platform `AGENTS.md` (its last rule), `docs/idea.md` (D1, in the
-  decisions table), `docs/README.md`.
+- Files: dotfiles `home/.chezmoitemplates/workspace-agents.md`, `docs/remote-workspace.md`; agent-platform `docs/README.md`. (`AGENTS.md` and
+  `docs/idea.md` changed with the PR of the plan, because T01 needs them.)
 - Change: the pod has two ways in; Paseo is started by the pod and never by an agent; what a restart does to a chat in each of them.
 - Checks: `bash tests/ai/run.sh` in dotfiles.
 - Done: PRs open, green.
 
-## T03 — After two weeks: SSH, memory, results
+## T03 — After two weeks: SSH and memory
 
-- Status: planned. Grade: standard. Dependencies: I8, I9, and the owner's answer to D2.
-- Files: home-ops `cluster/apps/system/dev-workspace/values.yaml` and its documents; this file.
-- Change: the memory of both containers by what was measured; SSH as decided.
-- Done: I1 to I9 have a result, and the plan's last PR closes it (`closed: <date>`).
+- Status: planned. Grade: standard. Dependencies: I9, and the owner's answer to D2.
+- Files: home-ops `cluster/apps/system/dev-workspace/values.yaml` and its documents.
+- Change: the memory of both containers by what was measured; SSH as decided. The merge restarts the pod. If nothing has to change, the owner restarts the pod
+  instead, for I8.
+- Done: merged by the owner while a disposable chat works. I8 has a result.
+
+## T04 — Results
+
+- Status: planned. Grade: standard. Dependencies: T03.
+- Files: agent-platform `docs/plans/interactive-paseo/plan.md` (`closed: <date>` in its scope block) and `tasks.md`, `docs/idea.md` (the state of dev-workspace, and
+  the decision about SSH), `docs/README.md`.
+- Done: I1 to I9 have a result, PR open.
