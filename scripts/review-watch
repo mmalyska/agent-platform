@@ -223,4 +223,6 @@ mkdir -p "$(dirname "$state_file")"
 jq -e 'type == "object"' "$state_file" >/dev/null 2>&1 || echo '{}' >"$state_file"
 if [ "${1:-}" = --once ]; then round; exit 0; fi
 log "watching $REVIEW_WATCH_REPOS every ${interval}s"
+# The daemon starts together with this script. A miss from before the restart must not turn the first round into a push.
+set_state 'if .daemon then .daemon.misses = 0 else . end'
 while true; do round; sleep "$interval"; done

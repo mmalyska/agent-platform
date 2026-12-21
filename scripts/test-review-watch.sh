@@ -87,6 +87,13 @@ reset; echo '[{"state":"revoked"}]' >"$fake/status"; at 0; echo "$connected" >"$
 echo '[{"state":"revoked"}]' >"$fake/status"; at 600
 expect "a miss between good rounds: no push" "^ntfy" 0
 
+# The loop starts with a miss left over from before a restart, and the daemon is not up yet.
+reset; echo FAIL >"$fake/status"; echo '{"daemon": {"misses": 1, "alerted": false}}' >"$tmp/home/state.json"
+timeout 2 env -i PATH="$tmp/bin:$PATH" HOME="$tmp/home" FAKE="$fake" REVIEW_WATCH_STATE="$tmp/home/state.json" REVIEW_WATCH_REPOS=o/a \
+  REVIEW_WEBHOOK_URL=http://hub.internal/x NTFY_URL=http://ntfy.example.org/t NTFY_TOKEN=t "$here/review-watch" 2>>"$fake/log"
+expect "restart with an old miss: no push in the first round" "^ntfy" 0
+if [ "$(jq .daemon.misses "$tmp/home/state.json")" = 1 ]; then echo "PASS restart: the miss counts from one again"; else echo "FAIL misses"; failed=1; fi
+
 # --- Missing reviews, with the times 10, 15 and 40 minutes ---
 reset; prs "$(pr o/a#1 aaa1111 agent-rosie aaa1111)" "$(pr o/b#2 bbb2222 mmalyska bbb2222)"
 at 0; at 700; at 1600; at 2500

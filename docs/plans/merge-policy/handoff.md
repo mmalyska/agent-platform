@@ -9,7 +9,7 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
 - **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
   result. One gap: S6 was tried only for a PR of the owner.
-- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T03 are in review.
+- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T05 and H01 are complete, H02 is in progress.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -17,16 +17,17 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
 | Paseo Hub 0.12.0, interface on the home network, `POST /webhook` public for GitHub only | home-ops `cluster/apps/ai/paseo-hub`, docs `docs/src/k8s/paseo-hub.md` and `paseo-hub-webhook.md` |
 | The rudi pod `mmalyska-agent-rudi`, daemon `agent-rudi` in Hub, logged in to Codex | home-ops `cluster/apps/ai/agent-workspaces` |
 | The trial pod `mmalyska-agent-trial`: rosie, the orchestrator's chats | The same |
-| Three triggers, `review-rosie`, `review-owner` and `review-missing`, for the scratch repository only | `mmalyska/agent-platform-scratch`, `.paseo/triggers/`. The owner pastes them into Hub |
+| Three triggers, `review-rosie`, `review-owner` and `review-missing`, for all connected repositories | `.paseo/triggers/` here. The owner pastes them into Hub |
 
-**Nothing but the scratch repository is connected to Hub,** and no agent merges anything. Both belong to later stages.
+**Connected to Hub since 2026-12-21:** the scratch repository, agent-platform, containers and home-ops. In the last three rudi only comments
+(`agent-rules/repositories.yaml`). No agent merges anything.
 
 ## Next
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Merge the PR with T01 to T03 of stage 3 | Nothing deploys. The triggers in Hub stay as they are until H02 |
-| Agent | T04 (image), then T05 (pods, `AGENTS.md`), and the PR in the scratch repository that removes its triggers | T05 restarts four pods |
+| Owner | H02: see that all three triggers in Hub have the new text (`cwd: /workspaces`, no `repo`) | Hub refuses to save a trigger while the rudi pod is down |
+| Agent | G2 with the first PR by rosie in each repository. Then T06 (planted mistakes) and T07 (the plan for moving alerts to ntfy) | The fix of `review-watch` waits for the next image |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
