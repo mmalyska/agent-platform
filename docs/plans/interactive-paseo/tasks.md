@@ -2,7 +2,7 @@
 
 The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
 
-- [ ] H01 Password
+- [x] H01 Password
 - [ ] T01 Paseo in the dev-workspace pod
 - [ ] H02 Merge, log in, test
 - [ ] T02 Instructions
@@ -27,13 +27,13 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 
 ## H01 — Password
 
-- Status: planned. Owner: **owner**. Dependencies: the plan is approved.
+- Status: complete 2026-12-21. Owner: **owner**. Dependencies: the plan is approved.
 - Steps: in Bitwarden, in the project of the **cluster**, create `DEV_WORKSPACE_PASEO_PASSWORD` with a new, long, random password. Give the agent the secret's ID,
   not its value.
 
 ## T01 — Paseo in the dev-workspace pod
 
-- Status: planned. Grade: strong. Dependencies: H01.
+- Status: review: home-ops #6849. Grade: strong. Dependencies: H01.
 - Files: home-ops `cluster/apps/system/dev-workspace/values.yaml`, `templates/` (Service, HTTPRoute, NetworkPolicy), both documents.
 - Change:
   - A container `paseo` as in the trial pod (`daemons` of `charts/workspace`): the same start command, settings, plugin and memory. Before it starts Paseo, it waits
