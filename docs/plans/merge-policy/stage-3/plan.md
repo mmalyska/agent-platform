@@ -151,8 +151,9 @@ Merging this plan accepts the recommended option of each. To change one, comment
 
 ```text
 T01 (gate) ─┐
-T02 (watch) ┼─> T04 (image) ─> T05 (pods) ─> H01 ─> H02 ─> T06 (planted mistakes) ─┐
-T03 (rules) ┘                                        └────> T07 (real plan) ─> H03 ─┴─> T08 ─> H04
+T02 (watch) ┼─> T04 (image) ─> T05 (pods) ─> H01 ─> H02 ─┬─> T06 (planted mistakes) ─────────────────┐
+T03 (rules) ┘                                            ├─> T07 (real plan) ─────────┐              ├─> T08 ─> H04
+                                                         └─> T09 (cluster access) ────┴─> H03 ───────┘
 ```
 
 ## Quality gates
