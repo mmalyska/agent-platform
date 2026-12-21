@@ -12,7 +12,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] H02 Triggers and the App
 - [ ] T06 Planted mistakes
 - [x] T07 The real plan
-- [ ] T09 Fewer pushes, and cluster access for the trial pod
+- [x] T09 Fewer pushes, and cluster access for the trial pod
 - [ ] H03 Carry it out
 - [ ] T08 Results, and the plan for stage 4
 - [ ] H04 Decide on stage 4
@@ -116,7 +116,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T09 — Fewer pushes, and cluster access for the trial pod
 
-- Status: in_progress. Added 2026-12-21 after two observations by the owner (plan, D9). Grade: strong. Dependencies: H02.
+- Status: complete 2026-12-21. Added the same day after two observations by the owner (plan, D9). Grade: strong. Dependencies: H02.
 - Files: agent-platform `scripts/agent-ntfy`, its test and `hooks.md`, `.paseo/triggers/*.yml`, `agent-rules/*.md`; containers
   `apps/dev-workstation/Dockerfile`, its `README.md` and `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `docs/src/k8s/agent-workspaces.md`.
 - Change:
@@ -130,8 +130,8 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - Checks: `task lint:manifests -- agent-workspaces`, the rendered diff; after the merge a review without a push, a chat of the owner with one, and
   `kubectl get nodes` in the trial pod.
 - Results 2026-12-21: lint and rendered diff PASS; the four pods run the new image, the app is Synced and Healthy; the owner saved the triggers.
-  `kubectl get nodes` in the trial pod PASS, and the push at the end of that chat arrived (both seen by the owner). The review without a push: tried
-  with the pull request that adds this text.
+  `kubectl get nodes` in the trial pod PASS, and the push at the end of that chat arrived (both seen by the owner). The review without a push:
+  PASS with agent-platform #54, reviewed 14:22:36 UTC; ntfy's count of messages stayed at 238.
 
 ## H03 — Carry it out
 
