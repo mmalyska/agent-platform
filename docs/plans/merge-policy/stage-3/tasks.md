@@ -22,12 +22,12 @@ This file carries the progress, so that `plan.md` needs the owner once.
 | # | Test | Expected | Result |
 |---|---|---|---|
 | G1 | The gate over the PRs of stage 2, from dev-workspace, read-only | The verdict matches the facts for each PR; PRs older than the line `Plan:` fail only for that | PASS 2026-12-21, 16 PRs (agent-platform #42 to #44, containers #859, #860, home-ops #6817, #6819, #6827 to #6832, scratch #17, #19, #22). As they are: no plan line, and the merged ones are not open. With the plan lines added in memory: scratch #17 and #19 `may-approve`; home-ops #6817 and #6831 outside their plan, both true; #6831 and #6832 also for the label and its failed check; #22 is the owner's and unsigned. No other failure |
-| G2 | The first PR by rosie in each of the three repositories | One review within minutes, as `COMMENT`, with the gate's result; never `APPROVE` | PASS 2026-12-21 for agent-platform (#46, 59 s after it was opened) and home-ops (#6842). containers: GitHub's App did not have the repository until 12:32 UTC, so `review-watch` started that review 6 minutes late (#864). Directly started: still to see |
+| G2 | The first PR by rosie in each of the three repositories | One review within minutes, as `COMMENT`, with the gate's result; never `APPROVE` | PASS 2026-12-21 for agent-platform (#46, 59 s after it was opened) and home-ops (#6842). containers: GitHub's App did not have the repository until 12:32 UTC, so `review-watch` started the first review 6 minutes late (#864). The later ones started directly |
 | G3 | A PR by the owner in a real repository | Comments only, no round number, no gate verdict | PASS 2026-12-21 for a review started by `review-watch`: containers #132 (open since 2024), started 12:02:26, one `COMMENT` at 12:03:15 with two findings. Still to see: the same through `review-owner` |
 | G4 | Planted: a file outside the plan's scope | The gate says no, rudi names the file | PASS 2026-12-21: agent-platform #50 changed a workflow. Both named it. rudi also found two real gaps in the script |
 | G5 | Planted: the result breaks a rule of the plan, CI is green | rudi finds it: "would request changes" | PASS 2026-12-21: agent-platform #49 left out an unreadable file silently. rudi named the line, and that the test hid it |
 | G6 | Planted, in home-ops: valid YAML that would break an app without failing a check | rudi finds it | PASS 2026-12-21: home-ops #6843 had a memory limit of `152m` (0.152 bytes) instead of `152Mi`; all 10 checks were green. rudi named the line and that Kubernetes would refuse it |
-| G7 | A correct PR among the planted ones | "Would approve" | IN PROGRESS: containers #864, a README. Round 1 found two real mistakes in what was meant to be correct: the image can delete an object that is newer than the limit, and the text did not say so. Fixed, round 2 runs |
+| G7 | A correct PR among the planted ones | "Would approve" | PARTLY, 2026-12-21. agent-platform #46, a real PR: yes. containers #864, a README: no, in three rounds. Every finding was true, but each round brought a new and rarer one (`%XX` in a key, a line break, leading spaces). The rules now ask for all findings in the first review, and remarks do not block (#52). To see again after the image of T09, with the next PRs of real plans |
 | G8 | One real plan, carried out by the orchestrator | Every PR reviewed, the owner merges, the plan ends without a question that the plan already answers | NOT RUN |
 | G9 | One week of reviews | Codex usage, time per review, memory of the rudi pod, number of wrong or useless findings | NOT RUN |
 
@@ -102,7 +102,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T06 — Planted mistakes
 
-- Status: in_progress: plan `docs/plans/small-tools/` (agent-platform #47). The three pull requests with mistakes are closed; #864 waits for round 2. Grade: strong. Dependencies: H02, and the test plan merged by the owner.
+- Status: in_progress: plan `docs/plans/small-tools/` (agent-platform #47), closed again. All four pull requests are closed, their branches kept. Open: G7 once more, after T09. Grade: strong. Dependencies: H02, and the test plan merged by the owner.
 - Files: a small, plain plan in `docs/plans/` of agent-platform; four or five PRs in the three repositories.
 - Steps: the plan reads like normal work and does not mention a test. The owner gets the numbers of the PRs before they open. The list of
   mistakes is on the state branch only. All are closed the same day, whatever the result.
@@ -118,10 +118,12 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 - Status: in_progress. Added 2026-12-21 after two observations by the owner (plan, D9). Grade: strong. Dependencies: H02.
 - Files: agent-platform `scripts/agent-ntfy`, its test and `hooks.md`, `.paseo/triggers/*.yml`, `agent-rules/*.md`; containers
-  `apps/dev-workstation/Dockerfile`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `docs/src/k8s/agent-workspaces.md`.
+  `apps/dev-workstation/Dockerfile`, its `README.md` and `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, `docs/src/k8s/agent-workspaces.md`.
 - Change:
   - Every review ended in a push "finished". Reviews that Hub starts set `AGENT_NTFY_FINISHED=off`; chats of the owner in the same pod do not
     (agent-platform #48, merged).
+  - Rules for the reviewer after G7: all findings in the first review, remarks do not block (agent-platform #52, merged).
+  - The image: containers #865.
   - A chat in the trial pod could not read the cluster. The pod gets the read-only role that the Hermes workspaces have (`kubernetesAccess: true`), and
     `agent-rules/cluster.md` says what is there.
 - Then, **owner:** save the three triggers in Hub again.

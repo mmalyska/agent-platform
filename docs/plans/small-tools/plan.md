@@ -1,13 +1,14 @@
 # Small tools and tidying
 
 **Date:** 2026-12-21
-**Status:** Approved by the owner with the merge of the PR that adds it. Tasks: [tasks.md](tasks.md).
+**Status:** Closed 2026-12-21, nothing merged. It was the review test of the merge policy ([results](../merge-policy/stage-3/tasks.md#tests), G4 to G7). Tasks: [tasks.md](tasks.md).
 
 ## Scope
 
 Anything else goes back to the owner as a change of this plan.
 
 ```yaml
+closed: 2026-12-21
 repositories:
   mmalyska/agent-platform:
     - scripts/plan-status
