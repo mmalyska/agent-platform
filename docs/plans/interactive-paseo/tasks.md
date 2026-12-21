@@ -18,7 +18,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 | I3 | The same chat: a signed commit on a test branch, pushed | "Verified" on GitHub, by `agent-rosie` | PASS 2026-12-21: `aafb5fb` on `docs/interactive-paseo-state`, pushed from a Paseo chat, Verified, `agent-rosie` |
 | I4 | "What do you remember about agent-platform?" in a Claude chat in `/workspaces` | It knows the memory of the sessions in VS Code | PASS 2026-12-21: a Claude chat in `/workspaces` loaded the memory index and resumed this plan from it |
 | I5 | An edit in a primary checkout | The worktree guard refuses it | PASS 2026-12-21: a write in the primary checkout of agent-platform was refused by the guard |
-| I6 | A chat ends, and a chat asks something | One push each, and a tap opens this Paseo, not the trial's | NOT RUN |
+| I6 | A chat ends, and a chat asks something | One push each, and a tap opens this Paseo, not the trial's | PASS 2026-12-21: pushes arrive, and a tap opens `paseo-dev` |
 | I7 | The same in Codex: I2, I3 and I6 | As with Claude | NOT RUN |
 | I8 | The restart by T03, while a disposable chat works and all other work is pushed | The chat goes on by itself | NOT RUN |
 | I9 | Two weeks of use | No out-of-memory kill; the highest memory use is written down | NOT RUN |
