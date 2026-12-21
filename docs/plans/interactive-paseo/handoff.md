@@ -5,7 +5,7 @@ Updated 2026-12-21. Replace outdated text here instead of adding to it.
 ## Where it stands
 
 - The [plan](plan.md) is approved (agent-platform #54, D1 to D8). H01 is done.
-- **T01 is home-ops #6849.** Its merge restarts dev-workspace and ends every session there. If it is merged, go on with "After the merge".
+- **T01 is home-ops #6849**, green and reviewed ("Would approve"). Its merge restarts dev-workspace and ends every session there. If it is merged, go on with "After the merge".
 - This branch, `docs/interactive-paseo-state`, carries the state and has no PR of its own. Its content goes into the PR of T02.
 
 ## After the merge
@@ -28,6 +28,6 @@ If the pod does not come back: `kubectl -n dev-workspace describe pod` from the 
 
 ## Open elsewhere
 
-- Merge policy, stage 3: H03 (the alerts plan of home-ops, `.plans/alerts-ntfy`, carried out in the trial pod; the owner's H01 there comes first), then T08. G7 to be seen again with the next PR of
-  a plan. [Its handoff](../merge-policy/handoff.md).
+- Merge policy, stage 3: H03 (the alerts plan of home-ops, `.plans/alerts-ntfy`, carried out in the trial pod; the owner's H01 there comes first), then T08. G7 has passed with #6849 (recorded on this
+  branch). [Its handoff](../merge-policy/handoff.md).
 - s3-bucket-cleaner: containers #866 is merged. home-ops has to take the digest `sha256:af74f7de…` (Renovate, #6805). The nightly run then logs "objects found".
