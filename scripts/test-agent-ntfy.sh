@@ -21,6 +21,8 @@ check "no target" 0 claude "$(stop "done")"
 check "finished turn" 1 codex "$(stop 'Done: 3 files changed.')" "${on[@]}"
 check "empty reply" 1 claude "$(stop '')" "${on[@]}"
 check "permission prompt" 1 codex '{"hook_event_name":"PermissionRequest","cwd":"/tmp","tool_name":"shell"}' "${on[@]}"
+check "finished turn, switched off" 0 codex "$(stop 'Done.')" "${on[@]}" AGENT_NTFY_FINISHED=off
+check "permission prompt, finished turns off" 1 codex '{"hook_event_name":"PermissionRequest","cwd":"/tmp","tool_name":"shell"}' "${on[@]}" AGENT_NTFY_FINISHED=off
 check "workspace name" 0 claude "$(stop '{"title":"Fix login","branch":"fix/login"}')" "${on[@]}"
 check "workspace name in a fence" 0 claude "$(stop $'```json\n{"title": "Fix login",\n "branch": "fix/login"}\n```')" "${on[@]}"
 check "commit message" 0 codex "$(stop '{"message":"Fix the login"}')" "${on[@]}"

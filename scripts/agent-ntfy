@@ -7,6 +7,7 @@
 #   NTFY_URL    topic URL, e.g. https://ntfy.example.org/agents (required)
 #   NTFY_TOKEN  access token with write access to the topic (required)
 #   PASEO_LINK  URL opened when the push is tapped (optional)
+#   AGENT_NTFY_FINISHED  `off`: no push for a finished turn, only when the agent needs someone (optional)
 # The image installs the hooks in every workspace. One without NTFY_URL and NTFY_TOKEN wants no pushes: exit at once.
 set -u
 [ -n "${NTFY_URL:-}${NTFY_TOKEN:-}" ] || exit 0
@@ -17,6 +18,8 @@ if [ -z "${NTFY_URL:-}" ] || [ -z "${NTFY_TOKEN:-}" ]; then echo "$(date -Is) no
 j() { jq -r "$1 // empty" <<<"$in"; }
 ev=$(j .hook_event_name); type=$(j .notification_type); cwd=$(j .cwd); mode=$(j .permission_mode)
 [ "$(j .stop_hook_active)" = "true" ] && exit 0
+# Set by Hub's triggers: a review ends with a finished turn, and nobody has to act on that.
+[ "$ev" = Stop ] && [ "${AGENT_NTFY_FINISHED:-on}" = off ] && exit 0
 # Codex raises PermissionRequest also in Auto-review, where a reviewer model decides and the user is never asked.
 # The hook input does not say who reviews; the session transcript does ("approvals_reviewer": "user" or "auto_review").
 if [ "$ev" = PermissionRequest ]; then
