@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""merge-gate: may rudi-the-brain approve this pull request? A script, no model. See merge-gate.md.
+
+Usage: merge-gate <owner/name> <number> [--json]
+Exit:  0 may-approve, 1 may-not-approve, 2 error (counts as no)
+
+Needs `gh`, logged in, and `yq`. Reads only. Its list of repositories, the plan and CODEOWNERS come from the default
+branches on GitHub, never from the pull request's branch.
+"""
+import argparse
+import base64
+import json
+import re
+import subprocess
+import sys
+from urllib.parse import quote
+
+OWNER = "mmalyska"
+AUTHOR = "agent-rosie"
+LIST_REPO = "mmalyska/agent-platform"
+LIST_PATH = "agent-rules/repositories.yaml"
+MODES = ("off", "report", "approve")
+GOOD = ("success", "skipped", "neutral")
+AI = r"(?:claude|anthropic|codex|openai|chatgpt|copilot|cursor|gemini)"
+ATTRIBUTION = re.compile(
+    rf"^\s*co-authored-by:.*\b{AI}\b|generated (?:with|by) \W*{AI}\b|https://claude\.ai/code/|^\s*claude-session:",
+    re.I | re.M)
+
+
+class GateError(Exception):
+    """The gate cannot tell. Counts as no."""
+
+
+def run(args, data=None):
+    try:
+        p = subprocess.run(args, input=data, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise GateError(f"{args[0]}: {e}") from e
+    return p.returncode, p.stdout, p.stderr
+
+
+def gh(path, missing_ok=False):
+    code, out, err = run(["gh", "api", path])
+    if code != 0:
+        if missing_ok and "HTTP 404" in err:
+            return None
+        raise GateError(f"GitHub, {path}: {err.strip()[:200]}")
+    try:
+        return json.loads(out)
+    except ValueError as e:
+        raise GateError(f"GitHub, {path}: no JSON") from e
+
+
+def pages(path, key=None):
+    """All entries of a list that GitHub gives in pages of 100."""
+    found, page = [], 1
+    while True:
+        got = gh(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
+        got = got[key] if key else got
+        found += got
+        if len(got) < 100:
+            return found
+        page += 1
+
+
+def read_file(repo, path, ref):
+    got = gh(f"repos/{repo}/contents/{quote(path)}?ref={quote(ref, safe='')}", missing_ok=True)
+    if got is None:
+        return None
+    if not isinstance(got, dict) or got.get("encoding") != "base64":
+        raise GateError(f"{repo}:{path} is not a readable file")
+    return base64.b64decode(got["content"]).decode()
+
+
+def read_yaml(text, what):
+    code, out, err = run(["yq", "-o=json", "."], text)
+    if code != 0:
+        raise GateError(f"{what} is not valid YAML: {err.strip()[:200]}")
+    got = json.loads(out)
+    if not isinstance(got, dict):
+        raise GateError(f"{what} is not a YAML map")
+    return got
+
+
+def glob(pattern):
+    """`*` stays inside one folder, `**` crosses folders."""
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            out, i = out + "[^/]", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return out
+
+
+def owners_of(codeowners, path):
+    """The owners of a path. In CODEOWNERS the last matching line wins."""
+    owners = []
+    for line in codeowners.splitlines():
+        words = line.split("#")[0].split()
+        if not words:
+            continue
+        pattern = words[0]
+        anchored = "/" in pattern.rstrip("/")
+        body = glob(pattern.strip("/"))
+        # A name also matches everything below a folder of that name. `docs/*` does not go deeper.
+        if pattern.endswith("/"):
+            tail = "/.*"
+        elif anchored and pattern.endswith("/*"):
+            tail = ""
+        else:
+            tail = "(?:/.*)?"
+        if re.fullmatch(("" if anchored else "(?:.*/)?") + body + tail, path, re.S):
+            owners = words[1:]
+    return [o.lstrip("@") for o in owners]
+
+
+def scope_of(plan):
+    """The first YAML block of a plan that has `repositories:`."""
+    for block in re.findall(r"^```yaml\n(.*?)^```", plan, re.S | re.M):
+        if re.search(r"^repositories:", block, re.M):
+            return read_yaml(block, "the plan's scope block")
+    return None
+
+
+def latest_checks(runs):
+    """The latest run of each name: a check that was repeated counts once."""
+    latest = {}
+    for r in runs:
+        key = (r["app"]["slug"], r["name"])
+        if key not in latest or (r.get("started_at") or "", r["id"]) > (latest[key].get("started_at") or "", latest[key]["id"]):
+            latest[key] = r
+    return list(latest.values())
+
+
+class Gate:
+    def __init__(self, repo, number):
+        self.repo, self.number = repo, number
+        self.checks, self.notes, self.mode, self.sha = [], [], "off", None
+
+    def check(self, name, problems, good="ok"):
+        problems = [problems] if isinstance(problems, str) else problems
+        self.checks.append({"check": name, "ok": not problems, "detail": "; ".join(problems) if problems else good})
+
+    def repositories(self):
+        text = read_file(LIST_REPO, LIST_PATH, "HEAD")
+        if text is None:
+            raise GateError(f"{LIST_REPO}:{LIST_PATH} does not exist")
+        repos = read_yaml(text, LIST_PATH).get("repositories") or {}
+        for name, entry in repos.items():
+            if not isinstance(entry, dict) or entry.get("mode") not in MODES:
+                raise GateError(f"{LIST_PATH}: {name} has no valid mode")
+        return repos
+
+    def judge(self):
+        repos = self.repositories()
+        # GitHub ignores case in names, so the list does too.
+        entry = next((e for n, e in repos.items() if n.lower() == self.repo.lower()), None)
+        self.mode = entry["mode"] if entry else "off"
+        if self.mode == "off":
+            self.check("repository", "not on the list, or off: send no review")
+            return
+        self.check("repository", [], f"mode {self.mode}")
+
+        base = f"repos/{self.repo}"
+        default = gh(base)["default_branch"]
+        pr = gh(f"{base}/pulls/{self.number}")
+        self.sha = pr["head"]["sha"]
+        self.pull_request(pr, default)
+        self.plan(pr, repos, base)
+        self.commits(pr, base)
+        self.ci(entry, base)
+        self.ruleset(base, default)
+        if gh(f"{base}/pulls/{self.number}")["head"]["sha"] != self.sha:
+            raise GateError("a new commit arrived while the gate ran: run it again")
+
+    def pull_request(self, pr, default):
+        bad = []
+        if pr["state"] != "open":
+            bad.append("not open")
+        if pr["draft"]:
+            bad.append("a draft")
+        if pr["base"]["ref"] != default:
+            bad.append(f"goes into {pr['base']['ref']}, not {default}")
+        if pr["user"]["login"] == OWNER:
+            bad.append("by the owner: comments only")
+        elif pr["user"]["login"] != AUTHOR:
+            bad.append(f"by {pr['user']['login']}")
+        if any(label["name"] == "do-not-merge" for label in pr["labels"]):
+            bad.append("label do-not-merge")
+        self.check("pull request", bad, f"open, by {AUTHOR}, into {default}")
+
+    def plan(self, pr, repos, base):
+        files = pages(f"{base}/pulls/{self.number}/files")
+        if len(files) != pr["changed_files"]:
+            raise GateError(f"GitHub lists {len(files)} of {pr['changed_files']} changed files")
+        names = sorted({f["filename"] for f in files} | {f["previous_filename"] for f in files if f.get("previous_filename")})
+        codeowners = read_file(self.repo, ".github/CODEOWNERS", "HEAD")
+        if codeowners is None:
+            raise GateError(f"{self.repo} has no .github/CODEOWNERS")
+        mine = [n for n in names if owners_of(codeowners, n) == [OWNER]]
+        if mine:
+            self.notes.append(f"needs the owner's approval as well: {', '.join(mine)}")
+
+        scope, bad, where = self.find_plan(pr["body"] or "", repos)
+        self.check("plan", bad, where)
+        if scope is None:
+            self.check("scope", "cannot be checked without a plan")
+            return
+        globs = next((g for n, g in scope["repositories"].items() if n.lower() == self.repo.lower()), None) or []
+        outside = [n for n in names if not any(re.fullmatch(glob(g), n, re.S) for g in globs)]
+        self.check("scope", [f"outside the plan: {', '.join(outside)}"] if outside else [], f"{len(names)} files inside")
+
+    def find_plan(self, body, repos):
+        plans = set(re.findall(r"^\s*Plan:\s*`?([\w.-]+/[\w.-]+):([\w./-]+)`?\s*$", body, re.M))
+        tasks = set(re.findall(r"^\s*Task:\s*`?([A-Z]+\d+)`?\s*$", body, re.M))
+        if not plans:
+            return None, ["no plan: the owner decides"], ""
+        if len(plans) > 1:
+            return None, ["names more than one plan"], ""
+        repo, path = plans.pop()
+        where = f"{repo}:{path}"
+        if repo.lower() not in [n.lower() for n in repos]:
+            return None, [f"{repo} is not on the list of repositories"], ""
+        if not path.endswith("/plan.md") or path.startswith("/") or ".." in path.split("/"):
+            return None, [f"{path} is not the path of a plan.md"], ""
+        text = read_file(repo, path, "HEAD")
+        if text is None:
+            return None, [f"{where} is not on the default branch"], ""
+        if owners_of(read_file(repo, ".github/CODEOWNERS", "HEAD") or "", path) != [OWNER]:
+            return None, [f"{where} is not on a path that is only the owner's"], ""
+        scope = scope_of(text)
+        if scope is None or not isinstance(scope.get("repositories"), dict):
+            return None, [f"{where} has no scope block"], ""
+        bad = []
+        if scope.get("closed"):
+            bad.append(f"the plan is closed since {scope['closed']}")
+        if len(tasks) != 1:
+            bad.append("the description needs one line `Task: <number>`")
+        else:
+            task = tasks.pop()
+            where += f", {task}"
+            listed = read_file(repo, path[: -len("plan.md")] + "tasks.md", "HEAD") or ""
+            if not re.search(rf"\b{task}\b", listed):
+                bad.append(f"{task} is not in the plan's tasks.md")
+        return scope, bad, where
+
+    def commits(self, pr, base):
+        commits = pages(f"{base}/pulls/{self.number}/commits")
+        if len(commits) != pr["commits"]:
+            raise GateError(f"GitHub lists {len(commits)} of {pr['commits']} commits")
+        bad = []
+        for c in commits:
+            short, author = c["sha"][:7], (c.get("author") or {}).get("login")
+            if not c["commit"]["verification"]["verified"]:
+                bad.append(f"{short} is not verified")
+            if author != AUTHOR:
+                bad.append(f"{short} is by {author or c['commit']['author']['name']}")
+            if ATTRIBUTION.search(c["commit"]["message"]):
+                bad.append(f"{short} has AI attribution")
+        if ATTRIBUTION.search(f"{pr['title']}\n{pr['body'] or ''}"):
+            bad.append("the description has AI attribution")
+        self.check("commits", bad, f"{len(commits)} verified, by {AUTHOR}, no AI attribution")
+
+    def ci(self, entry, base):
+        runs = latest_checks(pages(f"{base}/commits/{self.sha}/check-runs", "check_runs"))
+        states = {r["name"]: (r["conclusion"] if r["status"] == "completed" else "still running") for r in runs}
+        bad = [f"{r['name']}: {r['conclusion'] if r['status'] == 'completed' else 'still running'}" for r in runs
+               if r["status"] != "completed" or r["conclusion"] not in GOOD]
+        for s in gh(f"{base}/commits/{self.sha}/status?per_page=100")["statuses"]:
+            states[s["context"]] = s["state"]
+            if s["state"] != "success":
+                bad.append(f"{s['context']}: {s['state']}")
+        bad += [f"{name}: missing" for name in entry.get("checks") or [] if name not in states]
+        self.check("CI", bad, f"{len(states)} checks passed" if states else "the commit has no checks, and none is required")
+
+    def ruleset(self, base, default):
+        wanted = {"require_code_owner_review": "a code owner's review", "require_last_push_approval": "approval of the last push",
+                  "dismiss_stale_reviews_on_push": "dropping old approvals"}
+        rules = [r.get("parameters") or {} for r in gh(f"{base}/rules/branches/{quote(default, safe='')}") if r["type"] == "pull_request"]
+        bad = [f"does not ask for {text}" for key, text in wanted.items() if not any(r.get(key) for r in rules)]
+        if not any(r.get("required_approving_review_count", 0) >= 1 for r in rules):
+            bad.append("does not ask for an approval")
+        self.check("ruleset", bad, f"active on {default}")
+
+    def result(self, error=None):
+        if error:
+            verdict = "error"
+        else:
+            verdict = "may-approve" if self.checks and all(c["ok"] for c in self.checks) else "may-not-approve"
+        return {"verdict": verdict, "mode": self.mode, "repository": self.repo, "pull_request": self.number, "commit": self.sha,
+                "checks": self.checks, "notes": self.notes, "error": error}
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="merge-gate", description="May rudi-the-brain approve this pull request?")
+    parser.add_argument("repository", help="owner/name")
+    parser.add_argument("number", type=int)
+    parser.add_argument("--json", action="store_true", help="print the result as JSON")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repository):
+        parser.error("the repository is owner/name")
+    gate, error = Gate(args.repository, args.number), None
+    try:
+        gate.judge()
+    except GateError as e:
+        error = str(e)
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        error = f"unexpected answer: {type(e).__name__} {e}"
+    result = gate.result(error)
+    if args.json:
+        print(json.dumps(result))
+    else:
+        print(f"merge-gate: {result['verdict']} ({args.repository}#{args.number}, commit {(gate.sha or 'unknown')[:7]}, mode {gate.mode})")
+        for c in gate.checks:
+            print(f"- {'ok  ' if c['ok'] else 'FAIL'} {c['check']}: {c['detail']}")
+        for note in gate.notes:
+            print(f"- note {note}")
+        if error:
+            print(f"- error {error}")
+    return {"may-approve": 0, "may-not-approve": 1}.get(result["verdict"], 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
