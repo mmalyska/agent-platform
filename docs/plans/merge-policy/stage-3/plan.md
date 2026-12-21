@@ -1,7 +1,7 @@
 # Governance and merge policy, stage 3: real repositories, merging switched off
 
 **Date:** 2026-12-21
-**Status:** Draft until test S4 of stage 2 has a result. Then: **merging the PR that adds it approves stage 3 and the decisions D1–D8.**
+**Status:** Proposed. **Merging the PR that adds it approves stage 3 and the decisions D1–D8.**
 **Spec:** [spec.md](../spec.md). Stage 2: [plan](../stage-2/plan.md), [results](../stage-2/tasks.md). Tasks: [tasks.md](tasks.md).
 
 ## Scope of stage 3

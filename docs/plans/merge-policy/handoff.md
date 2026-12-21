@@ -7,18 +7,10 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
 - **Stage 1 is complete.** Paseo Hub and the orchestrator were tried, and **Hub stays** (owner). [Results](../../research/hub-trial.md), tests R1–R16 in
   [tasks.md](tasks.md).
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
-- **T01 to T05 and H01 are complete** (2026-12-20): `CODEOWNERS` with the owner's paths is on the default branch of all 11 repositories, S1
-  passed. The owner's answers in home-ops #6828: `charts/workspace`, `charts/volsync`, `charts/pgsql-cnpg` are the owner's; `.github/mkdocs/` is
-  rudi's. Hermes' denylist on home-ops `main` matches.
-- **T06 and T07 are complete** (agent-platform #43, containers #860; image `dev-workstation` `sha256:73a479f8…` from `7120d97c`).
-  **H02, first part, done:** trigger `review-missing` saved (path `/webhooks/wh_PAhALXxHI6EwgHVDSPXmuE9FV5w0Yrt5`), its secret in the
-  cluster's Bitwarden project as `PASEO_HUB_REVIEW_WEBHOOK_SECRET` (ID only in home-ops `allowedBwsRefs` and `envRefs`).
-- **T08 and H02 are complete** (home-ops #6829, #6830). The H02 check passed: apps healthy, new image in the four pods, `review-watch` running
-  and quiet.
-- **T09 is complete:** scratch #16 merged, triggers saved again (H03 step 1); and home-ops #6831 (owner path) and #6832 (normal path) for S2, both `do-not-merge`. The trial's PRs
-  #4 to #15 are closed, their branches kept.
-- **The owner asked 2026-12-20 whether Alertmanager could report failing reviews.** Answer: possible, but Alertmanager sends only to
-  Discord today; first move alerts to ntfy (a small plan of its own), then `review-watch` can post to Alertmanager's API. No decision yet.
+- **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
+  result. Two gaps: the owner still confirms S5 (the attribution setting was removed in the **trial pod** before the chat), and S6 was tried only for a PR
+  of the owner.
+- **Stage 3 is proposed:** [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). Merging its PR approves it, with D1–D8.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -26,21 +18,16 @@ Updated 2026-12-21, session 12. Replace outdated text here instead of adding to 
 | Paseo Hub 0.12.0, interface on the home network, `POST /webhook` public for GitHub only | home-ops `cluster/apps/ai/paseo-hub`, docs `docs/src/k8s/paseo-hub.md` and `paseo-hub-webhook.md` |
 | The rudi pod `mmalyska-agent-rudi`, daemon `agent-rudi` in Hub, logged in to Codex | home-ops `cluster/apps/ai/agent-workspaces` |
 | The trial pod `mmalyska-agent-trial`: rosie, the orchestrator's chats | The same |
-| Two triggers, `review-rosie` and `review-owner`, for the scratch repository only | `mmalyska/agent-platform-scratch`, `.paseo/triggers/`. The owner pastes them into Hub |
+| Three triggers, `review-rosie`, `review-owner` and `review-missing`, for the scratch repository only | `mmalyska/agent-platform-scratch`, `.paseo/triggers/`. The owner pastes them into Hub |
 
 **Nothing but the scratch repository is connected to Hub,** and no agent merges anything. Both belong to later stages.
 
 ## Next
 
-H03 has one test left, S4. S2, S3, S5 (the owner still confirms that the setting was removed in the trial pod), S6 (owner's PR), S7 and S8
-have results in stage-2/tasks.md.
-
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Turn `review-missing` on again in Hub | Off since S8. The push of S8 reached the phone |
-| Owner | Confirm S5: the attribution setting was removed in the **trial pod** before the chat | |
-| Owner | **S4**: in the rudi pod `paseo hub permissions revoke hub.execute`, 15 minutes, then `grant` | Expected: one push within 10 minutes, one when it is back |
-| Agent | **T10**: after S4, record it, mark H03 and T10, take "Draft until" out of the status of [stage-3/plan.md](stage-3/plan.md), update `docs/handoff.md`, open the PR from this branch | The plan for stage 3 is written (2026-12-21, D1–D8). It answers the owner's two questions: shorter times (D6), Alertmanager (D7, D8) |
+| Owner | H04 of stage 2: merge the PR with the plan of stage 3, or comment on a decision | D8 names the first real plan for the orchestrator |
+| Agent | Then T01 to T03 of stage 3: the gate, `review-watch`, the rules | Nothing is needed from the owner |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -110,11 +97,8 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Open ends
 
-- **The trial's PRs** #4 to #15 in the scratch repository stay open and unmerged: the results link to them. T09 of stage 2 closes them. Do not
-  delete the repository or its branches.
+- **The test PRs in the scratch repository:** #4 to #15 and #23 are closed, #17 to #20 still open. The results link to them: do not delete the repository or its branches.
 - **R8, second half,** was not run: a comment with orders by an account that is none of the three.
-- **Claude's usage for one plan** is unknown. S7 measures it, with nothing else running.
-- The attribution setting was set by hand in the trial pod's home. T06 and T07 bring it into the image.
 
 ## Sources
 
