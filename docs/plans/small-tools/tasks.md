@@ -29,6 +29,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 - Status: planned. Grade: standard.
 - Files: home-ops `cluster/apps/home-automation/openwakeword/values.yaml`.
 - Change: the memory request and limit of the container `maniek` follow the plan's rule. Highest use in the 14 days to 2026-12-21, from Prometheus: 50 MiB.
+  That gives a request of `64Mi` (today `200Mi`) and a limit of `152Mi` (today `1Gi`).
 - Checks: `task lint:manifests -- openwakeword`; the rendered diff shows only the two values.
 
 ## T04 — One command for all script tests

@@ -37,8 +37,8 @@ image that has none, and memory settings that match what a program uses.
 - **Scripts** need only what the agent image has (bash, `jq`, `yq`, `git`, Python's standard library), pass `shellcheck`, and have a test.
 - **Nothing is left out silently.** What a script cannot read, it names on stderr, and it ends with 1. It still prints the rest.
 - **A README describes what the code does today,** not what it should do. What can delete or lose data is said first.
-- **Memory:** the request is at least the highest use of the last 14 days, the limit at least three times that use. Both are written in `Mi`. Nothing else
-  in the file changes.
+- **Memory:** the request is the highest use of the last 14 days plus a quarter, the limit three times that use, both rounded up to the next 8 MiB
+  and written in `Mi`. Nothing else in the file changes.
 
 ## Order
 
