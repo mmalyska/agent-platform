@@ -37,7 +37,7 @@ have results in stage-2/tasks.md.
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Turn `review-missing` on again in Hub, and say whether the push "rudi: no review of mmalyska/agent-platform-scratch#23" arrived on 2026-12-21 at 00:01 UTC | It is still off since S8. ntfy accepted one push |
+| Owner | Turn `review-missing` on again in Hub | Off since S8. The push of S8 reached the phone |
 | Owner | Confirm S5: the attribution setting was removed in the **trial pod** before the chat | |
 | Owner | **S4**: in the rudi pod `paseo hub permissions revoke hub.execute`, 15 minutes, then `grant` | Expected: one push within 10 minutes, one when it is back |
 | Agent | **T10**: after S4, record it, mark H03 and T10, take "Draft until" out of the status of [stage-3/plan.md](stage-3/plan.md), update `docs/handoff.md`, open the PR from this branch | The plan for stage 3 is written (2026-12-21, D1–D8). It answers the owner's two questions: shorter times (D6), Alertmanager (D7, D8) |
