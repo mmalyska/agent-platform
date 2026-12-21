@@ -1,7 +1,7 @@
 # Interactive work in Paseo
 
 **Date:** 2026-12-21
-**Status:** Proposed. The owner's merge of the PR that adds it approves it, with the decisions D1 to D7 as recommended. Tasks: [tasks.md](tasks.md).
+**Status:** Proposed. The owner's merge of the PR that adds it approves it, with the decisions D1 to D8 as recommended. Tasks: [tasks.md](tasks.md).
 
 ## Scope
 
@@ -25,7 +25,7 @@ deploys: a Paseo container in the dev-workspace pod, and its address on the home
 restarts: dev-workspace, twice (T01, T03); every session in it ends
 access_changed: dev-workspace can also be used through Paseo with a password, not only over SSH with a key
 merges_by_agents: none
-checks: the tests I1 to I10 in tasks.md
+checks: the tests I1 to I11 in tasks.md
 rollback: revert the PR of T01; SSH works as before, nothing on the volumes changes
 ```
 
@@ -78,6 +78,19 @@ Paseo is one container. Everything else is six things to copy, and to keep equal
   and makes worktrees. `/workspaces` has none of that, but Claude's memory of the work across repositories belongs to it. Inside a project, one workspace
   per task. Paseo's own worktrees go to `/workspaces/.paseo-worktrees` (`worktrees.root`): the default, `~/.paseo/worktrees`, is on the small home volume.
   Alternative: only `/workspaces`, simpler, but without the above and with all tasks in one list.
+- **D8. Four agent profiles, by the grades of `agent-rules/models.md`.** A profile is a saved choice of provider, model, thinking level and mode. Agents can read its
+  note "When to use" before they start a helper.
+
+  | Profile | Provider and grade | When to use |
+  |---|---|---|
+  | Claude strong | Claude Code, strong | Planning, hard tasks, work across repositories |
+  | Claude standard | Claude Code, standard | Normal tasks with a clear goal |
+  | Codex strong | Codex, strong | A second opinion on a plan or a diff |
+  | Codex standard | Codex, standard | Normal tasks, when Claude's limit is used up |
+
+  They have no system prompt: rules stay in the repositories, where they are reviewed and apply to SSH sessions too. `models.md` stays the source of the model names;
+  whoever changes it says that the profiles have to follow. The owner creates them by hand, since they live in this host's Paseo settings only. Not
+  part of this plan: profiles for orchestrators in the trial pod, whose tasks already name their grade.
 
 ## Order
 

@@ -23,6 +23,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 | I8 | The restart by T03, while a disposable chat works and all other work is pushed | The chat goes on by itself | NOT RUN |
 | I9 | Two weeks of use | No out-of-memory kill; the highest memory use is written down | NOT RUN |
 | I10 | A workspace with "New worktree" in the project `containers` | The worktree is under `/workspaces/.paseo-worktrees`; the guard allows edits in it; archiving the workspace removes it | NOT RUN |
+| I11 | A new chat from each profile | It runs with the model and mode of the profile | NOT RUN |
 
 ## H01 — Password
 
@@ -49,8 +50,8 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 ## H02 — Merge, log in, test
 
 - Status: planned. Owner: **owner**. Dependencies: T01.
-- Steps: merge when nothing runs in dev-workspace. Open Paseo, log in with the password, create the four projects of D7, run I1 to I7 and I10. The logins of Claude and Codex are on the volume already.
-- Done: I1 to I7 and I10 have a result.
+- Steps: merge when nothing runs in dev-workspace. Open Paseo, log in with the password, create the four projects of D7 and the four profiles of D8, run I1 to I7, I10 and I11. The logins of Claude and Codex are on the volume already.
+- Done: I1 to I7, I10 and I11 have a result.
 
 ## T02 — Instructions
 
@@ -74,4 +75,4 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 - Status: planned. Grade: standard. Dependencies: T03.
 - Files: agent-platform `docs/plans/interactive-paseo/plan.md` (`closed: <date>` in its scope block) and `tasks.md`, `docs/idea.md` (the state of dev-workspace, and
   the decision about SSH), `docs/README.md`.
-- Done: I1 to I10 have a result, PR open.
+- Done: I1 to I11 have a result, PR open.
