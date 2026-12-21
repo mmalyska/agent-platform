@@ -28,8 +28,9 @@ repositories:
   mmalyska/agent-platform-scratch: ["**"]             # its own triggers go
 secrets_new: none
 secrets_changed: none
-deploys: [a new dev-workstation image]
-restarts: the trial pod, the rudi pod and both Hermes workspaces once (T05)
+deploys: [a new dev-workstation image, twice]
+restarts: the trial pod, the rudi pod and both Hermes workspaces twice (T05, T09)
+access_changed: the trial pod reads the cluster, with the read-only role the Hermes workspaces have (T09)
 public: nothing new; rudi's reviews become visible in three public repositories
 merges_by_agents: none
 checks: the tests G1-G9 in tasks.md
@@ -130,6 +131,12 @@ Merging this plan accepts the recommended option of each. To change one, comment
   home-ops outside your paths as far as known today, and can be undone. It gets a plan of its own (T07), which you approve. If you
   have something more useful, name it.
 
+- **D9. Fewer pushes, and the trial pod reads the cluster** (added 2026-12-21, T09; the merge of the PR that adds this line approves it). Two things
+  you noticed: a push for every finished review, and that a chat in the trial pod cannot look at the cluster. Reviews that Hub starts no longer
+  report their end; your own chats in the same pod still do. The trial pod gets `kubernetesAccess: true`: the read-only role, without Secrets, `exec`
+  or any change. The risk is that an agent there copies something from the cluster into a public PR; it is the same as in dev-workspace, which acts as
+  the same account and can read more. The price: a second image and a second restart of the four pods.
+
 ## Your part
 
 | When | What |
@@ -144,8 +151,9 @@ Merging this plan accepts the recommended option of each. To change one, comment
 
 ```text
 T01 (gate) ─┐
-T02 (watch) ┼─> T04 (image) ─> T05 (pods) ─> H01 ─> H02 ─> T06 (planted mistakes) ─┐
-T03 (rules) ┘                                        └────> T07 (real plan) ─> H03 ─┴─> T08 ─> H04
+T02 (watch) ┼─> T04 (image) ─> T05 (pods) ─> H01 ─> H02 ─┬─> T06 (planted mistakes) ─────────────────┐
+T03 (rules) ┘                                            ├─> T07 (real plan) ─────────┐              ├─> T08 ─> H04
+                                                         └─> T09 (cluster access) ────┴─> H03 ───────┘
 ```
 
 ## Quality gates
@@ -166,7 +174,7 @@ T03 (rules) ┘                                        └────> T07 (rea
 - **With the approval,** agents open the PRs of this plan without asking, planted mistakes included, and rudi comments in three
   real repositories.
 - **Still yours:** every merge, every approval, triggers, the App's installation, restarts.
-- **Restarts:** T05, as in stage 2. Merge it when none of the four pods is working.
+- **Restarts:** T05 and T09, as in stage 2. Merge it when none of the four pods is working.
 - **Who works:** one session in dev-workspace builds it (T01–T06, T08). The orchestrator in the trial pod carries out the real plan.
 
 ## Risks
