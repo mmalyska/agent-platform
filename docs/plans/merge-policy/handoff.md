@@ -1,6 +1,6 @@
 # Handoff: governance and merge policy
 
-Updated 2026-12-21, session 13. Replace outdated text here instead of adding to it.
+Updated 2026-12-22, session 14. Replace outdated text here instead of adding to it.
 
 ## Where it stands
 
@@ -9,7 +9,15 @@ Updated 2026-12-21, session 13. Replace outdated text here instead of adding to 
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
 - **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
   result. One gap: S6 was tried only for a PR of the owner.
-- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T05, T07, H01 and H02 are complete.
+- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T05, T07, T09, H01 and H02 are complete.
+  H03 runs: the orchestrator carries out home-ops `.plans/alerts-ntfy`.
+- **A reply without a commit got no review** (home-ops #6852, 2026-12-22, G8). The fix is open as a PR from `fix/merge-policy-review-replies`:
+  `review-watch` starts a review after a reply by `mmalyska` or `agent-rosie` to a review that wants changes, and the rules of the reviewer,
+  the orchestrator and the sub-agents say how. It touches `scripts/`, `agent-rules/` and `.paseo/triggers/review-missing.yml`.
+  After the merge: a PR in containers moves `AGENT_PLATFORM_SHA` in `apps/dev-workstation/Dockerfile` (Renovate watches it as a
+  `git-refs` dependency; T04 and T09 did it by hand, containers #863 and #865). The new image reaches the pods with a PR that moves its
+  digest in home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (as #6841 and #6844), which restarts the four pods. The owner pastes
+  `review-missing.yml` into Hub again (edit the existing trigger); the image does not carry triggers.
 - home-ops `cluster/apps/ai/hermes-agent/README.md` still mentions the digest-only exception. Hermes' skills need no change.
 
 | Runs now | Where |
@@ -26,6 +34,7 @@ Updated 2026-12-21, session 13. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
+| Owner | Merge the fix for replies (`fix/merge-policy-review-replies`); then the image PRs in containers and home-ops, and paste `review-missing.yml` into Hub | Until then a reply without a commit still gets no review: ask rudi in a chat, or merge on your own decision |
 | Owner | H03: H01 of home-ops `.plans/alerts-ntfy` first (user and tokens in the cluster's Bitwarden project), then the chat in the trial pod | T09 is in the pods, the triggers are saved |
 | Owner | Decide on the [plan for interactive work in Paseo](../interactive-paseo/plan.md); its merge approves it, then H01 there | It keeps the pod dev-workspace (D1) |
 
@@ -97,6 +106,14 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Open ends
 
+- **Reacting to replies at once instead of by polling (to check, not decided; owner, 2026-12-22).** `review-watch` sees a reply after
+  5 to 10 minutes. A trigger in Hub on GitHub's comment and review-thread events, filtered to the owner's accounts, could start the review
+  directly. Not verified that Hub 0.12 can: its `src/triggers/configuration/events.ts` at v0.12.0 names `github.pull_request_comment_created`,
+  `github.issue_comment`, `github.pull_request_review` and `github.pull_request_review_comment`, and the Paseo app knows
+  `github.pull_request_comment` and `github.pull_request_review` as attachment kinds. Neither proves a working trigger. To check: whether
+  `from_users` filters these events, whether a reply in a review thread arrives, whether the App's installation subscribes to them, and how
+  such a trigger avoids starting on rudi's and bendo-bot's own comments and on replies after a review that wanted nothing. `review-watch`
+  would stay as the net under it.
 - **The test PRs in the scratch repository:** #4 to #15, #17 to #20 and #23 are closed. The results link to them: do not delete the repository or its branches.
 - **R8, second half,** was not run: a comment with orders by an account that is none of the three.
 

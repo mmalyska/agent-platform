@@ -18,15 +18,16 @@ for a in "$@"; do case "$a" in q=*) echo "${a#q=}" >"$FAKE/search" ;; esac; done
 [ "$(cat "$FAKE/prs")" = FAIL ] && exit 1
 cat "$FAKE/prs"
 EOF
-# curl: Hub (URL of the webhook) answers $fake/hub-code; ntfy answers 200. Each call is one line in $fake/calls.
+# curl: Hub (URL of the webhook) answers $fake/hub-code and records the body in $fake/bodies; ntfy answers 200. Each call is
+# one line in $fake/calls.
 cat >"$tmp/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-url=""; key=""; title=""; prev=""
+url=""; key=""; title=""; body=""; prev=""
 for a in "$@"; do
-  case "$prev:$a" in -H:Idempotency-Key:*) key="${a#Idempotency-Key: }" ;; -H:Title:*) title="${a#Title: }" ;; --data-binary:*) ;;
-    *:http://*) url="$a" ;; esac; prev="$a"
+  case "$prev:$a" in -H:Idempotency-Key:*) key="${a#Idempotency-Key: }" ;; -H:Title:*) title="${a#Title: }" ;;
+    --data-binary:*) body="$a" ;; *:http://*) url="$a" ;; esac; prev="$a"
 done
-if [ "$url" = "$REVIEW_WEBHOOK_URL" ]; then echo "hub $key" >>"$FAKE/calls"; printf '%s' "$(cat "$FAKE/hub-code")"
+if [ "$url" = "$REVIEW_WEBHOOK_URL" ]; then echo "hub $key" >>"$FAKE/calls"; echo "$body" >>"$FAKE/bodies"; printf '%s' "$(cat "$FAKE/hub-code")"
 else echo "ntfy $title" >>"$FAKE/calls"; printf 200; fi
 EOF
 # merge-gate: prints $fake/gate; records each call.
@@ -49,7 +50,7 @@ pr() {
 prs() { jq -nc --argjson n "$(printf '%s\n' "$@" | jq -s .)" '{data: {search: {nodes: $n}}}' >"$fake/prs"; }
 
 reset() {
-  rm -rf "$fake"; mkdir -p "$fake" "$tmp/home"; rm -f "$tmp/home/state.json"; : >"$fake/calls"
+  rm -rf "$fake"; mkdir -p "$fake" "$tmp/home"; rm -f "$tmp/home/state.json"; : >"$fake/calls"; : >"$fake/bodies"
   echo "$connected" >"$fake/status"; echo "$idle" >"$fake/ls"; echo 202 >"$fake/hub-code"; prs
 }
 # at <seconds> [VAR=value...]: one round of review-watch at that time
@@ -188,6 +189,87 @@ for bad in "300 600" "300 600 x" "1 2 3 4"; do
   if REVIEW_WATCH_REPOS=o/a REVIEW_WATCH_TIMES="$bad" "$here/review-watch" --once 2>/dev/null; then echo "FAIL times '$bad' accepted"; failed=1
   else echo "PASS times '$bad' refused"; fi
 done
+
+# --- Replies after a review that wants changes ---
+# rpr <repo#n> <sha> <review state> <review body> <review time> [comments JSON] [thread comments JSON]: a reviewed PR with replies
+rpr() {
+  jq -nc --arg k "$1" --arg s "$2" --arg t "$3" --arg b "$4" --arg at "$5" --argjson c "${6:-[]}" --argjson th "${7:-[]}" '{
+    number: ($k | split("#")[1] | tonumber), isDraft: false, headRefOid: $s, author: {login: "agent-rosie"},
+    repository: {nameWithOwner: ($k | split("#")[0])},
+    reviews: {nodes: [{state: $t, submittedAt: $at, body: $b, commit: {oid: $s}}]},
+    comments: {nodes: $c}, reviewThreads: {nodes: [{comments: {nodes: $th}}]}}'
+}
+# cm <id> <login> <kind> <time>: one comment
+cm() { jq -nc --argjson i "$1" --arg l "$2" --arg k "$3" --arg t "$4" '{databaseId: $i, createdAt: $t, author: {login: $l, __typename: $k}}'; }
+wrc="Would request changes (review 1 of 3)"; t0=2026-12-21T22:05:01Z; t1=2026-12-22T09:53:39Z; t2=2026-12-22T10:10:00Z
+reply_case() { # reply_case <name> <comments JSON> [thread comments JSON] [state] [body]: expects one start after 10 minutes, or none
+  reset; prs "$(rpr o/a#30 rrr3030 "${4:-COMMENTED}" "${5:-$wrc}" "$t0" "$2" "${3:-[]}")"; at 0; at 600
+}
+reply_case x "[$(cm 101 mmalyska User "$t1")]"
+expect "reply by mmalyska: start after 10 minutes, key of the reply" "^hub review-o.a-30-rrr3030-c101-1$" 1
+if jq -e 'select(.reason == "reply after review 1" and .reply_comment == 101 and .head_sha == "rrr3030")' "$fake/bodies" >/dev/null
+then echo "PASS the start says why: reply after review 1"; else echo "FAIL body: $(cat "$fake/bodies")"; failed=1; fi
+reply_case x "[$(cm 102 agent-rosie User "$t1")]"
+expect "reply by agent-rosie: start" "^hub review-o.a-30-rrr3030-c102-1$" 1
+reply_case x "[]" "[$(cm 103 mmalyska User "$t1")]"
+expect "reply in a review thread: start" "^hub review-o.a-30-rrr3030-c103-1$" 1
+reply_case x "[$(cm 104 agent-rosie User "$t1")]" "[]" CHANGES_REQUESTED "Changes requested (review 2 of 3)"
+expect "reply after REQUEST_CHANGES (scratch): start" "^hub review-o.a-30-rrr3030-c104-1$" 1
+if grep -q '"reason":"reply after review 2"' "$fake/bodies"; then echo "PASS the round comes from the review"; else echo "FAIL round"; failed=1; fi
+reply_case x "[$(cm 105 github-actions Bot "$t1"),$(cm 106 someone User "$t1")]"
+expect "comments by other accounts: ignored" "^hub" 0
+reply_case x "[$(cm 107 rudi-the-brain User "$t1")]" "[$(cm 108 rudi-the-brain User "$t1")]"
+expect "rudi's own comments: ignored" "^hub" 0
+reply_case x "[$(cm 109 bendo-bot Bot "$t1"),$(cm 110 'bendo-bot[bot]' Bot "$t1")]"
+expect "bendo-bot (MegaLinter after a push): no start" "^hub" 0
+reply_case x "[$(cm 111 mmalyska Bot "$t1"),$(cm 112 bendo-bot User "$t1")]"
+expect "a login of the wrong kind: ignored" "^hub" 0
+reply_case x "[$(cm 113 mmalyska User 2026-12-21T21:00:00Z)]"
+expect "a comment before the review: no start" "^hub" 0
+reply_case x "[$(cm 114 mmalyska User "$t1")]" "[]" COMMENTED "Would approve"
+expect "reply after 'Would approve': no start" "^hub" 0
+reply_case x "[$(cm 115 mmalyska User "$t1")]" "[]" COMMENTED "Would request changes (review 3 of 3)"
+expect "reply after review 3 of 3: no start, the owner decides" "^hub" 0
+reset; prs "$(jq -c '.comments = {nodes: [{databaseId: 116, createdAt: "'"$t1"'", author: null}]}' <<<"$(rpr o/a#30 rrr3030 COMMENTED "$wrc" "$t0")")"
+at 0; at 600
+expect "a comment by a deleted account: ignored" "^hub" 0
+
+# The limits of a reply round, as for a commit
+reset; prs "$(rpr o/a#31 sss3131 COMMENTED "$wrc" "$t0" "[$(cm 120 agent-rosie User "$t1")]")"
+at 0; at 300
+expect "reply: waits under 10 minutes" "^hub" 0
+at 600; at 1200; at 1500; at 1800
+expect "reply: two starts, no more" "^hub review-o.a-31-sss3131-c120-" 2
+expect "reply: start 2 has its own key" "^hub review-o.a-31-sss3131-c120-2$" 1
+at 2400; at 2700; at 6000
+expect "reply: one push after 40 minutes" "^ntfy rudi: no review of o/a#31" 1
+if grep -q "answered the reply after review 1 of o/a#31 (comment 120) in 40 minutes. review-watch started it 2 time(s). Nothing more is tried for this reply." "$fake/log"; then echo "PASS the push names the reply"
+else echo "FAIL push text"; failed=1; fi
+expect "reply: nothing more after the push" "." 3
+prs "$(rpr o/a#31 sss3131 COMMENTED "$wrc" "$t0" "[$(cm 120 agent-rosie User "$t1"),$(cm 121 mmalyska User "$t2")]")"
+at 6100; at 6700
+expect "a newer reply: a round of its own" "^hub review-o.a-31-sss3131-c121-1$" 1
+
+# rudi answers the reply: nothing more, and the state is clean
+reset; prs "$(rpr o/a#32 ttt3232 COMMENTED "$wrc" "$t0" "[$(cm 130 mmalyska User "$t1")]")"; at 0; at 600
+prs "$(jq -c '.reviews.nodes += [{state: "COMMENTED", submittedAt: "'"$t2"'", body: "Would approve", commit: {oid: "ttt3232"}}]' \
+  <<<"$(rpr o/a#32 ttt3232 COMMENTED "$wrc" "$t0" "[$(cm 130 mmalyska User "$t1")]")")"
+at 900; at 2400; at 4000
+expect "rudi answered the reply: one start, no push" "." 1
+if jq -e '.prs == {}' "$tmp/home/state.json" >/dev/null; then echo "PASS answered reply forgotten"; else echo "FAIL $(cat "$tmp/home/state.json")"; failed=1; fi
+# rudi answers again with changes: review 2 of 3, and no reply after it
+reset; prs "$(jq -c '.reviews.nodes += [{state: "COMMENTED", submittedAt: "'"$t2"'", body: "Would request changes (review 2 of 3)", commit: {oid: "uuu3333"}}]' \
+  <<<"$(rpr o/a#33 uuu3333 COMMENTED "$wrc" "$t0" "[$(cm 140 mmalyska User "$t1")]")")"
+at 0; at 600; at 2400
+expect "rudi's newer review after the reply: nothing" "." 0
+
+# A new commit during a reply round: the commit's round, as before
+reset; prs "$(rpr o/a#34 vvv3434 COMMENTED "$wrc" "$t0" "[$(cm 150 agent-rosie User "$t1")]")"; at 0; at 600
+prs "$(pr o/a#34 www3434 agent-rosie)"; at 900; at 1200
+expect "new commit: waits again" "^hub review-o.a-34-www3434" 0
+at 1500
+expect "new commit: its own first start, without a reply" "^hub review-o.a-34-www3434-1$" 1
+if grep -q '"reason":"no review of the latest commit"' "$fake/bodies"; then echo "PASS a commit's start says so"; else echo "FAIL body"; failed=1; fi
 
 # --- Approvals ---
 gate() { # gate <verdict> <mode> <sha>

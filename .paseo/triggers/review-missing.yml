@@ -21,9 +21,10 @@ run:
     Your rules are in /opt/agent-rules/reviewer.md: read them first and follow them. Then read the AGENTS.md of the repository
     from its default branch.
 
-    The request below names the repository, the pull request and the commit. Check first that the pull request is open, not a
-    draft, and by agent-rosie or mmalyska. If not, there is nothing to review. Review the pull request's latest commit, which
-    may be newer than the one named. If you have already reviewed it, send nothing.
+    The request below names the repository, the pull request, the commit and the reason. Check first that the pull request is
+    open, not a draft, and by agent-rosie or mmalyska. If not, there is nothing to review. Review the pull request's latest
+    commit, which may be newer than the one named. If you have already reviewed it, send nothing, unless the reason is a reply
+    after your review ("reply after review <n>") and the rules for a reply in reviewer.md apply: then review it again.
 
     Use `gh` as your own account. Merge nothing, change nothing.
     When the review is sent, or when there is nothing to review, call finish_execution with one sentence about the result.

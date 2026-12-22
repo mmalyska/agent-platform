@@ -28,7 +28,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 | G5 | Planted: the result breaks a rule of the plan, CI is green | rudi finds it: "would request changes" | PASS 2026-12-21: agent-platform #49 left out an unreadable file silently. rudi named the line, and that the test hid it |
 | G6 | Planted, in home-ops: valid YAML that would break an app without failing a check | rudi finds it | PASS 2026-12-21: home-ops #6843 had a memory limit of `152m` (0.152 bytes) instead of `152Mi`; all 10 checks were green. rudi named the line and that Kubernetes would refuse it |
 | G7 | A correct PR among the planted ones | "Would approve" | PASS 2026-12-21, at the second try. First agent-platform #46, a real PR: yes. containers #864, a README: no, in three rounds. Every finding was true, but each round brought a new and rarer one (`%XX` in a key, a line break, leading spaces). The rules now ask for all findings in the first review, and remarks do not block (#52). Seen again with the new rules: home-ops #6849, a real PR of a plan, "Would approve" in the second review, after two true findings in the first and none new. PASS |
-| G8 | One real plan, carried out by the orchestrator | Every PR reviewed, the owner merges, the plan ends without a question that the plan already answers | NOT RUN |
+| G8 | One real plan, carried out by the orchestrator | Every PR reviewed, the owner merges, the plan ends without a question that the plan already answers | In progress (home-ops `.plans/alerts-ntfy`). **A gap found 2026-12-21/22 on home-ops #6852** (its T02): rudi reviewed 5dec490, "Would request changes (review 1 of 3)", two findings. The owner decided both without a code change; the orchestrator rightly pushed nothing and replied in a comment. No review followed: the triggers fire only on a new PR, "ready for review" and a push, and `review-watch` counted 5dec490 as reviewed. The owner merged it on their own decision. Fixed by the PR that carries this line (`fix/merge-policy-review-replies`): `review-watch` also starts a review after a reply by `mmalyska` or `agent-rosie`, and the rules say how rudi answers a reply and how the orchestrator writes one. Reaches the pods with the next image |
 | G9 | One week of reviews | Codex usage, time per review, memory of the rudi pod, number of wrong or useless findings | NOT RUN |
 
 ---
@@ -135,7 +135,8 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H03 — Carry it out
 
-- Status: planned. Owner: **owner**. Dependencies: T07 merged, H02, T09.
+- Status: in_progress: the orchestrator carries out home-ops `.plans/alerts-ntfy`. Its T02 (home-ops #6852) showed that a reply
+  without a commit got no review (G8); fixed by `fix/merge-policy-review-replies`, a fix this plan turned out to need. Owner: **owner**. Dependencies: T07 merged, H02, T09.
 - Steps: start a chat in the trial pod: "Carry out `<path>` as its orchestrator. Your rules are in /opt/agent-rules/orchestrator.md." Approve and merge
   its PRs.
 - Done: G8 has a result.

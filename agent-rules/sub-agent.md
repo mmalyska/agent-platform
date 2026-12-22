@@ -40,4 +40,6 @@ You do one task of a plan as `agent-rosie`. The orchestrator gave you the task a
 
      The repository is the one that holds the plan, also when the pull request is in another one;
    - it is not a draft. Opening it starts the review, and so does every later push.
-5. Findings come from the orchestrator. Fix them with new commits on the same branch. Never rewrite pushed commits.
+5. Findings come from the orchestrator. Fix them with new commits on the same branch. Never rewrite pushed commits. Never
+   push a commit only to get a review: a finding that needs no change goes back to the orchestrator, which replies on the
+   pull request.
