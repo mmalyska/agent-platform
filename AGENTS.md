@@ -18,10 +18,17 @@ idea, research, specs and plans, and later the platform's own code (for example 
 
 ## Where a branch's state lives
 
-- A branch `<type>/<slug>` or `<type>/<slug>-<suffix>` that works on a plan keeps its state in
-  `docs/plans/<slug>/` (its `handoff.md`, and the checkboxes in `tasks.md`).
+- **A plan's state lives on one branch, `docs/<slug>-state`,** where `<slug>` is the plan's folder in `docs/plans/` (the top
+  folder: `merge-policy`, also for its `stage-3/`). It holds the plan's `handoff.md` and the checkboxes and status lines in
+  `tasks.md`, nothing else. Update it at each milestone (a task starts, gets a review, ends), commit it and push it.
+  **It has no PR of its own.** Interactive sessions and the orchestrator use the same branch.
+- Work of a task goes on a branch `<type>/<slug>-<suffix>` with a PR of its own, as before.
+- **The state reaches `main` with the plan's next PR:** merge `docs/<slug>-state` into that work branch before the PR is
+  opened (or before it is merged, if the state moved meanwhile). The last PR of a plan (its results) carries the final state.
+  The plan's scope must include its own folder, or `merge-gate` refuses that PR.
+- After such a PR is merged, merge `main` into the state branch (no force push) and go on there. When the plan is done,
+  delete the state branch.
 - Any other branch keeps its state in `docs/handoff.md`.
-- Update the state file at each milestone, commit it and push the branch. A PR that leaves work for later carries it.
 
 ## Working rules
 
