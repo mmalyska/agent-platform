@@ -7,7 +7,10 @@
 #      rudi-the-brain has reviewed their latest commit. A commit without a review is started again through Hub (the trigger
 #      `review-missing`) 5 minutes after it was first seen and 10 minutes after that, never while a review runs, at most
 #      twice. 20 minutes after it was first seen, and 10 minutes after the last start, the owner gets one push that names
-#      the pull request. The push waits while a review runs, for at most an hour. Then the commit is left alone;
+#      the pull request. The push waits while a review runs, for at most an hour. Then the commit is left alone.
+#      A reply counts the same way: rudi's last review of the latest commit wants changes ("Would request changes", or
+#      REQUEST_CHANGES), it is not review 3 of 3, and after it mmalyska or agent-rosie commented on the pull request or in
+#      one of its review threads. Each such reply gets the same two starts and one push;
 #   3. checks each approval by rudi-the-brain with `merge-gate`. An approval in a repository whose mode is not `approve`, or
 #      against the gate, is one push to the owner.
 #
@@ -34,6 +37,11 @@ state_file="${REVIEW_WATCH_STATE:-$HOME/.local/state/review-watch/state.json}"
 interval="${REVIEW_WATCH_INTERVAL:-300}"
 reviewer=rudi-the-brain
 authors=(agent-rosie mmalyska)
+# Comments that start a review again, by login and the type GitHub gives it (a User cannot pose as a Bot, nor the reverse).
+# The owner controls four accounts. The other two never start one: rudi-the-brain would review its own review, and
+# bendo-bot, a GitHub App, posts MegaLinter's result after each push, which answers no finding (review-watch.md).
+# A comment by any other account never counts.
+reply_accounts='{"mmalyska": "User", "agent-rosie": "User"}'
 read -r first_start second_start give_up extra <<<"${REVIEW_WATCH_TIMES:-300 600 1200}"
 for n in "$first_start" "$second_start" "$give_up" "${extra:-0}"; do
   [[ "$n" =~ ^[0-9]+$ ]] && [ -z "$extra" ] || { echo "REVIEW_WATCH_TIMES needs three numbers of seconds" >&2; exit 2; }
@@ -87,12 +95,18 @@ query='query($q: String!) {
   search(query: $q, type: ISSUE, first: 100) {
     nodes { ... on PullRequest {
       number isDraft headRefOid author { login } repository { nameWithOwner }
-      reviews(last: 20, author: "'"$reviewer"'") { nodes { state commit { oid } } }
+      reviews(last: 20, author: "'"$reviewer"'") { nodes { state submittedAt body commit { oid } } }
     } }
   }
 }'
 
-# Prints one line per open PR: "<repo>#<number> <head sha> <reviewed: true|false> <approved: true|false>".
+# Prints one line per open PR: "<repo>#<number> <head sha> <reviewed: true|false> <approved: true|false> <since> <round>".
+# <since> is set when rudi's last review of the head commit wants changes and is not review 3 of 3, so that a reply can
+# follow it. It is that review's cutoff, as review-watch.md defines it, in the same words as agent-rules/reviewer.md:
+#   The cutoff of a review is the time in its line `Comments read until: <time>` (UTC, `YYYY-MM-DDTHH:MM:SSZ`) if it has
+#   one and that time is not later than the time the review was sent; otherwise it is the time the review was sent. A
+#   comment written at or before the cutoff is covered by the review. A comment written after it is an open reply.
+# "-" when no reply can follow. <round> is the number of that review ("review <n> of 3", 1 without one).
 pull_requests() {
   local q="is:pr is:open draft:false" r a
   for r in $REVIEW_WATCH_REPOS; do q+=" repo:$r"; done
@@ -100,8 +114,30 @@ pull_requests() {
   gh api graphql -f query="$query" -f q="$q" | jq -r --argjson authors "$(printf '%s\n' "${authors[@]}" | jq -R . | jq -s .)" '
     .data.search.nodes[] | select(.isDraft | not) | select(.author.login as $l | $authors | index($l))
     | .headRefOid as $h
-    | [.reviews.nodes[] | select(.state != "PENDING" and .commit.oid == $h) | .state] as $r
-    | "\(.repository.nameWithOwner)#\(.number) \($h) \($r | length > 0) \($r | index("APPROVED") != null)"'
+    | [.reviews.nodes[] | select(.state != "PENDING" and .commit.oid == $h)] as $r
+    | ($r | sort_by(.submittedAt) | last) as $last
+    | ([$last.body // "" | capture("\\(review (?<n>[0-9]+) of 3\\)") | .n | tonumber] | first) as $round
+    | ([$last.body // "" | capture("Comments read until: *(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z)") | .t] | first) as $read
+    | (if $last != null and ($last.state == "CHANGES_REQUESTED"
+          or ($last.body // "" | test("^\\s*(Would request changes|Changes requested)")))
+          and ($round // 1) < 3
+       then (if $read != null and $read < $last.submittedAt then $read else $last.submittedAt end)
+       else null end) as $since
+    | "\(.repository.nameWithOwner)#\(.number) \($h) \($r | length > 0) \([$r[].state] | index("APPROVED") != null)" +
+      " \($since // "-") \($round // 1)"'
+}
+
+# latest_reply <repo> <number> <since>: prints the id of the newest comment by a reply account that was written after
+# <since>, on the pull request or in one of its review threads, or "-". Both lists are read in full, page by page; GitHub's
+# `since` drops the comments that were last changed before it. Fails when GitHub does.
+latest_reply() {
+  local issue thread
+  issue=$(gh api --paginate "repos/$1/issues/$2/comments?per_page=100&since=$3") || return 1
+  thread=$(gh api --paginate "repos/$1/pulls/$2/comments?per_page=100&since=$3") || return 1
+  printf '%s\n%s\n' "$issue" "$thread" | jq -rs --arg since "$3" --argjson replies "$reply_accounts" '
+    [.[][]] | map(select(.created_at > $since and .user != null
+      and $replies[.user.login | sub("\\[bot\\]$"; "")] == .user.type))
+    | sort_by(.created_at) | last | .id // "-"'
 }
 
 review_running() { # true when the daemon runs an agent, or when that cannot be told
@@ -112,32 +148,45 @@ review_running() { # true when the daemon runs an agent, or when that cannot be 
   return 1
 }
 
-start_review() { # start_review <repo> <number> <sha> <attempt>; prints Hub's HTTP code
+start_review() { # start_review <repo> <number> <sha> <attempt> [<reply id> <round>]; prints Hub's HTTP code
   if [ -z "${REVIEW_WEBHOOK_URL:-}" ] || [ -z "${REVIEW_WEBHOOK_SECRET:-}" ]; then echo "no-webhook"; return; fi
-  local body
-  body=$(jq -nc --arg r "$1" --argjson n "$2" --arg s "$3" --argjson a "$4" \
-    '{repository: $r, pull_request: $n, head_sha: $s, attempt: $a}')
+  local body key="review-${1/\//.}-$2-$3-$4"
+  body=$(jq -nc --arg r "$1" --argjson n "$2" --arg s "$3" --argjson a "$4" --arg c "${5:-}" --arg round "${6:-}" \
+    '{repository: $r, pull_request: $n, head_sha: $s, attempt: $a}
+     + if $c == "" then {reason: "no review of the latest commit"}
+       else {reason: "reply after review \($round)", reply_comment: ($c | tonumber)} end')
+  # A reply round has keys of its own, so that Hub does not take it for the start of the commit's round.
+  [ -n "${5:-}" ] && key="review-${1/\//.}-$2-$3-c$5-$4"
   curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X POST "$REVIEW_WEBHOOK_URL" \
     -H "Authorization: Bearer $REVIEW_WEBHOOK_SECRET" -H "Content-Type: application/json" \
-    -H "Idempotency-Key: review-${1/\//.}-$2-$3-$4" --data-binary "$body" || true
+    -H "Idempotency-Key: $key" --data-binary "$body" || true
 }
 
 check_reviews() {
-  local prs t key sha reviewed approved seen
+  local prs t key sha reviewed approved reply round seen
   if ! prs=$(pull_requests); then log "GitHub query failed"; return; fi
   t=$(now)
   # Forget pull requests that are closed, drafts, or no longer listed.
   set_state --argjson keys "$(cut -d' ' -f1 <<<"$prs" | jq -R 'select(length > 0)' | jq -s .)" \
     'def listed: with_entries(select(.key as $k | $keys | index($k)));
      .prs = ((.prs // {}) | listed) | .approvals = ((.approvals // {}) | listed)'
-  while read -r key sha reviewed approved; do
+  while read -r key sha reviewed approved since round; do
     [ -n "$key" ] || continue
     [ "$approved" = true ] && check_approval "$key" "$sha"
-    if [ "$reviewed" = true ]; then set_state --arg k "$key" 'del(.prs[$k])'; continue; fi
+    reply=""
+    if [ "$since" != - ] && ! reply=$(latest_reply "${key%#*}" "${key##*#}" "$since"); then
+      log "$key: reading its comments failed, its state stays as it is"; continue
+    fi
+    [ "$reply" = - ] && reply=""
+    if [ "$reviewed" = true ] && [ -z "$reply" ]; then set_state --arg k "$key" 'del(.prs[$k])'; continue; fi
+    [ "$reviewed" = true ] || reply=""
+    # One round per commit without a review, and one per reply after a review. A newer reply starts a round of its own.
     seen=$(jq -c --arg k "$key" '.prs[$k] // {}' "$state_file")
-    if [ "$(jq -r '.sha // ""' <<<"$seen")" != "$sha" ]; then
-      seen=$(jq -nc --arg s "$sha" --argjson t "$t" '{sha: $s, first_seen: $t, starts: 0, last_start: null, pushed: false, last_error: null}')
-      log "$key ${sha:0:7}: no review yet"
+    if [ "$(jq -r '.sha // ""' <<<"$seen")" != "$sha" ] || [ "$(jq -r '.reply // "" | tostring' <<<"$seen")" != "$reply" ]; then
+      seen=$(jq -nc --arg s "$sha" --argjson t "$t" --arg c "$reply" --argjson n "${round:-1}" '{sha: $s, first_seen: $t, starts: 0,
+        last_start: null, pushed: false, last_error: null} + if $c == "" then {} else {reply: ($c | tonumber), round: $n} end')
+      if [ -n "$reply" ]; then log "$key ${sha:0:7}: reply $reply after review $round, no review since"
+      else log "$key ${sha:0:7}: no review yet"; fi
     fi
     seen=$(handle_missing "$key" "$sha" "$t" "$seen")
     set_state --arg k "$key" --argjson v "$seen" '.prs[$k] = $v'
@@ -178,8 +227,9 @@ check_approval() {
 # Start 1 is due first_start after the commit was first seen, start 2 second_start after start 1. A failed start is tried
 # again in the next round. The push is due give_up after the commit was first seen, and second_start after the last start.
 handle_missing() {
-  local key=$1 sha=$2 t=$3 e=$4 age starts last due="" code
+  local key=$1 sha=$2 t=$3 e=$4 age starts last due="" code reply round what subject
   age=$((t - $(jq -r .first_seen <<<"$e"))); starts=$(jq -r .starts <<<"$e"); last=$(jq -r '.last_start // empty' <<<"$e")
+  reply=$(jq -r '.reply // empty' <<<"$e"); round=$(jq -r '.round // empty' <<<"$e")
   [ "$(jq -r .pushed <<<"$e")" = true ] && { echo "$e"; return; }
   case "$starts" in
     0) due=$(($(jq -r .first_seen <<<"$e") + first_start)) ;;
@@ -189,8 +239,8 @@ handle_missing() {
     if review_running; then
       log "$key: start $((starts + 1)) is due, but a review runs or paseo cannot tell: waiting"
     else
-      code=$(start_review "${key%#*}" "${key##*#}" "$sha" $((starts + 1)))
-      log "$key ${sha:0:7}: start $((starts + 1)) -> $code"
+      code=$(start_review "${key%#*}" "${key##*#}" "$sha" $((starts + 1)) "$reply" "$round")
+      log "$key ${sha:0:7}${reply:+ reply $reply}: start $((starts + 1)) -> $code"
       if [ "$code" = 202 ]; then
         jq -c --argjson t "$t" '.starts += 1 | .last_start = $t | .last_error = null' <<<"$e"; return
       fi
@@ -201,8 +251,10 @@ handle_missing() {
     if [ "$age" -lt "$longest_review" ] && review_running; then
       log "$key: the push is due, but a review runs or paseo cannot tell: waiting"; echo "$e"; return
     fi
-    push "rudi: no review of $key" "rudi-the-brain has not reviewed $key (commit ${sha:0:7}) in $((age / 60)) minutes. \
-review-watch started it $starts time(s)$(jq -r '.last_error // empty | ", last error: " + .' <<<"$e"). Nothing more is tried for this commit." high
+    what="reviewed $key (commit ${sha:0:7})"; subject=commit
+    [ -n "$reply" ] && { what="answered the reply after review $round of $key (comment $reply)"; subject=reply; }
+    push "rudi: no review of $key" "rudi-the-brain has not $what in $((age / 60)) minutes. \
+review-watch started it $starts time(s)$(jq -r '.last_error // empty | ", last error: " + .' <<<"$e"). Nothing more is tried for this $subject." high
     e=$(jq -c '.pushed = true' <<<"$e")
   fi
   echo "$e"

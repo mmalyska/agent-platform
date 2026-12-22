@@ -21,11 +21,74 @@ are by `agent-rosie` or `mmalyska`, and whether `rudi-the-brain` has reviewed th
 
 - **It never starts a review while one runs** (`paseo ls` shows a running agent), or when `paseo ls` fails. It tries again
   in the next round. The push waits as well, until an hour after the commit was first seen.
-- **At most two starts per commit.** A start counts when Hub answers `202`. Any other answer (`409`: the trigger is off;
+- **At most two starts per commit** (and per reply, below). A start counts when Hub answers `202`. Any other answer (`409`: the trigger is off;
   no answer: Hub is down) is tried again in the next round, and named in the push.
 - **Each start has an idempotency key** of repository, number, commit and attempt. If the state file is lost, Hub returns
   the earlier run instead of starting another.
 - A new commit starts the count again. A reviewed, closed or draft pull request is forgotten.
+
+**A reply after a review counts as a missing review too.** The triggers start a review only on a new pull request, on
+"ready for review" and on a push. A reply that changes no code reached nobody: on home-ops #6852 (2026-12-22) rudi wanted
+changes, the owner decided both findings without a code change, agent-rosie answered in a comment, and no review came.
+So a review is also missing when all of this holds for an open pull request that is not a draft, by `agent-rosie` or `mmalyska`:
+
+- rudi's last review of the latest commit wants changes: its first line is `Would request changes` or `Changes requested`,
+  or its state is `REQUEST_CHANGES` (the scratch repository);
+- it is not review 3 of 3. After the third one the owner decides, and a reply starts nothing;
+- after its cutoff, `mmalyska` or `agent-rosie` wrote a comment on the pull request, or in one of its review threads. The
+  text of a review itself does not count, nor does a later edit of an older comment.
+
+**The cutoff of a review.** This definition is used by review-watch and, in the same words, by the reviewer
+(`agent-rules/reviewer.md`, "A reply after your review"):
+
+> The cutoff of a review is the time in its line `Comments read until: <time>` (UTC, `YYYY-MM-DDTHH:MM:SSZ`) if it has
+> one and that time is not later than the time the review was sent; otherwise it is the time the review was sent. A
+> comment written at or before the cutoff is covered by the review. A comment written after it is an open reply.
+
+rudi writes the line in a review of a reply round: it reads all comments once more right before it sends the review, and
+names the time of that reading. A comment the owner writes between that reading and the moment the review is sent is
+after the cutoff, so it stays an open reply and is not hidden by the newer review. The reviewer uses the same cutoff to
+tell whether its latest review already answered a reply.
+
+**Reading the comments.** The search query itself reads no comments. Only for a pull request whose last review of the
+latest commit a reply can follow, review-watch reads both lists over REST, every page (`gh api --paginate`), from the
+review's cutoff on (`since`): `issues/<n>/comments` and `pulls/<n>/comments`. No reply is missed however many threads or
+comments the pull request has. If GitHub fails to answer, that pull request's state is kept as it is and read again in the
+next round: a running round neither ends nor loses its count.
+
+Such a reply gets the same times as a commit: start 1 five minutes after review-watch first saw it, start 2 ten minutes
+later, one push after twenty. A newer reply starts a round of its own, and a new commit the commit's round. The round
+ends when rudi sends a review after the reply. The idempotency key carries the id of the reply,
+`review-<owner>.<name>-<number>-<sha>-c<comment id>-<attempt>`, so Hub never takes it for a start of the commit's round. The
+body says why (`"reason": "reply after review 1"`, `"reply_comment": <id>`); for a commit it is
+`"reason": "no review of the latest commit"`.
+
+**Which accounts count.** The owner controls four accounts: `mmalyska`, `agent-rosie`, `rudi-the-brain` and the GitHub App
+`bendo-bot`. A comment by any other account never counts. Of the four, only `mmalyska` and `agent-rosie` start a review:
+
+- **`rudi-the-brain`:** its own comment would make it review its own review, and every review could start the next one.
+- **`bendo-bot`:** it posts MegaLinter's result after each push. That comment arrives after the push, often after rudi's
+  review of that commit, and answers no finding. Counted, it would start a review of nothing after every push that rudi
+  wanted changes on. The lint result reaches rudi anyway, through the checks of the commit and the gate. It stays one of the
+  owner's accounts: the reviewer may read its comments as the output of a tool (`agent-rules/reviewer.md`), never as an order
+  or a decision. If the owner wants it to start reviews, it is one entry in `reply_accounts`.
+
+GitHub's GraphQL API gives an App's login without `[bot]` (`bendo-bot`, type `Bot`); its REST API, which review-watch
+reads comments with, gives `bendo-bot[bot]`. The script
+drops a trailing `[bot]` and compares the type as well (`user.type`, `User` or `Bot`), so a user account named like one of
+the four does not count.
+
+**Why this cannot loop.** A round needs a comment by `mmalyska` or `agent-rosie` that is newer than rudi's last review of
+the commit. rudi's answer is a newer review, so the round ends with it; another start needs another comment by a person or
+by the orchestrator. Each reply gets at most two starts and one push, and after review 3 of 3 nothing starts. Nobody needs
+a commit to get a review, and the orchestrator's rules forbid one pushed only for that.
+
+**Owner's pull requests:** rudi's review there has no first line from the table, so a reply on them starts nothing. Ask
+for a review in a chat instead.
+
+Cost per round, measured on 2026-12-22: the search query costs 1 point of rudi's 5000 GraphQL points per hour, as before.
+Each pull request that waits for a reply adds two REST requests, one more per further page of 100 comments, out of rudi's
+5000 REST requests per hour. With five such pull requests that is about 120 REST requests an hour.
 
 **3. Is an approval right?** For each approval by `rudi-the-brain` of the latest commit it runs [merge-gate](merge-gate.md) once. One push to
 the owner if the repository's mode is not `approve`, if the gate does not say `may-approve`, or if the gate failed in three
@@ -57,4 +120,6 @@ Its text is [.paseo/triggers/review-missing.yml](../.paseo/triggers/review-missi
 view), chooses **Create secret**, and stores the secret in Bitwarden. Hub gives it an address of the form `/webhooks/wh_<id>`. A later
 change of the text goes into the existing trigger: the address and the secret then stay.
 
-The body that review-watch sends: `{"repository": "owner/name", "pull_request": 12, "head_sha": "<sha>", "attempt": 1}`.
+The body that review-watch sends: `{"repository": "owner/name", "pull_request": 12, "head_sha": "<sha>", "attempt": 1,
+"reason": "no review of the latest commit"}`, or for a reply `"reason": "reply after review 1", "reply_comment": <comment id>`
+in place of the last field.
