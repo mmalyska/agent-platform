@@ -6,7 +6,7 @@ Updated 2026-12-22. Replace outdated text here instead of adding to it.
 
 - The [plan](plan.md) is approved (#54). T01 (home-ops #6849), H02 (I1 to I7, I10, I11) and T02 (dotfiles #46, #55) are complete, all 2026-12-21.
 - **Now: two weeks of use, until about 2027-01-04** (I9: no out-of-memory kill; the highest memory use of both containers). Then T03 and T04.
-- This branch, `docs/interactive-paseo-use`, carries the state from here on; T03's PR takes it.
+- The state branch is `docs/interactive-paseo-state` (renamed from `docs/interactive-paseo-use`, 2026-12-22, by the rule of agent-platform #57). T03's PR merges it in and carries it.
 
 ## Since T02
 
