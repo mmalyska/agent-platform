@@ -5,7 +5,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 - [x] H01 Password
 - [x] T01 Paseo in the dev-workspace pod
 - [x] H02 Merge, log in, test
-- [ ] T02 Instructions (review: dotfiles #46, agent-platform PR of `docs/interactive-paseo-state`)
+- [x] T02 Instructions
 - [ ] T03 After two weeks: SSH and memory
 - [ ] T04 Results
 
@@ -56,7 +56,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 
 ## T02 — Instructions
 
-- Status: review: dotfiles #46 (`workspace-agents.md`, `docs/remote-workspace.md`) and the agent-platform PR of `docs/interactive-paseo-state` (`docs/README.md`, with the plan's state). In dotfiles, `bash tests/ai/run.sh` has four FAILs that an unchanged `main` has too in this image (installer tests; CI on `main` is green). Grade: standard. Dependencies: H02.
+- Status: complete 2026-12-21: dotfiles #46 and agent-platform #55, merged; `/workspaces/AGENTS.md` regenerated with `chezmoi apply` of its script.
 - Files: dotfiles `home/.chezmoitemplates/workspace-agents.md`, `docs/remote-workspace.md`; agent-platform `docs/README.md`. (`AGENTS.md` and
   `docs/idea.md` changed with the PR of the plan, because T01 needs them.)
 - Change: the pod has two ways in; Paseo is started by the pod and never by an agent; what a restart does to a chat in each of them.

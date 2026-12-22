@@ -1,14 +1,19 @@
 # Handoff: interactive work in Paseo
 
-Updated 2026-12-21. Replace outdated text here instead of adding to it.
+Updated 2026-12-22. Replace outdated text here instead of adding to it.
 
 ## Where it stands
 
-- The [plan](plan.md) is approved (agent-platform #54, D1 to D8). H01 is done.
-- **T01 is home-ops #6849, merged 2026-12-21 19:45 UTC.** Step 1 of "After the merge" passed at 19:49. H02 is complete: I1 to I7, I10 and I11 passed. **T02 is in review:** dotfiles #46 and this branch's PR (it carries the plan's state). After both merge: `chezmoi apply` in the workspace rewrites `/workspaces/AGENTS.md`; then two weeks of use (I9, until about 2027-01-04), T03 and T04.
-- Seen in I10: Paseo names a worktree's branch from the first prompt (not always `<type>/<slug>`), and archiving a workspace removes the folder but keeps the local branch. Both are in dotfiles #46.
-- The test workspaces of I10 and I11 are archived and their seven local branches deleted (2026-12-21). Archiving also leaves an empty folder per project in `/workspaces/.paseo-worktrees`; harmless.
-- This branch, `docs/interactive-paseo-state`, carries the state and is the PR of T02 on the agent-platform side. After it merges, T03 and T04 keep their state on a new branch `docs/interactive-paseo-<suffix>`.
+- The [plan](plan.md) is approved (#54). T01 (home-ops #6849), H02 (I1 to I7, I10, I11) and T02 (dotfiles #46, #55) are complete, all 2026-12-21.
+- **Now: two weeks of use, until about 2027-01-04** (I9: no out-of-memory kill; the highest memory use of both containers). Then T03 and T04.
+- This branch, `docs/interactive-paseo-use`, carries the state from here on; T03's PR takes it.
+
+## Since T02
+
+- **The trial pod's Paseo as a second host:** the owner's web UI on `paseo-dev` could not add `paseo-trial` ("Transport closed (code 1006)": the trial daemon refused the origin). home-ops #6850 (merged 2026-12-22) sets `PASEO_CORS_ORIGINS` on the trial daemon to `paseo-dev`'s origin, one way only. The host list lives in the browser, not in the daemon: a chat in `paseo-dev` still cannot start agents in the trial pod.
+- **Open decision, for the review in T03:** the owner asked why two Paseo hosts are kept. Options as discussed 2026-12-22: A, two pods with one place to work (the trial daemon registered as a destination host of `paseo-dev`; not looked into); B, one pod with everything (unattended agents would get Argo CD sync, Terraform, exec); C, one pod with fewer rights (sync and Terraform move to the laptop). Recommended: A now, A or C at T03. Nothing decided; `idea.md` changes only after the owner agrees.
+- **dev-workspace still runs the old image** (`sha256:6c0c108b…`). The new one (`sha256:489fb30e…`, containers #868) carries `MISE_GO_SET_GOBIN=false` (containers #867): until it is in, the first home-ops commit after a pod restart needs `env -u GOBIN MISE_GO_SET_GOBIN=false git commit …`. Its digest change restarts this pod; that restart can serve as I8 if a disposable chat runs meanwhile.
+- dotfiles: `bash tests/ai/run.sh` has four installer FAILs in this image that `main` has too (CI is green); not looked into.
 
 ## The first sync
 
@@ -22,7 +27,7 @@ spec by itself at 19:48:17, with the plugin; it succeeded and restarted the pod 
 1. Done 2026-12-21 19:49 (Synced and Healthy on `fd5ef76`, 2/2 ready, "daemon started", route Accepted with a real host name, no placeholder left). Agent, read-only: `kubectl -n argocd get application dev-workspace` is Synced and Healthy; the pod in the namespace `dev-workspace` has two ready containers;
    `kubectl -n dev-workspace logs deploy/ws-dev-workspace -c paseo` shows "daemon started" without a missing token; the HTTPRoute is accepted.
 2. Done 2026-12-21: H02 (projects, profiles, I1 to I7, I10, I11).
-3. In review: T02, dotfiles #46 and this branch's PR.
+3. Done 2026-12-21: T02, dotfiles #46 and #55.
 4. Two weeks of use (I9: the highest memory use of both containers), then T03 and T04.
 
 If the pod does not come back: `kubectl -n dev-workspace describe pod` from the laptop's devcontainer. `Pending` means that no node has 7.5 GiB free (only `mc1` and `mc3` had, on
