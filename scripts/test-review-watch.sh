@@ -11,12 +11,18 @@ f="$FAKE/status"; [ "$1" = ls ] && f="$FAKE/ls"
 [ "$(cat "$f")" = FAIL ] && { echo "connection refused" >&2; exit 1; }
 cat "$f"
 EOF
-# gh: prints $fake/prs (exit 1 if "FAIL"); records the search string.
+# gh: `api graphql` prints $fake/prs and records the search string. `api repos/.../issues/<n>/comments` prints
+# $fake/issue-comments, `.../pulls/<n>/comments` $fake/thread-comments: one JSON array per page, as `--paginate` does, "[]"
+# without the file. Exit 1 if the file is "FAIL". REST calls are recorded in $fake/gh-calls.
 cat >"$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
-for a in "$@"; do case "$a" in q=*) echo "${a#q=}" >"$FAKE/search" ;; esac; done
-[ "$(cat "$FAKE/prs")" = FAIL ] && exit 1
-cat "$FAKE/prs"
+f="$FAKE/prs"
+for a in "$@"; do case "$a" in q=*) echo "${a#q=}" >"$FAKE/search" ;;
+  repos/*/issues/*/comments*) f="$FAKE/issue-comments"; echo "$*" >>"$FAKE/gh-calls" ;;
+  repos/*/pulls/*/comments*) f="$FAKE/thread-comments"; echo "$*" >>"$FAKE/gh-calls" ;; esac; done
+[ -f "$f" ] || { echo "[]"; exit 0; }
+[ "$(cat "$f")" = FAIL ] && exit 1
+cat "$f"
 EOF
 # curl: Hub (URL of the webhook) answers $fake/hub-code and records the body in $fake/bodies; ntfy answers 200. Each call is
 # one line in $fake/calls.
@@ -50,7 +56,7 @@ pr() {
 prs() { jq -nc --argjson n "$(printf '%s\n' "$@" | jq -s .)" '{data: {search: {nodes: $n}}}' >"$fake/prs"; }
 
 reset() {
-  rm -rf "$fake"; mkdir -p "$fake" "$tmp/home"; rm -f "$tmp/home/state.json"; : >"$fake/calls"; : >"$fake/bodies"
+  rm -rf "$fake"; mkdir -p "$fake" "$tmp/home"; rm -f "$tmp/home/state.json"; : >"$fake/calls"; : >"$fake/bodies"; : >"$fake/gh-calls"
   echo "$connected" >"$fake/status"; echo "$idle" >"$fake/ls"; echo 202 >"$fake/hub-code"; prs
 }
 # at <seconds> [VAR=value...]: one round of review-watch at that time
@@ -191,16 +197,17 @@ for bad in "300 600" "300 600 x" "1 2 3 4"; do
 done
 
 # --- Replies after a review that wants changes ---
-# rpr <repo#n> <sha> <review state> <review body> <review time> [comments JSON] [thread comments JSON]: a reviewed PR with replies
+# rpr <repo#n> <sha> <review state> <review body> <review time> [comments JSON] [thread comments JSON]: a reviewed PR; the
+# comments on it and in its review threads go to the fake REST lists
 rpr() {
-  jq -nc --arg k "$1" --arg s "$2" --arg t "$3" --arg b "$4" --arg at "$5" --argjson c "${6:-[]}" --argjson th "${7:-[]}" '{
+  echo "${6:-[]}" >"$fake/issue-comments"; echo "${7:-[]}" >"$fake/thread-comments"
+  jq -nc --arg k "$1" --arg s "$2" --arg t "$3" --arg b "$4" --arg at "$5" '{
     number: ($k | split("#")[1] | tonumber), isDraft: false, headRefOid: $s, author: {login: "agent-rosie"},
     repository: {nameWithOwner: ($k | split("#")[0])},
-    reviews: {nodes: [{state: $t, submittedAt: $at, body: $b, commit: {oid: $s}}]},
-    comments: {nodes: $c}, reviewThreads: {nodes: [{comments: {nodes: $th}}]}}'
+    reviews: {nodes: [{state: $t, submittedAt: $at, body: $b, commit: {oid: $s}}]}}'
 }
-# cm <id> <login> <kind> <time>: one comment
-cm() { jq -nc --argjson i "$1" --arg l "$2" --arg k "$3" --arg t "$4" '{databaseId: $i, createdAt: $t, author: {login: $l, __typename: $k}}'; }
+# cm <id> <login> <type> <time>: one comment as GitHub's REST API returns it
+cm() { jq -nc --argjson i "$1" --arg l "$2" --arg k "$3" --arg t "$4" '{id: $i, created_at: $t, user: {login: $l, type: $k}}'; }
 wrc="Would request changes (review 1 of 3)"; t0=2026-12-21T22:05:01Z; t1=2026-12-22T09:53:39Z; t2=2026-12-22T10:10:00Z
 reply_case() { # reply_case <name> <comments JSON> [thread comments JSON] [state] [body]: expects one start after 10 minutes, or none
   reset; prs "$(rpr o/a#30 rrr3030 "${4:-COMMENTED}" "${5:-$wrc}" "$t0" "$2" "${3:-[]}")"; at 0; at 600
@@ -230,9 +237,45 @@ reply_case x "[$(cm 114 mmalyska User "$t1")]" "[]" COMMENTED "Would approve"
 expect "reply after 'Would approve': no start" "^hub" 0
 reply_case x "[$(cm 115 mmalyska User "$t1")]" "[]" COMMENTED "Would request changes (review 3 of 3)"
 expect "reply after review 3 of 3: no start, the owner decides" "^hub" 0
-reset; prs "$(jq -c '.comments = {nodes: [{databaseId: 116, createdAt: "'"$t1"'", author: null}]}' <<<"$(rpr o/a#30 rrr3030 COMMENTED "$wrc" "$t0")")"
+reset; prs "$(rpr o/a#30 rrr3030 COMMENTED "$wrc" "$t0" '[{"id": 116, "created_at": "'"$t1"'", "user": null}]')"
 at 0; at 600
 expect "a comment by a deleted account: ignored" "^hub" 0
+
+# Both lists are read in full, from the time of the review on
+older="$(for i in $(seq 1 100); do cm $((2000 + i)) rudi-the-brain User "2026-12-21T22:05:0${i: -1}Z"; done | jq -sc .)"
+newer="$(for i in $(seq 1 30); do cm $((3000 + i)) github-actions Bot 2026-12-22T10:0$((i % 10)):00Z; done | jq -sc .)"
+reset; prs "$(rpr o/a#30 rrr3030 COMMENTED "$wrc" "$t0" "$newer" \
+  "$(jq -c '. + [{id: 117, created_at: "'"$t1"'", in_reply_to_id: 2001, user: {login: "mmalyska", type: "User"}}]' <<<"$older")
+$newer")"
+at 0; at 600
+expect "the only reply is in an older thread, on page 1 of 2: start" "^hub review-o.a-30-rrr3030-c117-1$" 1
+if grep -q -- "--paginate repos/o/a/pulls/30/comments?per_page=100&since=$t0" "$fake/gh-calls" &&
+  grep -q -- "--paginate repos/o/a/issues/30/comments?per_page=100&since=$t0" "$fake/gh-calls"
+then echo "PASS both lists are read page by page, since the review"; else echo "FAIL calls: $(cat "$fake/gh-calls")"; failed=1; fi
+reset; prs "$(pr o/a#30 rrr3030 agent-rosie)"; at 0
+reset; prs "$(pr o/a#30 rrr3030 agent-rosie rrr3030)"; at 0
+if [ ! -s "$fake/gh-calls" ]; then echo "PASS no comments read for a PR without a review that wants changes"
+else echo "FAIL calls: $(cat "$fake/gh-calls")"; failed=1; fi
+
+# A comment written while rudi reviewed: the review names the time until which it read the comments
+t15=2026-12-22T10:00:00Z
+reset; prs "$(rpr o/a#30 rrr3030 COMMENTED "Would request changes (review 2 of 3)
+
+Comments read until: $t15" "$t2" "[$(cm 118 mmalyska User 2026-12-22T10:05:00Z)]")"; at 0; at 600
+expect "a comment during the review, after the time it names: start" "^hub review-o.a-30-rrr3030-c118-1$" 1
+if grep -q "since=$t15" "$fake/gh-calls"; then echo "PASS read since the named time"; else echo "FAIL $(cat "$fake/gh-calls")"; failed=1; fi
+reset; prs "$(rpr o/a#30 rrr3030 COMMENTED "$wrc
+Comments read until: 2026-12-22T11:00:00Z" "$t2" "[$(cm 119 mmalyska User 2026-12-22T10:30:00Z)]")"; at 0; at 600
+expect "a named time later than the review counts as the review's time" "^hub review-o.a-30-rrr3030-c119-1$" 1
+
+# GitHub fails while a reply round runs: the state stays, nothing is lost
+reset; prs "$(rpr o/a#35 xxx3535 COMMENTED "$wrc" "$t0" "[$(cm 160 agent-rosie User "$t1")]")"; at 0; at 600
+echo FAIL >"$fake/thread-comments"; at 1500
+expect "comments cannot be read: no second start" "^hub review-o.a-35-xxx3535-c160-" 1
+if jq -e '.prs["o/a#35"].starts == 1 and .prs["o/a#35"].reply == 160' "$tmp/home/state.json" >/dev/null; then
+  echo "PASS comments cannot be read: the round is kept"; else echo "FAIL state: $(cat "$tmp/home/state.json")"; failed=1; fi
+echo "[]" >"$fake/thread-comments"; at 1600
+expect "comments readable again: the round goes on" "^hub review-o.a-35-xxx3535-c160-2$" 1
 
 # The limits of a reply round, as for a commit
 reset; prs "$(rpr o/a#31 sss3131 COMMENTED "$wrc" "$t0" "[$(cm 120 agent-rosie User "$t1")]")"

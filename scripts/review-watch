@@ -37,7 +37,7 @@ state_file="${REVIEW_WATCH_STATE:-$HOME/.local/state/review-watch/state.json}"
 interval="${REVIEW_WATCH_INTERVAL:-300}"
 reviewer=rudi-the-brain
 authors=(agent-rosie mmalyska)
-# Comments that start a review again, by login and the kind GitHub gives it (a User cannot pose as a Bot, nor the reverse).
+# Comments that start a review again, by login and the type GitHub gives it (a User cannot pose as a Bot, nor the reverse).
 # The owner controls four accounts. The other two never start one: rudi-the-brain would review its own review, and
 # bendo-bot, a GitHub App, posts MegaLinter's result after each push, which answers no finding (review-watch.md).
 # A comment by any other account never counts.
@@ -96,35 +96,46 @@ query='query($q: String!) {
     nodes { ... on PullRequest {
       number isDraft headRefOid author { login } repository { nameWithOwner }
       reviews(last: 20, author: "'"$reviewer"'") { nodes { state submittedAt body commit { oid } } }
-      comments(last: 30) { nodes { databaseId createdAt author { login __typename } } }
-      reviewThreads(last: 20) { nodes { comments(last: 5) { nodes { databaseId createdAt author { login __typename } } } } }
     } }
   }
 }'
 
-# Prints one line per open PR: "<repo>#<number> <head sha> <reviewed: true|false> <approved: true|false> <reply> <round>".
-# <reply> is the id of the latest comment that answers rudi's last review of the head commit, "-" if there is none; <round>
-# is the number of that review ("review <n> of 3", 1 without one).
+# Prints one line per open PR: "<repo>#<number> <head sha> <reviewed: true|false> <approved: true|false> <since> <round>".
+# <since> is set when rudi's last review of the head commit wants changes and is not review 3 of 3, so that a reply can
+# follow it: the time after which a comment is a reply. That is when the review was sent, or the earlier time it names in a
+# line "Comments read until: <time>" (agent-rules/reviewer.md), so that a comment written while rudi reviewed still counts.
+# "-" when no reply can follow. <round> is the number of that review ("review <n> of 3", 1 without one).
 pull_requests() {
   local q="is:pr is:open draft:false" r a
   for r in $REVIEW_WATCH_REPOS; do q+=" repo:$r"; done
   for a in "${authors[@]}"; do q+=" author:$a"; done
-  gh api graphql -f query="$query" -f q="$q" | jq -r --argjson authors "$(printf '%s\n' "${authors[@]}" | jq -R . | jq -s .)" \
-    --argjson replies "$reply_accounts" '
-    def replier: .author as $a | $a != null and $replies[$a.login | sub("\\[bot\\]$"; "")] == $a.__typename;
+  gh api graphql -f query="$query" -f q="$q" | jq -r --argjson authors "$(printf '%s\n' "${authors[@]}" | jq -R . | jq -s .)" '
     .data.search.nodes[] | select(.isDraft | not) | select(.author.login as $l | $authors | index($l))
     | .headRefOid as $h
     | [.reviews.nodes[] | select(.state != "PENDING" and .commit.oid == $h)] as $r
     | ($r | sort_by(.submittedAt) | last) as $last
     | ([$last.body // "" | capture("\\(review (?<n>[0-9]+) of 3\\)") | .n | tonumber] | first) as $round
+    | ([$last.body // "" | capture("Comments read until: *(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z)") | .t] | first) as $read
     | (if $last != null and ($last.state == "CHANGES_REQUESTED"
           or ($last.body // "" | test("^\\s*(Would request changes|Changes requested)")))
           and ($round // 1) < 3
-       then [(.comments.nodes[]?), (.reviewThreads.nodes[]?.comments.nodes[]?)]
-         | map(select(.createdAt > $last.submittedAt and replier)) | sort_by(.createdAt) | last | .databaseId // null
-       else null end) as $reply
+       then (if $read != null and $read < $last.submittedAt then $read else $last.submittedAt end)
+       else null end) as $since
     | "\(.repository.nameWithOwner)#\(.number) \($h) \($r | length > 0) \([$r[].state] | index("APPROVED") != null)" +
-      " \($reply // "-") \($round // 1)"'
+      " \($since // "-") \($round // 1)"'
+}
+
+# latest_reply <repo> <number> <since>: prints the id of the newest comment by a reply account that was written after
+# <since>, on the pull request or in one of its review threads, or "-". Both lists are read in full, page by page; GitHub's
+# `since` drops the comments that were last changed before it. Fails when GitHub does.
+latest_reply() {
+  local issue thread
+  issue=$(gh api --paginate "repos/$1/issues/$2/comments?per_page=100&since=$3") || return 1
+  thread=$(gh api --paginate "repos/$1/pulls/$2/comments?per_page=100&since=$3") || return 1
+  printf '%s\n%s\n' "$issue" "$thread" | jq -rs --arg since "$3" --argjson replies "$reply_accounts" '
+    [.[][]] | map(select(.created_at > $since and .user != null
+      and $replies[.user.login | sub("\\[bot\\]$"; "")] == .user.type))
+    | sort_by(.created_at) | last | .id // "-"'
 }
 
 review_running() { # true when the daemon runs an agent, or when that cannot be told
@@ -157,9 +168,13 @@ check_reviews() {
   set_state --argjson keys "$(cut -d' ' -f1 <<<"$prs" | jq -R 'select(length > 0)' | jq -s .)" \
     'def listed: with_entries(select(.key as $k | $keys | index($k)));
      .prs = ((.prs // {}) | listed) | .approvals = ((.approvals // {}) | listed)'
-  while read -r key sha reviewed approved reply round; do
+  while read -r key sha reviewed approved since round; do
     [ -n "$key" ] || continue
     [ "$approved" = true ] && check_approval "$key" "$sha"
+    reply=""
+    if [ "$since" != - ] && ! reply=$(latest_reply "${key%#*}" "${key##*#}" "$since"); then
+      log "$key: reading its comments failed, its state stays as it is"; continue
+    fi
     [ "$reply" = - ] && reply=""
     if [ "$reviewed" = true ] && [ -z "$reply" ]; then set_state --arg k "$key" 'del(.prs[$k])'; continue; fi
     [ "$reviewed" = true ] || reply=""

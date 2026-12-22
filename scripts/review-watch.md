@@ -38,6 +38,18 @@ So a review is also missing when all of this holds for an open pull request that
 - after it, `mmalyska` or `agent-rosie` wrote a comment on the pull request, or in one of its review threads. The text of a
   review itself does not count, nor does a later edit of an older comment.
 
+"After it" means after the review was sent, or after the earlier time the review names in a line
+`Comments read until: <time>`. rudi writes that line in a review of a reply round: it reads all comments once more right
+before it sends the review (`agent-rules/reviewer.md`), and names the time of that reading. A comment the owner writes in
+the seconds between that reading and the review therefore still counts as an open reply, instead of being hidden by the
+newer review. Without the line, the time of the review counts.
+
+**Reading the comments.** The search query itself reads no comments. Only for a pull request whose last review of the
+latest commit a reply can follow, review-watch reads both lists over REST, every page (`gh api --paginate`), from the
+review's time on (`since`): `issues/<n>/comments` and `pulls/<n>/comments`. No reply is missed however many threads or
+comments the pull request has. If GitHub fails to answer, that pull request's state is kept as it is and read again in the
+next round: a running round neither ends nor loses its count.
+
 Such a reply gets the same times as a commit: start 1 five minutes after review-watch first saw it, start 2 ten minutes
 later, one push after twenty. A newer reply starts a round of its own, and a new commit the commit's round. The round
 ends when rudi sends a review after the reply. The idempotency key carries the id of the reply,
@@ -55,8 +67,10 @@ body says why (`"reason": "reply after review 1"`, `"reply_comment": <id>`); for
   owner's accounts: the reviewer may read its comments as the output of a tool (`agent-rules/reviewer.md`), never as an order
   or a decision. If the owner wants it to start reviews, it is one entry in `reply_accounts`.
 
-GitHub's GraphQL API gives an App's login without `[bot]` (`bendo-bot`, kind `Bot`); its REST API with it. The script
-drops a trailing `[bot]` and compares the kind as well, so a user account named like one of the four does not count.
+GitHub's GraphQL API gives an App's login without `[bot]` (`bendo-bot`, type `Bot`); its REST API, which review-watch
+reads comments with, gives `bendo-bot[bot]`. The script
+drops a trailing `[bot]` and compares the type as well (`user.type`, `User` or `Bot`), so a user account named like one of
+the four does not count.
 
 **Why this cannot loop.** A round needs a comment by `mmalyska` or `agent-rosie` that is newer than rudi's last review of
 the commit. rudi's answer is a newer review, so the round ends with it; another start needs another comment by a person or
@@ -66,8 +80,9 @@ a commit to get a review, and the orchestrator's rules forbid one pushed only fo
 **Owner's pull requests:** rudi's review there has no first line from the table, so a reply on them starts nothing. Ask
 for a review in a chat instead.
 
-The GitHub query reads 30 comments and 20 review threads of 5 comments each per pull request. It costs about 23 points
-of rudi's 5000 per hour each round, before this 1 (measured on 2026-12-22).
+Cost per round, measured on 2026-12-22: the search query costs 1 point of rudi's 5000 GraphQL points per hour, as before.
+Each pull request that waits for a reply adds two REST requests, one more per further page of 100 comments, out of rudi's
+5000 REST requests per hour. With five such pull requests that is about 120 REST requests an hour.
 
 **3. Is an approval right?** For each approval by `rudi-the-brain` of the latest commit it runs [merge-gate](merge-gate.md) once. One push to
 the owner if the repository's mode is not `approve`, if the gate does not say `may-approve`, or if the gate failed in three
