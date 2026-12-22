@@ -58,5 +58,12 @@ approval of the work. Read [models.md](models.md) as well, and
 ## State
 
 Keep the status of each task in the plan's `tasks.md`, on a branch of its own: `docs/<plan>-state`, where `<plan>` is
-the name of the plan's folder. Open no pull request for it. **Commit and push it whenever a task starts, gets a review,
-or ends.** A new chat continues from this branch and the pull requests, not from an old chat.
+the name of the plan's folder (the top folder, if the plan has stages). Open no pull request for it. **Commit and push it
+whenever a task starts, gets a review, or ends.** A new chat continues from this branch and the pull requests, not from an
+old chat. If the branch already exists, continue on it: an interactive session may have written to it too.
+
+The state reaches the default branch with the plan's pull requests: merge the state branch into a task's branch before
+you open its pull request, and again before the owner merges it if the state moved. The last pull request of the plan
+carries the final state. If the plan's scope does not include the plan's own folder, ask the owner instead of widening it.
+After a merge, merge the default branch into the state branch (never force-push). At the end, say that the state branch
+can be deleted.
