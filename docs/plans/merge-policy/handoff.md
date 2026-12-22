@@ -4,6 +4,7 @@ Updated 2026-12-22, session 14. Replace outdated text here instead of adding to 
 
 ## Where it stands
 
+- **The state branch is `docs/merge-policy-state`** (renamed from `docs/merge-policy-rollout`, 2026-12-22, by the rule of agent-platform #57). T08's PR merges it in.
 - **Stage 1 is complete.** Paseo Hub and the orchestrator were tried, and **Hub stays** (owner). [Results](../../research/hub-trial.md), tests R1–R16 in
   [tasks.md](tasks.md).
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
