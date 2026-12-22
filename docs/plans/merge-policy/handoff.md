@@ -34,7 +34,7 @@ Updated 2026-12-22, session 14. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | H03 goes on: the orchestrator of home-ops `.plans/alerts-ntfy` waits for the owner's step (T01 and T02 merged) | The fix for replies is live since 2026-12-22 12:24 UTC: agent-platform #56, containers #868 (image `sha256:489fb30e…`), home-ops #6859, `review-missing.yml` pasted into Hub |
+| Owner | H03 goes on: home-ops `.plans/alerts-ntfy` has T01, T02, H01 and H04 complete, and the test of H02 passed; one week of Discord and ntfy until about 2026-12-29, then its T03 and H03. **Its current state is in home-ops** (`.plans/alerts-ntfy/tasks.md` on `docs/alerts-ntfy-state`): read it there | The fix for replies is live since 2026-12-22 12:24 UTC: agent-platform #56, containers #868 (image `sha256:489fb30e…`), home-ops #6859, `review-missing.yml` pasted into Hub |
 | Agent | T08: note the **third** deploy and restart of the agent pods (containers #868, home-ops #6859). The scope allows two; the owner approved the third on #6859 (2026-12-22, review and comment), without a change of plan.md | rudi asked for a plan amendment on #6859; the owner decided instead |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
