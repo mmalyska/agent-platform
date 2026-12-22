@@ -147,6 +147,13 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - Steps: start a chat in the trial pod: "Carry out `<path>` as its orchestrator. Your rules are in /opt/agent-rules/orchestrator.md." Approve and merge
   its PRs.
 - Done: G8 has a result.
+- Progress (2026-12-22), evidence for G8 and G9:
+  - Started 2026-12-21 21:14 UTC in the trial pod (state branch `docs/alerts-ntfy-state` in home-ops). The owner did H01 first and gave the secret's ID.
+  - T01, home-ops #6851: rudi 3 min after the PR, "Would request changes" (a silently cut 901-byte description; T02 guidance overstated `maxAlerts`); 18 min later "Would approve" on the fix. Merged.
+  - T02, home-ops #6852: rudi 4 min after the PR, two findings (body size; a Bitwarden ID in the manifest). The owner decided both without a code change: the largest alert text in the cluster is 719 bytes; the ID pattern is the repository's own. The second led to home-ops #6857 and #6858 (the rule's wording). No re-review came (the gap in G8), the owner merged.
+  - The orchestrator asked the owner only about those two findings, which the plan did not answer.
+  - Outside H03, the same week: rudi caught a wrong task line (containers #868: T04, not T02) and a rollout beyond the plan's limit (home-ops #6859); both were right. Its first review of agent-platform #56 found three real gaps, all fixed in three rounds.
+  - Next: H04 (the owner subscribes to `alerts`), then H02 (a test and one week of Discord and ntfy), then T03 and H03 of alerts-ntfy.
 
 ## T08 — Results, and the plan for stage 4
 
