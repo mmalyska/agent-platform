@@ -11,7 +11,7 @@ Updated 2026-12-22, session 14. Replace outdated text here instead of adding to 
   result. One gap: S6 was tried only for a PR of the owner.
 - **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T05, T07, T09, H01 and H02 are complete.
   H03 runs: the orchestrator carries out home-ops `.plans/alerts-ntfy`.
-- **A reply without a commit got no review** (home-ops #6852, 2026-12-22, G8). The fix is open as agent-platform #56 (`fix/merge-policy-review-replies`; review 1 of 3 wanted three changes, fixed in new commits):
+- **A reply without a commit got no review** (home-ops #6852, 2026-12-22, G8). The fix is open as agent-platform #56 (`fix/merge-policy-review-replies`; review 1 of 3 wanted three changes and review 2 of 3 one, all fixed in new commits):
   `review-watch` starts a review after a reply by `mmalyska` or `agent-rosie` to a review that wants changes, and the rules of the reviewer,
   the orchestrator and the sub-agents say how. It touches `scripts/`, `agent-rules/` and `.paseo/triggers/review-missing.yml`.
   After the merge: a PR in containers moves `AGENT_PLATFORM_SHA` in `apps/dev-workstation/Dockerfile` (Renovate watches it as a

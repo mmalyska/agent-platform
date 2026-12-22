@@ -267,6 +267,21 @@ if grep -q "since=$t15" "$fake/gh-calls"; then echo "PASS read since the named t
 reset; prs "$(rpr o/a#30 rrr3030 COMMENTED "$wrc
 Comments read until: 2026-12-22T11:00:00Z" "$t2" "[$(cm 119 mmalyska User 2026-12-22T10:30:00Z)]")"; at 0; at 600
 expect "a named time later than the review counts as the review's time" "^hub review-o.a-30-rrr3030-c119-1$" 1
+# The cutoff's edge: a comment at the cutoff is covered by the review, one a second later is open
+reset; prs "$(rpr o/a#30 rrr3030 COMMENTED "Would request changes (review 2 of 3)
+Comments read until: $t15" "$t2" "[$(cm 122 mmalyska User "$t15")]")"; at 0; at 600
+expect "a comment at the cutoff is covered: no start" "^hub" 0
+reset; prs "$(rpr o/a#30 rrr3030 COMMENTED "Would request changes (review 2 of 3)
+Comments read until: $t15" "$t2" "[$(cm 123 mmalyska User 2026-12-22T10:00:01Z)]")"; at 0; at 600
+expect "a comment one second after the cutoff is open: start" "^hub review-o.a-30-rrr3030-c123-1$" 1
+
+# One definition of the cutoff, word for word, in review-watch.md, the reviewer's rules and the script
+cutoff_text() { # cutoff_text <file>: the sentence "The cutoff of a review is ... an open reply." with prefixes and line breaks removed
+  sed -E 's/^[[:space:]]*(#|>)?[[:space:]]*//' "$1" | tr '\n' ' ' | grep -oP 'The cutoff of a review is .*?an open reply\.' | head -1
+}
+c1=$(cutoff_text "$here/review-watch.md"); c2=$(cutoff_text "$here/../agent-rules/reviewer.md"); c3=$(cutoff_text "$here/review-watch")
+if [ -n "$c1" ] && [ "$c1" = "$c2" ] && [ "$c1" = "$c3" ]; then echo "PASS one definition of the cutoff in all three files"
+else printf 'FAIL definitions differ:\n  %s\n  %s\n  %s\n' "$c1" "$c2" "$c3"; failed=1; fi
 
 # GitHub fails while a reply round runs: the state stays, nothing is lost
 reset; prs "$(rpr o/a#35 xxx3535 COMMENTED "$wrc" "$t0" "[$(cm 160 agent-rosie User "$t1")]")"; at 0; at 600

@@ -35,18 +35,24 @@ So a review is also missing when all of this holds for an open pull request that
 - rudi's last review of the latest commit wants changes: its first line is `Would request changes` or `Changes requested`,
   or its state is `REQUEST_CHANGES` (the scratch repository);
 - it is not review 3 of 3. After the third one the owner decides, and a reply starts nothing;
-- after it, `mmalyska` or `agent-rosie` wrote a comment on the pull request, or in one of its review threads. The text of a
-  review itself does not count, nor does a later edit of an older comment.
+- after its cutoff, `mmalyska` or `agent-rosie` wrote a comment on the pull request, or in one of its review threads. The
+  text of a review itself does not count, nor does a later edit of an older comment.
 
-"After it" means after the review was sent, or after the earlier time the review names in a line
-`Comments read until: <time>`. rudi writes that line in a review of a reply round: it reads all comments once more right
-before it sends the review (`agent-rules/reviewer.md`), and names the time of that reading. A comment the owner writes in
-the seconds between that reading and the review therefore still counts as an open reply, instead of being hidden by the
-newer review. Without the line, the time of the review counts.
+**The cutoff of a review.** This definition is used by review-watch and, in the same words, by the reviewer
+(`agent-rules/reviewer.md`, "A reply after your review"):
+
+> The cutoff of a review is the time in its line `Comments read until: <time>` (UTC, `YYYY-MM-DDTHH:MM:SSZ`) if it has
+> one and that time is not later than the time the review was sent; otherwise it is the time the review was sent. A
+> comment written at or before the cutoff is covered by the review. A comment written after it is an open reply.
+
+rudi writes the line in a review of a reply round: it reads all comments once more right before it sends the review, and
+names the time of that reading. A comment the owner writes between that reading and the moment the review is sent is
+after the cutoff, so it stays an open reply and is not hidden by the newer review. The reviewer uses the same cutoff to
+tell whether its latest review already answered a reply.
 
 **Reading the comments.** The search query itself reads no comments. Only for a pull request whose last review of the
 latest commit a reply can follow, review-watch reads both lists over REST, every page (`gh api --paginate`), from the
-review's time on (`since`): `issues/<n>/comments` and `pulls/<n>/comments`. No reply is missed however many threads or
+review's cutoff on (`since`): `issues/<n>/comments` and `pulls/<n>/comments`. No reply is missed however many threads or
 comments the pull request has. If GitHub fails to answer, that pull request's state is kept as it is and read again in the
 next round: a running round neither ends nor loses its count.
 

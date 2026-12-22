@@ -102,8 +102,10 @@ query='query($q: String!) {
 
 # Prints one line per open PR: "<repo>#<number> <head sha> <reviewed: true|false> <approved: true|false> <since> <round>".
 # <since> is set when rudi's last review of the head commit wants changes and is not review 3 of 3, so that a reply can
-# follow it: the time after which a comment is a reply. That is when the review was sent, or the earlier time it names in a
-# line "Comments read until: <time>" (agent-rules/reviewer.md), so that a comment written while rudi reviewed still counts.
+# follow it. It is that review's cutoff, as review-watch.md defines it, in the same words as agent-rules/reviewer.md:
+#   The cutoff of a review is the time in its line `Comments read until: <time>` (UTC, `YYYY-MM-DDTHH:MM:SSZ`) if it has
+#   one and that time is not later than the time the review was sent; otherwise it is the time the review was sent. A
+#   comment written at or before the cutoff is covered by the review. A comment written after it is an open reply.
 # "-" when no reply can follow. <round> is the number of that review ("review <n> of 3", 1 without one).
 pull_requests() {
   local q="is:pr is:open draft:false" r a

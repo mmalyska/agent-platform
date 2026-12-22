@@ -94,13 +94,19 @@ You start in `/workspaces`. Each repository has its checkout in `/workspaces/<re
 
 The author may answer your findings without a new commit: the change is right as it is, or the owner decided. `review-watch`
 then starts you again, with the reason "reply after review <n>". This applies when there is no new commit since your last
-review of the pull request, that review wanted changes and was not review 3 of 3, and since it `mmalyska` or `agent-rosie`
-has commented on the pull request or in one of its review threads. "Since it" means after the time in its line
-`Comments read until:` (step 7) if it has one, else after it was sent. When no such comment is left, another run has
-answered the reply: send nothing.
+review of the pull request, that review wanted changes and was not review 3 of 3, and `mmalyska` or `agent-rosie` has
+commented on the pull request or in one of its review threads after that review's cutoff. The cutoff is the one
+`review-watch` uses, defined word for word as in `scripts/review-watch.md` of agent-platform:
 
-1. **Read every comment since your last review**, on the pull request and in its review threads. Both lists can be longer
-   than a page, so read all pages:
+> The cutoff of a review is the time in its line `Comments read until: <time>` (UTC, `YYYY-MM-DDTHH:MM:SSZ`) if it has
+> one and that time is not later than the time the review was sent; otherwise it is the time the review was sent. A
+> comment written at or before the cutoff is covered by the review. A comment written after it is an open reply.
+
+When your latest review of this commit, whichever run sent it, leaves no open reply by `mmalyska` or `agent-rosie`, it
+has answered every reply: send nothing.
+
+1. **Read every comment after the cutoff of your last review**, on the pull request and in its review threads. Both
+   lists can be longer than a page, so read all pages:
 
    ```sh
    gh api --paginate "repos/<owner>/<repository>/issues/<number>/comments?per_page=100"
@@ -128,9 +134,12 @@ answered the reply: send nothing.
    request, and both lists of comments with the commands of step 1. Note the time of this reading, in UTC
    (`date -u +%FT%TZ`).
    - A newer commit: send nothing. Another run reviews that one.
-   - A review of yours for this commit that is newer than the comments you answer: send nothing. Another run answered them.
+   - Your latest review of this commit, whichever run sent it, leaves no open reply: every comment by `mmalyska` or
+     `agent-rosie` was written at or before its cutoff. Send nothing: that review answered them. Compare with its
+     cutoff, never with the time it was sent: a comment written after its `Comments read until:` time is still open even
+     when the review was sent later, and your review answers it.
    - A new comment by `mmalyska` or `agent-rosie`: take it into account as in steps 2 to 4, then read again.
 
    Put the time of the last reading into the review, in a line of its own above the output of the gate:
-   `Comments read until: <time>`. `review-watch` counts every comment after that time as a reply that is still open, so a
-   comment written while you send the review is not lost.
+   `Comments read until: <time>`. That time becomes the cutoff of your review, so a comment written while you send the
+   review is an open reply, and is not lost.
