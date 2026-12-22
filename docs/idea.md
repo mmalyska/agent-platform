@@ -200,6 +200,7 @@ Not part of the platform:
 | 2026-12-19 | **Paseo Hub stays.** It starts `rudi-the-brain` for every review. Its embedded database is enough for now. Before real repositories are connected, the gaps of the trial are closed ([results](research/hub-trial.md)). |
 | 2026-12-18 | The owner's interactive sessions move from dev-workspace to Paseo at some point, after the paths stage of the merge policy and with a plan of its own. dev-workspace is then removed. The way in when Paseo is down is the local devcontainer on the owner's laptop, which uses the same image. |
 | 2026-12-21 | **Interactive work moves to Paseo inside dev-workspace:** the pod and its volumes stay and get a Paseo container. This replaces the removal of dev-workspace in the row above. Whether SSH stays as a way to work is decided after two weeks of use. See the [plan](plans/interactive-paseo/plan.md). |
+| 2026-12-22 | **Two Paseo pods stay:** dev-workspace (the owner's interactive work, with Argo CD sync, Terraform and exec) and the trial pod (unattended agents, fewer rights), worked from one place, the web UI of dev-workspace. This keeps "one pod per credential set and configuration" (2026-12-16). Not one pod with everything, and not one pod with fewer rights; the owner may change this later. See the [plan](plans/interactive-paseo/plan.md). |
 
 ## Private repositories
 
