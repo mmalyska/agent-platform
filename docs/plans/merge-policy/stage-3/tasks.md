@@ -71,7 +71,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - Status: complete: agent-platform #45, merged 2026-12-21. Grade: strong. Dependencies: T01 for the names.
 - Fix (2026-12-26, seen by the owner in H03 and in interactive Paseo chats): after a pull request opened, nobody followed it. Sub-agents ended
   without looking at CI, the orchestrator only checked that the pull request existed and relied on a heartbeat, and "would merge" did not
-  ask for green checks. PR `fix/merge-policy-watch-prs` (status: review): sub-agents and the orchestrator watch each pull request with
+  ask for green checks. agent-platform #60 (merged 2026-12-26, two rounds; rudi's review 1 made the orchestrator find a PR from the sub-agent's branch at once): sub-agents and the orchestrator watch each pull request with
   Paseo's `subscribe_change_request` (checks, reviews, comments, closure), the heartbeat stays as a fallback, a failed check goes back to
   the sub-agent, and "would merge" needs green checks. Reaches the pods with the next image, together with #58 and #59.
 - Files: agent-platform `agent-rules/*.md`, `agent-rules/repositories.yaml`, `.paseo/triggers/*.yml`, `.github/CODEOWNERS`, `AGENTS.md`;
