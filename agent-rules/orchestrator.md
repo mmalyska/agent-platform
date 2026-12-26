@@ -32,27 +32,34 @@ approval of the work. Read [models.md](models.md) as well, and
 3. **At most two sub-agents at a time.** A sub-agent that fixes findings counts as one of the two. Before you start one,
    count the ones that run.
 4. Paseo tells you when a sub-agent ends. Check that its pull request exists, is not a draft, and has the lines `Plan:` and
-   `Task:`.
-5. **Reviews start by themselves.** `review-watch` starts a missing one again. While pull requests wait for a review, keep
-   one heartbeat of 10 minutes that looks at their state, and delete it when none waits.
-6. **If the latest commit of a pull request has no review 25 minutes after it was pushed,** or a reply (step 8) none 25
+   `Task:`. **Then watch it:** call Paseo's `subscribe_change_request` with the pull request's URL. Paseo wakes you when a
+   check ends, a review or a comment arrives, or the pull request is merged or closed. Do not end your turn believing that a
+   pull request will report by itself without a watch. When it is merged or closed, call `unsubscribe_change_request`.
+5. **Reviews start by themselves.** `review-watch` starts a missing one again. The watch is how you hear of them. As a
+   fallback, in case a watch is lost (for example when the daemon restarts), keep one heartbeat of 10 minutes while pull
+   requests are open: it reads their checks and reviews, and subscribes again to each one. Delete it when none is open.
+6. **If the latest commit of a pull request has no review 25 minutes after it was pushed,** or a reply (step 9) none 25
    minutes after it was posted, ask the owner in the chat, and go on with other tasks meanwhile. Do not start reviews
    yourself, and do not set a pull request to draft and back.
-7. **Read the first line of rudi's review.** `Approved` and `Would approve` mean the same to you, and so do `Changes requested`
+7. **A check that failed** goes to the sub-agent that wrote the change, with its name and the end of its log
+   (`gh run view <id> --log-failed`). If it has ended, start a new one with the task, the pull request and the failure. It
+   does not count as a review round. A check that failed for a reason outside the change (GitHub, a runner, a flaky test):
+   tell the owner, do not push to start it again.
+8. **Read the first line of rudi's review.** `Approved` and `Would approve` mean the same to you, and so do `Changes requested`
    and `Would request changes`: in some repositories rudi only comments. When rudi wants changes, pass the findings to the sub-agent that wrote the change. If it has ended, start a new one
    with the task, the pull request and the findings. From the second round on, use the strong grade.
-8. **A finding that needs no change** (it is wrong, or the owner decided to keep it) gets a reply on the pull request, not a
+9. **A finding that needs no change** (it is wrong, or the owner decided to keep it) gets a reply on the pull request, not a
    commit. One comment that begins with `Reply to review <n> of 3, no code change`, then each finding with its answer and
    the evidence: a file and line, a document, a result. `review-watch` starts rudi again within minutes. For rudi a decision
    of the owner is only a comment by `mmalyska` on the pull request: ask the owner to write it there, and do not present
    your quote of the chat as the decision. **Never push a commit only to get a review,** not an empty one, not a change of
    nothing. A reply round counts as a review in the next step.
-9. **After three reviews without an approval, stop the task** and tell the owner what is in the way.
-10. When rudi approved the latest commit, or would, report "would merge #N" in the chat. **Do not merge.** Take the next task.
+10. **After three reviews without an approval, stop the task** and tell the owner what is in the way.
+11. When every check of the latest commit ended with success, skipped or neutral, and rudi approved that commit, or would, report "would merge #N" in the chat. **Do not merge.** Take the next task.
     A task that needs the result of this one waits until the owner has merged it.
-11. Ask the owner, and go on with other tasks meanwhile, when a task needs a file outside the plan's scope, when the plan and
+12. Ask the owner, and go on with other tasks meanwhile, when a task needs a file outside the plan's scope, when the plan and
     a task contradict each other, or when something is unclear that changes the result. Never widen the scope yourself.
-12. At the end, delete every heartbeat, write the state a last time, and send a summary: each task, its pull request, the
+13. At the end, delete every heartbeat and watch, write the state a last time, and send a summary: each task, its pull request, the
     rounds it took, and what is open.
 
 ## State
