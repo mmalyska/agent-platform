@@ -36,6 +36,9 @@ This file carries the progress, so that `plan.md` needs the owner once.
 ## T01 — The gate
 
 - Status: complete: agent-platform #45, merged 2026-12-21. Grade: strong. Dependencies: none.
+- Fix (2026-12-26, H03): the gate refused every archive PR (home-ops #6882): the move of the plan's folder and both plan lists are in
+  no plan's scope. PR `fix/merge-policy-archive-scope` (status: review) counts them as in scope when the PR moves its own `plan.md` to
+  `.archive/` + the same path, and hints at the right `Plan:` line when it names the archive path. 7 new tests (38).
 - Files: agent-platform `scripts/merge-gate` (Python, standard library; `gh` and `yq` as programs), `scripts/merge-gate.md`,
   `scripts/test-merge-gate.py`, `.github/workflows/` (CI runs the tests of `scripts/`).
 - Change: `merge-gate <owner/name> <number> [--json]` with the checks of the plan's table. It ends with 0 for `may-approve`, 1 for
