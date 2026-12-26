@@ -35,12 +35,16 @@ approval of the work. Read [models.md](models.md) as well, and
    (`feat/<plan>-<task>`). As soon as a pull request from it exists (`gh pr list --head <branch> --state all`), check that it is
    not a draft and has the lines `Plan:` and `Task:`, and call Paseo's `subscribe_change_request` with its URL. The call returns
    the current state; after that Paseo wakes you when a check ends, a review or a comment arrives, or the pull request is merged
-   or closed. Do not end your turn believing that a pull request will report by itself without a watch. When it is merged or
-   closed, call `unsubscribe_change_request`. A sub-agent ends only after its checks, with their results: take them as its report.
+   or closed. Do not end your turn believing that a pull request will report by itself without a watch. A sub-agent ends only
+   after its checks, with their results: take them as its report.
+   **Watch until the verdict, not until the merge.** When a pull request has its verdict (step 10 or 11) or is closed, call
+   `unsubscribe_change_request`. The owner's merge can come hours later, and every wake-up after the prompt cache's hour reads
+   the whole chat again at full price.
 5. **Reviews start by themselves.** `review-watch` starts a missing one again. The watch is how you hear of them. Keep one
-   heartbeat of 10 minutes **while a sub-agent runs or a pull request is open**: it looks for new pull requests from the branches
-   of running sub-agents, reads the checks and reviews of the open ones, and subscribes again to each, in case a watch was lost
-   (for example when the daemon restarts). Delete it when no sub-agent runs and no pull request is open.
+   heartbeat of 10 minutes **while a sub-agent runs or a pull request waits for its verdict**: it looks for new pull requests from
+   the branches of running sub-agents, reads the checks and reviews of the waiting ones, and subscribes again to each, in case a
+   watch was lost (for example when the daemon restarts). A pull request that waits only for the owner's merge does not count.
+   Delete it when no sub-agent runs and no pull request waits for its verdict.
 6. **If the latest commit of a pull request has no review 25 minutes after it was pushed,** or a reply (step 9) none 25
    minutes after it was posted, ask the owner in the chat, and go on with other tasks meanwhile. Do not start reviews
    yourself, and do not set a pull request to draft and back.
@@ -59,7 +63,9 @@ approval of the work. Read [models.md](models.md) as well, and
    nothing. A reply round counts as a review in the next step.
 10. **After three reviews without an approval, stop the task** and tell the owner what is in the way.
 11. When every check of the latest commit ended with success, skipped or neutral, and rudi approved that commit, or would, report "would merge #N" in the chat. **Do not merge.** Take the next task.
-    A task that needs the result of this one waits until the owner has merged it.
+    A task that needs the result of this one waits until the owner has merged it. Do not watch or poll for the merge: when
+    nothing else can go on, write the state, say which merges you wait for, and end your turn. The owner tells you when they
+    merged. If that comes after the prompt cache's hour, the owner starts a new chat, which goes on from the state.
 12. Ask the owner, and go on with other tasks meanwhile, when a task needs a file outside the plan's scope, when the plan and
     a task contradict each other, or when something is unclear that changes the result. Never widen the scope yourself.
 13. At the end, delete every heartbeat and watch, write the state a last time, and send a summary: each task, its pull request, the
