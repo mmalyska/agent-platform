@@ -26,6 +26,11 @@ merge-gate <owner/name> <number> [--json]
 
 A file on the owner's path is a note, not a failure: GitHub then asks for the owner's approval as well.
 
+**The PR that archives its own plan** (home-ops: `git mv .plans/<slug> .archive/.plans/<slug>`) names the plan where it is on the
+default branch, not its archive path. When it moves that `plan.md` to `.archive/` + the same path, the gate also counts as in scope: the
+plan's folder, its new place under `.archive/`, and the list of plans next to the folder and in the archive (`list.md`; home-ops
+`.plans/list.md` and `.archive/.plans/list.md`). Only for a plan in the PR's own repository. Every other file still needs the scope.
+
 **What it does not see:** whether the change is right, whether a file belongs to the *task* (only to the plan), and a check that GitHub
 has not started yet and that the list does not require.
 
