@@ -13,7 +13,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] T06 Planted mistakes
 - [x] T07 The real plan
 - [x] T09 Fewer pushes, and cluster access for the trial pod
-- [ ] T10 Image with the fixes from H03
+- [x] T10 Image with the fixes from H03
 - [x] H03 Carry it out
 - [ ] T08 Results, and the plan for stage 4
 - [ ] H04 Decide on stage 4
@@ -157,8 +157,8 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T10 — Image with the fixes from H03
 
-- Status: in_progress (2026-12-26). Grade: standard. Dependencies: agent-platform #58, #59 and #60 merged; the plan change that lifts the
-  limit on image deploys merged.
+- Status: complete (2026-12-26): containers #872 (pin `43960db4`, agent-platform #62; image `sha256:5333fd9d…`, revision `a3e9991`), home-ops #6886 merged 23:31 UTC; the four agent pods ready on `5333fd9d` (checked). The plan change that allowed it: agent-platform #61. Grade: standard. Dependencies: agent-platform #58, #59 and #60 merged; the plan change that lifts the
+  limit on image deploys merged. The owner chose to add #62 before the deploy (option A).
 - Files: containers `apps/dev-workstation/Dockerfile` (`AGENT_PLATFORM_SHA` to the merged `main` of agent-platform); home-ops
   `cluster/apps/ai/agent-workspaces/values.yaml` (the new digest).
 - Change: the agent pods get the merge-gate archive move (#58, #59) and the rules that watch each pull request (#60). Same steps as
