@@ -28,8 +28,8 @@ repositories:
   mmalyska/agent-platform-scratch: ["**"]             # its own triggers go
 secrets_new: none
 secrets_changed: none
-deploys: [a new dev-workstation image, twice]
-restarts: the trial pod, the rudi pod and both Hermes workspaces twice (T05, T09)
+deploys: [a new dev-workstation image, as often as a fix of this stage needs one]   # no count since 2026-12-26 (owner)
+restarts: the trial pod, the rudi pod and both Hermes workspaces, with each new image (T05, T09, T10 and later fixes)
 access_changed: the trial pod reads the cluster, with the read-only role the Hermes workspaces have (T09)
 public: nothing new; rudi's reviews become visible in three public repositories
 merges_by_agents: none
@@ -174,7 +174,8 @@ T03 (rules) ┘                                            ├─> T07 (real pla
 - **With the approval,** agents open the PRs of this plan without asking, planted mistakes included, and rudi comments in three
   real repositories.
 - **Still yours:** every merge, every approval, triggers, the App's installation, restarts.
-- **Restarts:** T05 and T09, as in stage 2. Merge it when none of the four pods is working.
+- **Restarts:** with each new image (T05, T09, T10 and any later fix of this stage); the number is not limited (owner, 2026-12-26).
+  Merge such a PR when none of the four pods is working.
 - **Who works:** one session in dev-workspace builds it (T01–T06, T08). The orchestrator in the trial pod carries out the real plan.
 
 ## Risks
