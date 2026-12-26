@@ -37,8 +37,10 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 - Status: complete: agent-platform #45, merged 2026-12-21. Grade: strong. Dependencies: none.
 - Fix (2026-12-26, H03): the gate refused every archive PR (home-ops #6882): the move of the plan's folder and both plan lists are in
-  no plan's scope. PR `fix/merge-policy-archive-scope` (status: review) counts them as in scope when the PR moves its own `plan.md` to
-  `.archive/` + the same path, and hints at the right `Plan:` line when it names the archive path. 7 new tests (38).
+  no plan's scope. agent-platform #58 (merged 2026-12-26) counts them as in scope when the PR moves its own `plan.md` to
+  `.archive/` + the same path, and hints at the right `Plan:` line when it names the archive path. 7 new tests (38). rudi's review 1 of #58 found that two
+  unrelated renames could pass as the move (the plan renamed elsewhere, another file renamed to its archive path); fixed by
+  `fix/merge-gate-archive-rename` (status: review), 39 tests. Its other two points (the implicit paths; `idea.md`) the owner settled by merging #58.
 - Files: agent-platform `scripts/merge-gate` (Python, standard library; `gh` and `yq` as programs), `scripts/merge-gate.md`,
   `scripts/test-merge-gate.py`, `.github/workflows/` (CI runs the tests of `scripts/`).
 - Change: `merge-gate <owner/name> <number> [--json]` with the checks of the plan's table. It ends with 0 for `may-approve`, 1 for
