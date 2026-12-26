@@ -10,7 +10,7 @@ Updated 2026-12-26, session 15. Replace outdated text here instead of adding to 
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
 - **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
   result. One gap: S6 was tried only for a PR of the owner.
-- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T05, T07, T09 and H01 to H03 are complete.
+- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T07, T09 and H01 to H03 are complete; T08 is next.
   H03 (2026-12-26): the orchestrator carried out home-ops `.plans/alerts-ntfy` to the end; G8 PASS with gaps (see tasks.md).
 - **Fixes the real plan turned out to need:** a reply without a commit got no review (home-ops #6852), fixed by agent-platform #56 and live
   since 2026-12-22 (containers #868, home-ops #6859). `merge-gate` refused every archive PR (home-ops #6882): fixed in T01 by the PR
@@ -34,8 +34,8 @@ Updated 2026-12-26, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Merge `fix/merge-policy-archive-scope` (T01 fix, H03 state, open question in `idea.md`) | Owner paths: `scripts/`, `docs/idea.md` |
-| Agent | T06: G7 once more, after T09 | Plan `docs/plans/small-tools/` |
+| Owner | Merge #59 (split renames in the archive move; T06 and G7 state) | Owner path: `scripts/` |
+| Agent | T08: results and the plan for stage 4 | Waits for G9, a week of reviews (Codex usage, time per review, rudi pod memory, wrong or useless findings); not started |
 | Agent | T08: note the **third** deploy and restart of the agent pods (containers #868, home-ops #6859). The scope allows two; the owner approved the third on #6859 (2026-12-22, review and comment), without a change of plan.md | rudi asked for a plan amendment on #6859; the owner decided instead |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
