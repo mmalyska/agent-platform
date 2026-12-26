@@ -71,13 +71,21 @@ of home-ops `cilium-observability-egress`, log-only, stays there); strangers' in
 
 ## Success criteria
 
-- [ ] **H1:** from each agent pod, `https://github.com`, `https://api.anthropic.com` and `https://chatgpt.com` answer; the
-      LAN (the gateway, a load-balancer address) and in-cluster services not on the list do not; Hubble shows no drop for
-      a destination the pod needs during a week of normal use.
-- [ ] **H2:** each agent pod runs with `hostUsers: false`; uid 1000 in the pod is an unprivileged uid on the node; the
-      home and source volumes keep their files and owners, and VolSync backups and restores still work.
-- [ ] **H3:** the agent pods have the background or interactive class; under memory pressure an agent pod is evicted
-      before a service; the namespace cannot request more than its quota.
+- [ ] **H1:** from each agent pod and from `dev-workspace`, `https://github.com`, `https://api.anthropic.com` and
+      `https://chatgpt.com` answer; the LAN (the gateway, a load-balancer address) and in-cluster services not on the list
+      do not; Hubble shows no drop for a destination the pod needs during a week of normal use. In `dev-workspace` also:
+      its listed exceptions work (`talosctl -n <node> version` against the Talos API, the `argocd` CLI against its LAN
+      address), while other LAN addresses and unlisted in-cluster services stay blocked.
+- [ ] **H2:** each agent pod and `dev-workspace` run with `hostUsers: false`; uid 1000 in the pod is an unprivileged uid
+      on the node; the home and source volumes keep their files and owners, and VolSync backups and restores still work.
+- [ ] **H3:** the agent pods have the background or interactive class, both below every service's class; the namespace
+      cannot request more than its quota. **Limit of the guarantee:** under memory pressure the kubelet first picks pods
+      whose use exceeds their requests and only then looks at priority
+      ([node-pressure eviction](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/#pod-selection-for-kubelet-eviction)).
+      So the class makes an agent go first only among pods that both exceed their requests; a service above its request can
+      still go before an agent within its own. The test: two pods on the same node, an agent and a service-class test pod,
+      both above their requests, and the agent is evicted first. Agents' memory requests are set near their real use (Must
+      have 4), so that an agent that grows is the one above its request.
 - [ ] **H4:** a changed setting in a test (for example a plugin turned on by hand) produces one ntfy push with the diff at
       the next pod start; an unchanged pod sends nothing.
 - [ ] **H5:** in a test PR in the scratch repository, a comment by another account that gives orders does not appear
@@ -93,7 +101,7 @@ of home-ops `cilium-observability-egress`, log-only, stays there); strangers' in
    home-ops TODO item "Egress policy for the workspaces: what the Paseo pod needs": `api.anthropic.com`, `chatgpt.com`,
    the ntfy route. The internet stays open apart from private ranges, as that plan's D5 says.
 2. **Rollout one pod group at a time,** with a rollback in the PR: the rudi pod and the trial pod first (least state),
-   then the Hermes workspaces, then `dev-workspace` if the owner includes it.
+   then the Hermes workspaces, then `dev-workspace` last (D5): H2 there like the agent pods, H1 with its LAN exceptions.
 3. **H2 is tried on one pod before the others:** idmap mounts on `ceph-block` (ext4), `emptyDir`, Secret and ConfigMap
    volumes are expected to work on Kubernetes 1.36 (**read**: the cluster runs v1.36.8; the research says ext4 is fine),
    but `sshd`, the Paseo daemon, `git` signing over the agent socket and VolSync were not tested with user namespaces.
