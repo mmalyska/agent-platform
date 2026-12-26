@@ -13,6 +13,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] T06 Planted mistakes
 - [x] T07 The real plan
 - [x] T09 Fewer pushes, and cluster access for the trial pod
+- [ ] T10 Image with the fixes from H03
 - [x] H03 Carry it out
 - [ ] T08 Results, and the plan for stage 4
 - [ ] H04 Decide on stage 4
@@ -71,7 +72,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - Status: complete: agent-platform #45, merged 2026-12-21. Grade: strong. Dependencies: T01 for the names.
 - Fix (2026-12-26, seen by the owner in H03 and in interactive Paseo chats): after a pull request opened, nobody followed it. Sub-agents ended
   without looking at CI, the orchestrator only checked that the pull request existed and relied on a heartbeat, and "would merge" did not
-  ask for green checks. PR `fix/merge-policy-watch-prs` (status: review): sub-agents and the orchestrator watch each pull request with
+  ask for green checks. agent-platform #60 (merged 2026-12-26, two rounds; rudi's review 1 made the orchestrator find a PR from the sub-agent's branch at once): sub-agents and the orchestrator watch each pull request with
   Paseo's `subscribe_change_request` (checks, reviews, comments, closure), the heartbeat stays as a fallback, a failed check goes back to
   the sub-agent, and "would merge" needs green checks. Reaches the pods with the next image, together with #58 and #59.
 - Files: agent-platform `agent-rules/*.md`, `agent-rules/repositories.yaml`, `.paseo/triggers/*.yml`, `.github/CODEOWNERS`, `AGENTS.md`;
@@ -149,6 +150,17 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - Results 2026-12-21: lint and rendered diff PASS; the four pods run the new image, the app is Synced and Healthy; the owner saved the triggers.
   `kubectl get nodes` in the trial pod PASS, and the push at the end of that chat arrived (both seen by the owner). The review without a push:
   PASS with agent-platform #54, reviewed 14:22:36 UTC; ntfy's count of messages stayed at 238.
+
+## T10 — Image with the fixes from H03
+
+- Status: in_progress (2026-12-26). Grade: standard. Dependencies: agent-platform #58, #59 and #60 merged; the plan change that lifts the
+  limit on image deploys merged.
+- Files: containers `apps/dev-workstation/Dockerfile` (`AGENT_PLATFORM_SHA` to the merged `main` of agent-platform); home-ops
+  `cluster/apps/ai/agent-workspaces/values.yaml` (the new digest).
+- Change: the agent pods get the merge-gate archive move (#58, #59) and the rules that watch each pull request (#60). Same steps as
+  T04/T05 and T09: containers PR, image published, then the digest in home-ops, whose merge restarts the four pods.
+- Checks: containers CI (Goss); `task lint:manifests -- agent-workspaces`; after the merge, the four pods on the new digest and
+  `/opt/agent-rules/orchestrator.md` with `subscribe_change_request`.
 
 ## H03 — Carry it out
 
