@@ -13,6 +13,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] T06 Planted mistakes
 - [x] T07 The real plan
 - [x] T09 Fewer pushes, and cluster access for the trial pod
+- [ ] T10 Image with the fixes from H03
 - [x] H03 Carry it out
 - [ ] T08 Results, and the plan for stage 4
 - [ ] H04 Decide on stage 4
@@ -149,6 +150,17 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - Results 2026-12-21: lint and rendered diff PASS; the four pods run the new image, the app is Synced and Healthy; the owner saved the triggers.
   `kubectl get nodes` in the trial pod PASS, and the push at the end of that chat arrived (both seen by the owner). The review without a push:
   PASS with agent-platform #54, reviewed 14:22:36 UTC; ntfy's count of messages stayed at 238.
+
+## T10 — Image with the fixes from H03
+
+- Status: in_progress (2026-12-26). Grade: standard. Dependencies: agent-platform #58, #59 and #60 merged; the plan change that lifts the
+  limit on image deploys merged.
+- Files: containers `apps/dev-workstation/Dockerfile` (`AGENT_PLATFORM_SHA` to the merged `main` of agent-platform); home-ops
+  `cluster/apps/ai/agent-workspaces/values.yaml` (the new digest).
+- Change: the agent pods get the merge-gate archive move (#58, #59) and the rules that watch each pull request (#60). Same steps as
+  T04/T05 and T09: containers PR, image published, then the digest in home-ops, whose merge restarts the four pods.
+- Checks: containers CI (Goss); `task lint:manifests -- agent-workspaces`; after the merge, the four pods on the new digest and
+  `/opt/agent-rules/orchestrator.md` with `subscribe_change_request`.
 
 ## H03 — Carry it out
 
