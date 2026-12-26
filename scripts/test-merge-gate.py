@@ -226,6 +226,58 @@ class GateTest(unittest.TestCase):
         self.changed = [{"filename": ".github/workflows/x.yaml"}]
         self.assertIn(".github/workflows/x.yaml", self.assert_yes()["notes"][0])
 
+    # The PR that archives its own plan
+    def archive_pr(self, changed):
+        """The plan lives in the PR's own repository, `docs/plans/x/`, and the PR moves it to `.archive/`."""
+        self.files[("mmalyska/app", "docs/plans/x/plan.md")] = PLAN
+        self.files[("mmalyska/app", "docs/plans/x/tasks.md")] = "- [ ] H03 The end\n"
+        self.pr["body"] = "Plan: mmalyska/app:docs/plans/x/plan.md\nTask: H03\n"
+        self.changed = changed
+        self.pr["changed_files"] = len(changed)
+
+    MOVE = [{"filename": ".archive/docs/plans/x/plan.md", "previous_filename": "docs/plans/x/plan.md", "status": "renamed"},
+            {"filename": ".archive/docs/plans/x/tasks.md", "previous_filename": "docs/plans/x/tasks.md", "status": "renamed"},
+            {"filename": "docs/plans/list.md", "status": "modified"},
+            {"filename": ".archive/docs/plans/list.md", "status": "modified"},
+            {"filename": "src/a.py", "status": "modified"}]
+
+    def test_archive_move(self):
+        self.archive_pr(copy.deepcopy(self.MOVE))
+        result = self.assert_yes()
+        self.assertIn("archive move", [c for c in result["checks"] if c["check"] == "scope"][0]["detail"])
+        self.assertIn("docs/plans/x/plan.md", result["notes"][0])
+
+    def test_archive_move_as_delete_and_add(self):
+        self.archive_pr([{"filename": "docs/plans/x/plan.md", "status": "removed"},
+                         {"filename": ".archive/docs/plans/x/plan.md", "status": "added"},
+                         {"filename": "docs/plans/list.md", "status": "modified"}])
+        self.assert_yes()
+
+    def test_archive_move_allows_nothing_else(self):
+        for extra in ("docs/plans/y/plan.md", "docs/plans/README.md", ".archive/docs/plans/y/tasks.md", "other/list.md"):
+            self.archive_pr(copy.deepcopy(self.MOVE) + [{"filename": extra, "status": "modified"}])
+            self.assert_no("scope", f"outside the plan: {extra}")
+
+    def test_no_archive_move_without_plan_md(self):
+        self.archive_pr(copy.deepcopy(self.MOVE[1:]))
+        self.assert_no("scope", "docs/plans/list.md")
+
+    def test_archive_move_of_another_plan(self):
+        moved = [{"filename": ".archive/docs/plans/y/plan.md", "previous_filename": "docs/plans/y/plan.md", "status": "renamed"}]
+        self.archive_pr(moved)
+        self.assert_no("scope", "docs/plans/y/plan.md")
+
+    def test_archive_move_only_in_the_plans_repository(self):
+        """The default plan lives in agent-platform; the same move in mmalyska/app gets nothing extra."""
+        self.changed = [{"filename": ".archive/docs/plans/p/plan.md", "previous_filename": "docs/plans/p/plan.md",
+                         "status": "renamed"}]
+        self.assert_no("scope", "docs/plans/p/plan.md")
+
+    def test_plan_named_by_its_archive_path(self):
+        self.archive_pr(copy.deepcopy(self.MOVE))
+        self.pr["body"] = "Plan: mmalyska/app:.archive/docs/plans/x/plan.md\nTask: H03\n"
+        self.no_plan("name it where it is now, docs/plans/x/plan.md")
+
     # Commits
     def test_commits(self):
         for bad, text in ((commit(verified=False), "not verified"), (commit(login="mmalyska"), "is by mmalyska"),

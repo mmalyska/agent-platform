@@ -271,3 +271,14 @@ Findings are in [q1-q2-q4-usage-codex-platforms.md](research/q1-q2-q4-usage-code
    GitHub reviews, mutation requests and session questions; ntfy for push.
 8. ~~Notifications and the phone: how blockers and approvals reach the owner?~~ Answered 2026-12-16: one session
    client for both CLIs (Paseo, to be trialled), hooks of both CLIs to a self-hosted ntfy, GitHub for merges.
+9. **Learnings at the end of a plan, and one backlog** (raised 2026-12-26, the owner is still deciding). Closing home-ops
+   `.plans/alerts-ntfy`, the orchestrator turned what the run showed and no plan covered into backlog items (home-ops #6883:
+   `merge-gate` refused archive PRs; Grafana rolls on every sync). The owner wants this to be part of the platform, not a
+   habit of one chat. To decide:
+   - **Where the backlog lives.** GitHub issues with a label `backlog` (the owner's leaning: one list across repositories,
+     closed by `Closes #N`, no file change, so no plan scope needed; but anyone can open an issue in a public repository,
+     so only issues by `mmalyska` or `agent-rosie` would count, the owner creates the label, and the knowledge extraction
+     moves to before an issue is closed). Or a TODO file in each repository, as home-ops has (`.plans/TODO.md`).
+   - **Who writes the items.** The orchestrator itself at its close-out, or only after the owner's yes.
+   - **Who else does it.** Only the orchestrator (`agent-rules/orchestrator.md`), or interactive sessions too (the plan-finishing step
+     in claude-plugins).

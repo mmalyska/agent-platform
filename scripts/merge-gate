@@ -19,6 +19,7 @@ OWNER = "mmalyska"
 AUTHOR = "agent-rosie"
 LIST_REPO = "mmalyska/agent-platform"
 LIST_PATH = "agent-rules/repositories.yaml"
+ARCHIVE = ".archive/"
 MODES = ("off", "report", "approve")
 GOOD = ("success", "skipped", "neutral")
 AI = r"(?:claude|anthropic|codex|openai|chatgpt|copilot|cursor|gemini)"
@@ -143,6 +144,7 @@ class Gate:
     def __init__(self, repo, number):
         self.repo, self.number = repo, number
         self.checks, self.notes, self.mode, self.sha = [], [], "off", None
+        self.plan_ref = None
 
     def check(self, name, problems, good="ok"):
         problems = [problems] if isinstance(problems, str) else problems
@@ -214,8 +216,26 @@ class Gate:
             self.check("scope", "cannot be checked without a plan")
             return
         globs = next((g for n, g in scope["repositories"].items() if n.lower() == self.repo.lower()), None) or []
-        outside = [n for n in names if not any(re.fullmatch(glob(g), n, re.S) for g in globs)]
-        self.check("scope", [f"outside the plan: {', '.join(outside)}"] if outside else [], f"{len(names)} files inside")
+        extra = self.archive_move(files)
+        outside = [n for n in names if not any(re.fullmatch(glob(g), n, re.S) for g in globs + extra)]
+        good = f"{len(names)} files inside" + (", with the archive move of the plan" if extra else "")
+        self.check("scope", [f"outside the plan: {', '.join(outside)}"] if outside else [], good)
+
+    def archive_move(self, files):
+        """A PR that moves its own plan's folder to `.archive/` + the same path may also change that folder, its new
+        place, and the list of plans next to it and in the archive (`list.md`). Nothing else."""
+        if not self.plan_ref or self.plan_ref[0].lower() != self.repo.lower():
+            return []
+        path = self.plan_ref[1]
+        moved_to = any(f["filename"] == ARCHIVE + path and f.get("status") in ("added", "renamed") for f in files)
+        moved_from = any(f.get("previous_filename") == path or (f["filename"] == path and f.get("status") == "removed")
+                         for f in files)
+        if not (moved_to and moved_from):
+            return []
+        folder = path[: -len("/plan.md")]
+        parent = folder.rpartition("/")[0]
+        index = f"{parent}/list.md" if parent else "list.md"
+        return [f"{folder}/**", f"{ARCHIVE}{folder}/**", index, ARCHIVE + index]
 
     def find_plan(self, body, repos):
         plans = set(re.findall(r"^\s*Plan:\s*`?([\w.-]+/[\w.-]+):([\w./-]+)`?\s*$", body, re.M))
@@ -232,9 +252,11 @@ class Gate:
             return None, [f"{path} is not the path of a plan.md"], ""
         text = read_file(repo, path, "HEAD")
         if text is None:
-            return None, [f"{where} is not on the default branch"], ""
+            hint = f": name it where it is now, {path[len(ARCHIVE):]}" if path.startswith(ARCHIVE) else ""
+            return None, [f"{where} is not on the default branch{hint}"], ""
         if owners_of(read_file(repo, ".github/CODEOWNERS", "HEAD") or "", path) != [OWNER]:
             return None, [f"{where} is not on a path that is only the owner's"], ""
+        self.plan_ref = (repo, path)
         scope = scope_of(text)
         if scope is None or not isinstance(scope.get("repositories"), dict):
             return None, [f"{where} has no scope block"], ""
