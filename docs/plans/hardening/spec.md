@@ -1,7 +1,7 @@
 # Hardening of the agent pods: spec
 
 **Date:** 2026-12-26
-**Status:** Draft for the owner's review. Merging it accepts the spec and the decisions marked "proposed". Next: the plan.
+**Status:** The owner answered O1 to O3 on 2026-12-26 (below). Merging it accepts the spec and the decisions D1 to D7. Next: the plan.
 **Profile:** deep (it restricts what running agents can reach and do, spans this repository, the image and home-ops, and
 changes the cluster).
 **Topology:** solo.
@@ -51,18 +51,18 @@ merging reaches repositories that deploy (see "Relation to stage 4").
 ## Users
 
 **Primary:** the owner, who wants the fence without babysitting it (principle 11).
-**Affected:** every agent in `agent-workspaces`, and the owner's own pod `dev-workspace` where an item says so.
+**Affected:** every agent in `agent-workspaces`, and the owner's own pod `dev-workspace` for H1 and H2 (D5).
 **Not for:** strangers' input (principle 8 keeps it out entirely), and GPU work on nv1 (agents stay off nv1).
 
 ## Scope
 
 | # | Item | Where |
 |---|---|---|
-| H1 | **Egress** for the workspace pods: kube-dns, the API server where the pod has cluster access, the in-cluster services the survey shows, the internet without private ranges; LAN exceptions only with a reason | home-ops `charts/workspace` or `cluster/apps/ai/agent-workspaces/templates/` |
+| H1 | **Egress** for the workspace pods: kube-dns, the API server where the pod has cluster access, a list of in-cluster services (everything else in the cluster denied, D7), the internet without private ranges; LAN exceptions only with a reason. `dev-workspace` last, with its LAN exceptions (D5) | home-ops `charts/workspace` or `cluster/apps/ai/agent-workspaces/templates/` |
 | H2 | **User namespaces** (`hostUsers: false`) on the workspace pods | home-ops `charts/workspace` |
 | H3 | **Priority and quotas:** two classes, interactive above background, both below services and with `preemptionPolicy: Never`; a `ResourceQuota` and `LimitRange` for `agent-workspaces` | home-ops (cluster-scoped `PriorityClass`es, the namespace's quota) |
 | H4 | **Drift check** at pod start: Paseo's settings (plugins switch, agent tools, plugins), the CLIs' hooks and managed settings, compared with the image and git; a diff goes to ntfy, nothing is overwritten | this repository `scripts/`, the image, the pod's start |
-| H5 | **Comment filter for rudi:** rudi reads comments only through a small script that keeps those by `mmalyska`, `agent-rosie`, `rudi-the-brain` and `bendo-bot`, checked by login and account type; text by others never reaches the model | this repository `scripts/`, `agent-rules/reviewer.md`, the image |
+| H5 | **Comment filter for rudi and rosie:** both read comments on pull requests only through a small script that keeps those by `mmalyska`, `agent-rosie`, `rudi-the-brain` and `bendo-bot`, checked by login and account type; text by others never reaches the model (D6) | this repository `scripts/`, `agent-rules/` (reviewer, orchestrator, sub-agent), the image |
 | H6 | **GitHub tokens:** find out whether rosie's and rudi's classic tokens can be replaced by something with a chosen list of repositories and permissions, and do it if so | research first; the owner's accounts and Bitwarden |
 
 **Not in this spec:** gVisor or Kata (`idea.md`: only after measurement; a later spec if the owner wants a kernel
@@ -81,7 +81,7 @@ of home-ops `cilium-observability-egress`, log-only, stays there); strangers' in
 - [ ] **H4:** a changed setting in a test (for example a plugin turned on by hand) produces one ntfy push with the diff at
       the next pod start; an unchanged pod sends nothing.
 - [ ] **H5:** in a test PR in the scratch repository, a comment by another account that gives orders does not appear
-      in what rudi reads, and rudi's review does not mention it; comments by the four accounts still reach it.
+      in what rudi or rosie reads, and neither mentions it; comments by the four accounts still reach them.
 - [ ] **H6:** a written answer: which replacement exists, what it can reach, and what it costs to run; if the owner
       agrees, the agents use it and the classic tokens are revoked.
 - [ ] No item breaks a running agent's work without a written rollback, and none needs the owner's babysitting later.
@@ -102,7 +102,8 @@ of home-ops `cilium-observability-egress`, log-only, stays there); strangers' in
 5. **H4 reports, never restores** (`idea.md`, 2026-12-16). It runs as part of the pod's start, sends one push per diff,
    and adds nothing the agent can change: the reference lives in the image or in git.
 6. **H5 is enforced in code, not only in the prompt:** the script filters by login and by account type, as `review-watch`
-   already does for replies (a User cannot pose as a Bot). `reviewer.md` tells rudi to read comments only through it.
+   already does for replies (a User cannot pose as a Bot). `reviewer.md`, `orchestrator.md` and `sub-agent.md` tell rudi
+   and rosie to read comments only through it.
    The pull request's own text and diff come from rosie or the owner, so they stay as they are.
 7. Every change to the cluster goes through a home-ops PR with an impact statement; every merge and every restart is the
    owner's.
@@ -116,8 +117,8 @@ do not block stage 4.
 ## Relation to home-ops `cilium-observability-egress`
 
 That plan's phase 3 already holds the egress template for both workspace namespaces (3.1 to 3.3), LiteLLM (3.4) and the
-docs (3.5). Proposed: this spec's plan takes over **3.1 to 3.3 for `agent-workspaces`** and records it in that plan;
-`dev-workspace` and LiteLLM stay there. The survey (1.8) is shared evidence and is not repeated.
+docs (3.5). This spec's plan takes over **3.1 to 3.3 for both workspace namespaces** (D4, D5) and records it in that plan;
+LiteLLM (3.4) stays there. The survey (1.8) is shared evidence and is not repeated.
 
 ## Decisions
 
@@ -128,15 +129,15 @@ docs (3.5). Proposed: this spec's plan takes over **3.1 to 3.3 for `agent-worksp
 | D1 | One spec and plan for the six items in this repository's `docs/plans/hardening/`; the cluster changes are home-ops PRs that name this plan |
 | D2 | Order: H5 and H4 first (no cluster change, no restart beyond an image), then H1 after the survey ends, then H2, then H3; H6 research runs alongside |
 | D3 | H1 and H5 are conditions for merging in repositories that deploy (stage 4); nothing else blocks stage 4 |
-| D4 | This plan takes over phase 3.1 to 3.3 of home-ops `cilium-observability-egress` for `agent-workspaces`; `dev-workspace` and LiteLLM stay in that plan |
+| D4 | This plan takes over phase 3.1 to 3.3 of home-ops `cilium-observability-egress` for both workspace namespaces; LiteLLM stays in that plan |
 
-### For the owner
+### Decided by the owner (2026-12-26)
 
-| # | Question | Options |
+| # | Question | Decision |
 |---|---|---|
-| O1 | Does `dev-workspace` get H1 and H2 too? It holds the owner's Argo CD sync and Terraform tokens, so it is the pod with the most reach | (a) yes, last, after the agent pods; (b) no, it stays the owner's pod; (c) H2 only |
-| O2 | Does H5 also cover rosie, which reads comments on its own PRs? | (a) yes, the same script in the orchestrator's and sub-agents' rules; (b) rudi only for now |
-| O3 | Strength of H1 inside the cluster: deny every in-cluster service not on the list, or only the LAN? | (a) list only (the template of phase 3.1); (b) LAN only, in-cluster open |
+| D5 (O1) | Does `dev-workspace` get H1 and H2? It holds the owner's Argo CD sync and Terraform tokens, so it is the pod with the most reach | **Yes. H2 like the agent pods; H1 last, after the agent pods,** with explicit LAN exceptions from the survey (the Talos API on the nodes, the Argo CD address, which is a LAN name, not a cluster service). Egress protects the LAN and the cluster's services, not the tokens, since the internet stays open; narrower tokens are H6 |
+| D6 (O2) | Does H5 cover rosie too? | **Yes:** rudi and rosie see only comments by the allowed accounts |
+| D7 (O3) | Inside the cluster: deny every service not on the list, or only the LAN? | **List only.** Prometheus, Alertmanager and Loki have no login, and anyone who reaches Alertmanager can silence alerts. The list is short: kube-dns, the API server where the pod has cluster access, LiteLLM, Prometheus, Alertmanager, Loki, ntfy, Paseo Hub for rudi, SSH between agent pods, and what the survey shows. HTTP method filters (for example only `GET` to Alertmanager) are a later step, not v1 |
 
 ## Alternatives considered
 
@@ -152,7 +153,7 @@ docs (3.5). Proposed: this spec's plan takes over **3.1 to 3.3 for `agent-worksp
 
 | Risk | Mitigation |
 |---|---|
-| Egress blocks something an agent needs that the survey did not see (a rare tool, a new provider) | One pod group at a time; Hubble drops reviewed after a week; the PR's rollback is a revert; adding a destination is one line with a comment |
+| Egress blocks something an agent or the owner needs that the survey did not see (a rare tool, a new provider, a LAN device for `dev-workspace`) | One pod group at a time; Hubble drops reviewed after a week; the PR's rollback is a revert; adding a destination is one line with a comment |
 | User namespaces break `sshd`, the Paseo daemon, signing or VolSync | Try on one pod first; rollback is one value |
 | Priority and quotas evict an interactive session at a bad time | Interactive class above background; `preemptionPolicy: Never`; quota from measured numbers |
 | The drift check pushes on every start because of a harmless difference | The first version reports to the log only for a week, then to ntfy |
@@ -175,6 +176,6 @@ rudi stops the review (an error counts as no, as with the gate).
 
 ## Verification
 
-Before the plan: the owner reviews this spec, decides O1 to O3, and merges. The plan then gives each item its checks,
+Before the plan: the owner reviews this spec and merges it (O1 to O3 are decided: D5 to D7). The plan then gives each item its checks,
 impact statement and rollback, and its PRs follow the rules of the merge policy (plan and task lines, rudi's review, the
 owner's merge).
