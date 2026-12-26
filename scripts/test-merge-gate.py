@@ -262,6 +262,13 @@ class GateTest(unittest.TestCase):
         self.archive_pr(copy.deepcopy(self.MOVE[1:]))
         self.assert_no("scope", "docs/plans/list.md")
 
+    def test_archive_move_from_two_other_renames(self):
+        """The plan goes elsewhere and another file takes its archive path: no archive move."""
+        self.archive_pr([{"filename": "docs/plans/x/old.md", "previous_filename": "docs/plans/x/plan.md", "status": "renamed"},
+                         {"filename": ".archive/docs/plans/x/plan.md", "previous_filename": "docs/plans/x/tasks.md",
+                          "status": "renamed"}])
+        self.assert_no("scope", "docs/plans/x/old.md")
+
     def test_archive_move_of_another_plan(self):
         moved = [{"filename": ".archive/docs/plans/y/plan.md", "previous_filename": "docs/plans/y/plan.md", "status": "renamed"}]
         self.archive_pr(moved)
