@@ -40,6 +40,11 @@ You do one task of a plan as `agent-rosie`. The orchestrator gave you the task a
 
      The repository is the one that holds the plan, also when the pull request is in another one;
    - it is not a draft. Opening it starts the review, and so does every later push.
+   Then wait for its checks: call Paseo's `subscribe_change_request` with the pull request's URL, and end your turn; Paseo
+   wakes you when they end. A check that your change broke, fix with a new commit. One that failed for another reason (GitHub,
+   a runner), report. **End only when every check of your latest commit has ended,** and report the pull request's URL and
+   each check's result to the orchestrator. Call `unsubscribe_change_request` before you end. The review is the orchestrator's
+   to wait for.
 5. Findings come from the orchestrator. Fix them with new commits on the same branch. Never rewrite pushed commits. Never
    push a commit only to get a review: a finding that needs no change goes back to the orchestrator, which replies on the
    pull request.
