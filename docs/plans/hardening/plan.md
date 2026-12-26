@@ -60,14 +60,18 @@ comments on a pull request only through `pr-comments`.
 A script in `scripts/` with a reference file beside it (`drift-reference.json`), both installed by the image. At pod
 start it compares the settings an agent could change against the reference and the image:
 
-- Paseo: `~/.paseo/config.json` (the plugins switch, the list of plugins and their sources);
+- Paseo: `~/.paseo/config.json` (the plugins switch, the list of plugins and their sources) and the setting that gives
+  agents Paseo's own tools (`idea.md`, 2026-12-16); T02 finds out in the trial pod where Paseo 0.21.5 stores each of them;
 - Claude Code: `hooks` in `~/.claude/settings.json` and `~/.claude/settings.local.json`;
 - Codex: `~/.codex/hooks.json` and the `hooks` and `sandbox_mode` keys of `~/.codex/config.toml`;
 - the files the image installs under `/etc/claude-code/managed-settings.d/`, `/etc/codex/` and `/opt/agent-rules/`, by
   checksum (root-owned, so a difference means the image is not what git says).
 
-A difference is one line per key: file, key, expected, found. It is written to the pod's log and, after a week of log only
-(P2), sent as one push through `agent-ntfy`. Nothing is changed. A missing file is "not set", not an error.
+A difference is one line per key: file, key, and a short hash of the expected and the found value. **Values are never
+printed:** a hook command or a plugin source can contain a token. It is written to the pod's log and, after a week of log
+only (P2), sent as one push through `agent-ntfy`. Nothing is changed. A missing file is "not set", not an error. **Every
+run writes one line to the pod's log**, `drift-check: no drift (<n> files)` or `drift-check: <n> differences`, so a
+healthy start is visible in the log while it sends no push.
 
 ### H1: egress (T05 to T08)
 
@@ -82,21 +86,24 @@ selected by the workspace's own label (P1), so a rollout can go one pod at a tim
 - LAN exceptions per workspace, each with a reason: in `dev-workspace` the Talos API on the nodes and the Argo CD
   address (D5).
 
-T05 writes the allow list from the survey (it ends 2026-12-30) into `egress.md` in this folder. T06 rolls out to the rudi
-pod and the trial pod, T07 to the Hermes workspaces, T08 to `dev-workspace`. Each rollout PR states its impact and is
+T05 writes the allow list from the survey (it ends 2026-12-30) into `egress.md` in this folder, **by role, not by
+address or host name**: this repository is public. The addresses live only in home-ops values, under that repository's
+rules. T06 rolls out to the trial pod, checks it, then to the rudi pod (P5), T07 to the Hermes workspaces, T08 to
+`dev-workspace`. Each rollout PR states its impact and is
 checked from inside the pod (the curl checks of the spec) and with Hubble's drops after a week.
 
 ### H2: user namespaces (T09, T10)
 
 `charts/workspace` gets `hostUsers` per workspace (default unchanged). T09 sets it to `false` on the trial pod first and
 checks: the pod starts; files on home and source keep uid 1000; `sshd` logins work; the Paseo daemon starts and resumes;
-a signed commit is Verified; a VolSync backup runs and a test restore of one file works. Then the other three agent pods.
-T10 does the same for `dev-workspace`.
+a signed commit is Verified; a VolSync backup runs and a test restore of one file works; `/proc/self/uid_map` in the pod
+maps uid 0 to a high host range, not to 0. Then the other three agent pods, **each with the same checks**. T10 does the
+same for `dev-workspace`, after the checks of T09 passed on all four pods.
 
 ### H3: priority and quotas (T11, T12)
 
 T11 measures, read-only, from Prometheus: requests, limits and the peak and 95th percentile of memory and CPU of the four
-agent pods since 2026-12-18. T12 adds the classes and the quota:
+agent pods over **at least two weeks** (from 2026-12-18, so not before 2027-01-01), and of `dev-workspace`. T12 adds the classes and the quota:
 
 - `PriorityClass` `agent-background`, value −100, and `agent-interactive`, value −10, both with
   `preemptionPolicy: Never` (P3). Services keep the default 0, so both are below every service;
@@ -120,7 +127,7 @@ Merging the plan accepts them as written.
 | P2 | `drift-check` writes to the log only for its first week, then pushes through ntfy (a value in the pod's settings) | A harmless difference would otherwise push at every start (spec, Risks) |
 | P3 | Two classes, `agent-background` (−100, the four agent pods) and `agent-interactive` (−10, `dev-workspace`), both `preemptionPolicy: Never` | Agents below services, the owner's pod above unattended agents; nothing preempts a running pod |
 | P4 | The new scripts ship in one image with T01 and T02 together (T03), and that image reaches the pods with one digest change (T04) | One restart of the four pods for both |
-| P5 | The trial pod is first for every change of a pod (egress, hostUsers): it has the least state, and the orchestrator runs there only when the owner starts it | Rudi's reviews and Hermes keep working while the first try runs |
+| P5 | The trial pod is first, alone, for every change that can be made per pod (egress, hostUsers): it has the least state, and the orchestrator runs there only when the owner starts it. A new image (T04) and the priority classes (T12) restart the four pods together | Rudi's reviews and Hermes keep working while the first try runs |
 
 ## Your part
 
@@ -137,33 +144,37 @@ Merging the plan accepts them as written.
 
 ```text
 T01 (pr-comments) ─┐
-T02 (drift-check) ─┴─> T03 (image) ─> T04 (pods) ─> H01 ─> H02
-2026-12-30 ─> T05 (allow list) ─> T06 (rudi, trial) ─> T07 (Hermes) ─> T08 (dev-workspace) ─> H03
-T09 (hostUsers, agent pods) ─> T10 (hostUsers, dev-workspace) ─> H04
-T11 (measure) ─> T12 (classes, quota) ─> H05
-T13 (tokens, research) ─> H06
+T02 (drift-check) ─┴─> T03 (image) ─> T04 (pods) ─> H01 ─┬─> H02
+                                                          └─> T06 (trial, then rudi) ─> T07 (Hermes) ─> T08 (dev-workspace) ─> H03
+2026-12-30 ─> T05 (allow list) ─────────────────────────────────┘
+H03 ─> T09 (hostUsers, agent pods) ─> T10 (hostUsers, dev-workspace) ─> H04
+2027-01-01 ─> T11 (measure) ─┐
+H04 ──────────────────────────┴─> T12 (classes, quota) ─> H05
+T13 (tokens, research) ─> H06            (independent)
 all ─> T14 (results)
 ```
 
-T09 may start after T04 is merged; T11 and T13 may start at once. D3: T01 to T08 must be done before stage 4 of the merge
+The order is D2's: H5 and H4 live before egress, egress before user namespaces, user namespaces before priority and
+quotas. T05, T11 and T13 only read, so they may run earlier: T05 once the survey has ended, T11 once two weeks of data
+exist, T13 at once. A task counts as done when its PRs are merged and its live checks passed, not when a PR is open. D3: T01 to T08 must be done before stage 4 of the merge
 policy turns on merging in repositories that deploy.
 
 ## Quality gates
 
 | Area | Check |
 |---|---|
-| Scripts | Tests with faked GitHub answers and files (`test-pr-comments.sh`, `test-drift-check.sh`), `shellcheck`, run in CI |
+| Scripts | Tests with faked GitHub answers and files (`test-pr-comments.sh`, `test-drift-check.sh`), `shellcheck`, run in CI; a dummy secret in a changed hook appears neither in the log line nor in the push |
 | Rules | Every `gh api .../comments` in `agent-rules/` replaced; a grep in the PR shows none left |
 | Image, pods | Goss checks for both scripts; `task lint:manifests` for each changed app and the rendered diff |
 | Egress | The spec's curl checks from inside each pod, before and after; Hubble drops after a week |
 | hostUsers | The checks of T09 on the trial pod before any other pod |
-| Live | The spec's success criteria, recorded per task in tasks.md |
+| Live | The spec's success criteria, recorded per task in tasks.md; for H4 a controlled drift after the pushes are on (H02), for H5 a scratch PR read by both agents (T04) |
 
 ## Authorization and runtime impact
 
 - **With the approval,** agents open the PRs of this plan without asking.
 - **Still yours:** every merge, every restart, the Hubble reads, the switch of P2, the answer to H6.
-- **Restarts:** the four agent pods with T04 and T09; `dev-workspace` with T10 and its digest. Merge such a PR when the pods are idle.
+- **Restarts:** the four agent pods with T04, T09 and T12; `dev-workspace` with T10 and T12. Merge such a PR when the pods are idle.
   **A restart of `dev-workspace` ends this kind of session** (SSH and Paseo chats there).
 - **Egress:** each rollout cuts the pods it selects off the LAN and from unlisted services at once. Running sessions keep only allowed
   destinations.
