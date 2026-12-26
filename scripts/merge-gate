@@ -227,10 +227,13 @@ class Gate:
         if not self.plan_ref or self.plan_ref[0].lower() != self.repo.lower():
             return []
         path = self.plan_ref[1]
-        moved_to = any(f["filename"] == ARCHIVE + path and f.get("status") in ("added", "renamed") for f in files)
-        moved_from = any(f.get("previous_filename") == path or (f["filename"] == path and f.get("status") == "removed")
-                         for f in files)
-        if not (moved_to and moved_from):
+        new = ARCHIVE + path
+        # One rename from the plan to its archive path, or the plan removed and the archive path added. Two other renames
+        # that happen to end and start at these paths do not count.
+        renamed = any(f["filename"] == new and f.get("status") == "renamed" and f.get("previous_filename") == path for f in files)
+        removed = any(f["filename"] == path and f.get("status") == "removed" for f in files)
+        added = any(f["filename"] == new and f.get("status") == "added" for f in files)
+        if not (renamed or (removed and added)):
             return []
         folder = path[: -len("/plan.md")]
         parent = folder.rpartition("/")[0]
