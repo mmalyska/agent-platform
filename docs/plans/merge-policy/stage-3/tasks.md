@@ -75,6 +75,10 @@ This file carries the progress, so that `plan.md` needs the owner once.
   ask for green checks. agent-platform #60 (merged 2026-12-26, two rounds; rudi's review 1 made the orchestrator find a PR from the sub-agent's branch at once): sub-agents and the orchestrator watch each pull request with
   Paseo's `subscribe_change_request` (checks, reviews, comments, closure), the heartbeat stays as a fallback, a failed check goes back to
   the sub-agent, and "would merge" needs green checks. Reaches the pods with the next image, together with #58 and #59.
+- Fix 2 (2026-12-26, the owner): a watch until the merge, and a heartbeat while a pull request is open, wake the chat when the owner
+  merges, often after the prompt cache's hour, so each wake-up reads the whole chat at full price. PR `fix/merge-policy-watch-until-verdict`
+  (status: review): watch and heartbeat only until the verdict ("would merge" or stopped after three reviews); a task that needs a merge
+  ends the turn with the state written, and the owner says when they merged. T10's image waits for it (option A, the owner).
 - Files: agent-platform `agent-rules/*.md`, `agent-rules/repositories.yaml`, `.paseo/triggers/*.yml`, `.github/CODEOWNERS`, `AGENTS.md`;
   scratch `.paseo/` (removed) and `AGENTS.md`.
 - Change:
