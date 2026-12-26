@@ -29,7 +29,7 @@ repositories:
 secrets_new: none
 secrets_changed: none (H6 changes tokens only after a separate yes of the owner)
 deploys: [a new dev-workstation image, as often as a task needs one]
-restarts: the four agent pods with each new image, with hostUsers and with their priority class (T04, T09, T12); dev-workspace with hostUsers and its priority class (T10, T12)
+restarts: the four agent pods with each new image, the push switch of drift-check, hostUsers and their priority class (T04, H02, T09, T12); dev-workspace with hostUsers and its priority class (T10, T12)
 access_changed: agent pods and dev-workspace lose the LAN and unlisted in-cluster services (T06 to T08); pods run in user namespaces (T09, T10)
 public: nothing new
 merges_by_agents: none
@@ -134,7 +134,7 @@ Merging the plan accepts them as written.
 | Task | What |
 |---|---|
 | H01 | Merge T01 to T04, in order. T04 restarts the four agent pods |
-| H02 | After a week of T02 in the log: say whether its pushes may be turned on (P2) |
+| H02 | After a week of T02 in the log: say whether its pushes may be turned on (P2). Its PR restarts the four agent pods; before merging it, change one Paseo plugin setting by hand in the trial pod for the drift test, and switch it back after the push |
 | H03 | Merge each egress rollout (T06, T07, T08) when its pods are idle; after a week, `hubble observe --verdict DROPPED` for the namespace, or say that the workspace may run it |
 | H04 | Merge T09 and T10 when the pods are idle (restarts) |
 | H05 | Merge T12 |
@@ -174,7 +174,8 @@ policy turns on merging in repositories that deploy.
 
 - **With the approval,** agents open the PRs of this plan without asking.
 - **Still yours:** every merge, every restart, the Hubble reads, the switch of P2, the answer to H6.
-- **Restarts:** the four agent pods with T04, T09 and T12; `dev-workspace` with T10 and T12. Merge such a PR when the pods are idle.
+- **Restarts:** the four agent pods with T04, H02 (the push switch changes their environment), T09 and T12; `dev-workspace` with T10
+  and T12. Merge such a PR when the pods are idle.
   **A restart of `dev-workspace` ends this kind of session** (SSH and Paseo chats there).
 - **Egress:** each rollout cuts the pods it selects off the LAN and from unlisted services at once. Running sessions keep only allowed
   destinations.

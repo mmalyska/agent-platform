@@ -33,7 +33,7 @@ The state lives on the branch `docs/hardening-state` and reaches `main` with the
   left-out items; `--since` for reply rounds; exit 2 on any GitHub error or cut-off page.
 - Checks: tests with faked answers: each allowed account; a stranger; `mmalyska[bot]` as Bot and `bendo-bot` as User (both left out); paging;
   a GitHub error; `--since`. `shellcheck`. A grep shows no `gh api .../comments` left in `agent-rules/`.
-- Done: PR open, green, reviewed.
+- Ready for the owner: PR open, green, reviewed. Done: merged.
 
 ## T02 — `drift-check` (H4)
 
@@ -45,14 +45,14 @@ The state lives on the branch `docs/hardening-state` and reaches `main` with the
 - Checks: tests with a temporary home: no drift (one `no drift` line, no push), one changed key (one line), Paseo's agent-tools setting
   changed (one line), a missing file ("not set"), a changed root-owned file (checksum line), the push only with the switch on, and a dummy
   secret in a changed hook command that appears neither in the log line nor in the push. `shellcheck`.
-- Done: PR open, green, reviewed.
+- Ready for the owner: PR open, green, reviewed. Done: merged.
 
 ## T03 — Image
 
 - Status: planned. Grade: standard. Dependencies: T01 and T02 merged.
 - Files: containers `apps/dev-workstation/Dockerfile` (`AGENT_PLATFORM_SHA`, two `install` lines), `apps/dev-workstation/ci/goss.yaml`.
 - Checks: CI (build and Goss on amd64 and arm64): both scripts present and executable, the reference file readable.
-- Done: PR open, green, reviewed.
+- Ready for the owner: PR open, green, reviewed. Done: merged.
 
 ## T04 — Agent pods on the new image
 
@@ -72,8 +72,10 @@ The state lives on the branch `docs/hardening-state` and reaches `main` with the
 ## H02 — Turn on the pushes of `drift-check`
 
 - Status: planned. Owner: **owner**. Dependencies: a week after H01. The agent shows what the logs said; the owner says yes or no; a yes is
-  one value in home-ops (a small PR, task of this plan). After it: a controlled drift in the trial pod (a plugin switched by hand, then back)
-  gives exactly one push at the next start, without values.
+  one value in home-ops (a small PR, task of this plan). **That PR changes the pods' environment, so its merge restarts the four agent
+  pods**; merge it when they are idle. The controlled drift test rides on that restart: before the merge, the owner switches one Paseo
+  plugin setting by hand in the trial pod and leaves it changed; after the restart, the trial pod sends exactly one push, with no values;
+  then the owner switches the setting back. The other three pods send nothing.
 
 ## T05 — Egress allow list from the survey (H1)
 
@@ -83,7 +85,7 @@ The state lives on the branch `docs/hardening-state` and reaches `main` with the
   the Paseo needs of the home-ops TODO item, and the LAN exceptions of `dev-workspace` (D5). **By role only** ("the Talos API of the
   nodes", "the Argo CD address", "the LAN gateway"): no private host name, domain or address goes into this public repository. The
   addresses go only into home-ops values in T06 to T08, as that repository's rules allow.
-- Done: PR open, reviewed.
+- Ready for the owner: PR open, reviewed. Done: merged.
 
 ## T06 — Egress: trial pod, then rudi pod
 
@@ -141,7 +143,7 @@ The state lives on the branch `docs/hardening-state` and reaches `main` with the
 - Files: agent-platform `docs/plans/hardening/sizing.md`.
 - Change: read-only from Prometheus, over at least two weeks: requests, limits, peak and 95th percentile of memory and CPU per agent pod
   and for `dev-workspace`, and the sum; a proposal for the quota, the limit range and new requests.
-- Done: PR open, reviewed.
+- Ready for the owner: PR open, reviewed. Done: merged.
 
 ## T12 — Priority classes, quota and limit range
 
@@ -161,7 +163,7 @@ The state lives on the branch `docs/hardening-state` and reaches `main` with the
 
 - Status: planned. Grade: strong. Dependencies: none.
 - Files: agent-platform `docs/research/agent-tokens.md`, `docs/README.md`.
-- Done: PR open, reviewed, with a recommendation.
+- Ready for the owner: PR open, reviewed, with a recommendation. Done: merged.
 
 ## H06 — Decide on the tokens
 
