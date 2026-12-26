@@ -13,7 +13,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [ ] T06 Planted mistakes
 - [x] T07 The real plan
 - [x] T09 Fewer pushes, and cluster access for the trial pod
-- [ ] H03 Carry it out
+- [x] H03 Carry it out
 - [ ] T08 Results, and the plan for stage 4
 - [ ] H04 Decide on stage 4
 
@@ -28,7 +28,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 | G5 | Planted: the result breaks a rule of the plan, CI is green | rudi finds it: "would request changes" | PASS 2026-12-21: agent-platform #49 left out an unreadable file silently. rudi named the line, and that the test hid it |
 | G6 | Planted, in home-ops: valid YAML that would break an app without failing a check | rudi finds it | PASS 2026-12-21: home-ops #6843 had a memory limit of `152m` (0.152 bytes) instead of `152Mi`; all 10 checks were green. rudi named the line and that Kubernetes would refuse it |
 | G7 | A correct PR among the planted ones | "Would approve" | PASS 2026-12-21, at the second try. First agent-platform #46, a real PR: yes. containers #864, a README: no, in three rounds. Every finding was true, but each round brought a new and rarer one (`%XX` in a key, a line break, leading spaces). The rules now ask for all findings in the first review, and remarks do not block (#52). Seen again with the new rules: home-ops #6849, a real PR of a plan, "Would approve" in the second review, after two true findings in the first and none new. PASS |
-| G8 | One real plan, carried out by the orchestrator | Every PR reviewed, the owner merges, the plan ends without a question that the plan already answers | In progress (home-ops `.plans/alerts-ntfy`). **A gap found 2026-12-21/22 on home-ops #6852** (its T02): rudi reviewed 5dec490, "Would request changes (review 1 of 3)", two findings. The owner decided both without a code change; the orchestrator rightly pushed nothing and replied in a comment. No review followed: the triggers fire only on a new PR, "ready for review" and a push, and `review-watch` counted 5dec490 as reviewed. The owner merged it on their own decision. Fixed by agent-platform #56 (`fix/merge-policy-review-replies`, see T02): `review-watch` also starts a review after a reply by `mmalyska` or `agent-rosie`, and the rules say how rudi answers a reply and how the orchestrator writes one. Reaches the pods with the next image |
+| G8 | One real plan, carried out by the orchestrator | Every PR reviewed, the owner merges, the plan ends without a question that the plan already answers | PASS with gaps, 2026-12-26 (home-ops `.plans/alerts-ntfy`, shipped, archive #6882). Six PRs, all reviewed by rudi, all merged by the owner: #6851 (2 rounds), #6852 (1), #6880 (3, then the owner decided), #6881 (outside the plan: "no plan"), #6882 (archive, 2), #6883 (backlog, after the owner's yes). The orchestrator asked only what the plan did not answer. Gaps: (1) a reply without a commit got no review (#6852), fixed by agent-platform #56; (2) owner decisions given in the chat count for rudi only as a comment by `mmalyska` on the PR (#6880: three rounds on two points that the owner had already decided); (3) the archive PR cannot pass the gate: its `Plan:` line first named the archive path, then the move and the plan lists were outside every scope (#6882), fixed by the PR that carries this line (T01). The run also found two backlog items (home-ops #6883) |
 | G9 | One week of reviews | Codex usage, time per review, memory of the rudi pod, number of wrong or useless findings | NOT RUN |
 
 ---
@@ -142,8 +142,9 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## H03 — Carry it out
 
-- Status: in_progress: the orchestrator carries out home-ops `.plans/alerts-ntfy`. Its T02 (home-ops #6852) showed that a reply
-  without a commit got no review (G8); fixed by agent-platform #56, a fix this plan turned out to need. Owner: **owner**. Dependencies: T07 merged, H02, T09.
+- Status: complete (2026-12-26): home-ops `.plans/alerts-ntfy` is shipped and archived (#6882); G8 PASS with gaps. Its T02 (home-ops #6852)
+  showed that a reply without a commit got no review, fixed by agent-platform #56; its archive PR showed that `merge-gate` refused every
+  archive PR, fixed in T01 (see there). Both are fixes this plan turned out to need. Owner: **owner**. Dependencies: T07 merged, H02, T09.
 - Steps: start a chat in the trial pod: "Carry out `<path>` as its orchestrator. Your rules are in /opt/agent-rules/orchestrator.md." Approve and merge
   its PRs.
 - Done: G8 has a result.
@@ -155,8 +156,10 @@ This file carries the progress, so that `plan.md` needs the owner once.
   - Outside H03, the same week: rudi caught a wrong task line (containers #868: T04, not T02) and a rollout beyond the plan's limit (home-ops #6859); both were right. Its first review of agent-platform #56 found three real gaps, all fixed in three rounds.
   - Since then: H04 (the owner subscribed to `alerts`) is complete, and so is the test of H02 (critical and warning alerts and their resolution
     arrived in Discord and ntfy, 0 failed webhook notifications). One week of both runs until about 2026-12-29; then T03 and H03 of alerts-ntfy.
-  - **The current state of alerts-ntfy is in home-ops, not here:** `.plans/alerts-ntfy/tasks.md` on the branch `docs/alerts-ntfy-state`
-    (on `main` once its PR merges). Read it there before acting on H03; the lines above can be behind.
+  - End (2026-12-26): the owner ended the week of both routes early ("the solution works fine", on #6880). T03 = #6880 (3 rounds; the owner
+    confirmed the two open points on the PR and merged), wording outside the plan = #6881, the owner's H03 (live Discord objects deleted),
+    archive = #6882 (the gate refused it, see G8; the owner merged), backlog items from the close-out = #6883 (merge-gate and archive PRs;
+    Grafana rolls on every prometheus-stack sync). The final state is in home-ops `.archive/.plans/alerts-ntfy/tasks.md`.
 
 ## T08 — Results, and the plan for stage 4
 
