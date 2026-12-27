@@ -33,9 +33,9 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T01 — `merge-pr` and the switch
 
-- Status: review (2026-12-27): PR #66 from `feat/merge-policy-t01`, opened 20:15 UTC; checks passed; review 1 (20:16 UTC): would request changes (3 findings), passed to the sub-agent. The two script documents `merge-gate.md` and `review-watch.md` added to the file list (inside the plan's scope `scripts/**`; rudi's remark). Grade: strong. Dependencies: none.
-- Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate`, `scripts/merge-gate.md` and its tests (read
-  `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch`, `scripts/review-watch.md` and `scripts/test-review-watch.sh` (an approval by rudi is
+- Status: review (2026-12-27): PR #66 from `feat/merge-policy-t01`, opened 20:15 UTC; checks passed; review 1 (20:16 UTC): would request changes (3 findings), passed to the sub-agent. Review 2 (20:19 UTC, on the merge of this state branch only): the same 3 findings. The PR also changes `scripts/merge-gate.md` and `scripts/review-watch.md`, the documents of the two changed scripts, inside the plan's scope `scripts/**`. Grade: strong. Dependencies: none.
+- Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
+  `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
   expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
   (`merging: off` at first), `.github/workflows/`, `AGENTS.md`.
 - Change: as in plan.md, "`merge-pr`". Exit 0 merged, 1 refused with reasons, 2 error. `--dry-run` prints the decision without merging.
