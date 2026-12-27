@@ -10,8 +10,10 @@ import os
 import pathlib
 import subprocess
 import sys
+import shutil
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from unittest import mock
@@ -48,7 +50,7 @@ def app(name, path="deploy/web", repo=REPO_URL, health="Healthy", sync_rev="m1",
         spec["sources"] = sources
     else:
         spec["source"] = {"repoURL": repo, "path": path, "targetRevision": "main"}
-    return {"metadata": {"name": name}, "spec": spec,
+    return {"metadata": {"name": name, "namespace": "argocd"}, "spec": spec,
             "status": {"health": {"status": health}, "sync": {"revision": sync_rev, "status": "Synced"},
                        "operationState": {"phase": op_phase, "syncResult": {"revision": op_rev}},
                        "resources": list(resources)}}
@@ -68,6 +70,12 @@ class World:
         self.checks = {"m1": [{"id": 1, "name": "lint", "status": "completed", "conclusion": "success", "app": {"slug": "github-actions"},
                                "check_suite": {"id": 1}}]}
         self.statuses = {}
+        self.suites = {}          # sha -> check suites; without an entry they follow from runs and checks
+        self.merge_pr_cost = 0    # minutes each merge-pr call takes
+        self.kubectl_cost = 0     # minutes each read of an Application takes once the recovery merged
+        self.merge_pr_error = None
+        self.merge_pr_timeouts = []
+        self.merge_pr_output = ""
         self.apps = []
         self.later = {}           # (base, head) -> compare status
         self.issues = []
@@ -104,6 +112,18 @@ class World:
             return self.files[int(rest.split("/")[1])][part]
         if rest == "actions/runs":
             return {"workflow_runs": self.value(self.runs.get(q["head_sha"], []))[part]}
+        if rest.endswith("/check-suites"):
+            sha = rest.split("/")[1]
+            if sha in self.suites:
+                return {"check_suites": self.value(self.suites[sha])[part]}
+            found = {}
+            for r in self.value(self.runs.get(sha, [])):
+                found[r["check_suite_id"]] = {"id": r["check_suite_id"], "head_branch": r["head_branch"], "status": r["status"],
+                                              "conclusion": r["conclusion"], "app": {"slug": "github-actions"}}
+            for c in self.value(self.checks.get(sha, [])):
+                found.setdefault(c["check_suite"]["id"], {"id": c["check_suite"]["id"], "head_branch": "main", "status": "completed",
+                                                          "conclusion": "success", "app": {"slug": "github-actions"}})
+            return {"check_suites": list(found.values())[part]}
         if rest.endswith("/check-runs"):
             return {"check_runs": self.value(self.checks.get(rest.split("/")[1], []))[part]}
         if rest.endswith("/status"):
@@ -138,36 +158,47 @@ class World:
         raise AssertionError(f"unexpected POST {p}")
 
     def kubectl(self, args):
-        if args[:2] == ["get", "applications.argoproj.io"] and len(args) == 4:
+        if args[:3] == ["get", "applications.argoproj.io", "--all-namespaces"] and len(args) == 5:
             lines = []
             for a in self.value(self.apps):
                 src = a["spec"].get("source") or {}
                 multi = "".join(f"{s.get('repoURL', '')} {s.get('path', '')};" for s in a["spec"].get("sources") or [])
-                lines.append(f"{a['metadata']['name']}\t{src.get('repoURL', '')}\t{src.get('path', '')}\t{multi}")
+                meta = a["metadata"]
+                lines.append(f"{meta['namespace']}\t{meta['name']}\t{src.get('repoURL', '')}\t{src.get('path', '')}\t{multi}")
             return "\n".join(lines) + "\n"
-        if args[:2] == ["get", "applications.argoproj.io"] and args[3:] == ["-o", "json"]:
-            self.full.append(args[2])
-            return json.dumps(next(a for a in self.value(self.apps) if a["metadata"]["name"] == args[2]))
+        if args[0] == "-n" and args[2:4] == ["get", "applications.argoproj.io"] and args[5:] == ["-o", "json"]:
+            if (self.prs.get(8) or {}).get("merged_at"):
+                self.t += self.kubectl_cost * MIN
+            self.full.append(f"{args[1]}/{args[4]}")
+            return json.dumps(next(a for a in self.value(self.apps)
+                                   if (a["metadata"]["namespace"], a["metadata"]["name"]) == (args[1], args[4])))
         raise AssertionError(f"unexpected kubectl {args}")
 
     def run(self, args, data=None, cwd=None, timeout=120):
         if args[0] == "fake-merge-pr":
             self.merge_pr_calls += 1
             self.test.assertEqual(args[1:], [self.repo, "8"])
+            self.merge_pr_timeouts.append((timeout, T0 + 30 * MIN - self.t))
+            self.t += self.merge_pr_cost * MIN
+            if self.merge_pr_error:
+                raise mw.WatchError(self.merge_pr_error)
             if self.approve_at is not None and self.minutes() >= self.approve_at:
-                self.prs[8].update(merged_at=f"2026-12-27T10:{int(self.minutes()):02d}:00Z", merge_commit_sha="r1", state="closed")
+                self.prs[8].update(merged_at=datetime.fromtimestamp(self.t, timezone.utc).isoformat(), merge_commit_sha="r1",
+                                  state="closed")
                 self.runs["r1"] = self.recovery["runs"]
                 if self.recovery["apps"] is not None:
                     self.apps = self.recovery["apps"]
                 return 0, "merge-pr: merged\n", ""
-            return 1, "merge-pr: refused\n- FAIL approval: no review by rudi-the-brain yet\n", ""
+            return 1, "merge-pr: refused\n- FAIL approval: no review by rudi-the-brain yet\n" + self.merge_pr_output, ""
         return real_run(args, data, cwd, timeout)
 
-    def make_revert(self, repo, sha, default, branch):
+    def make_revert(self, repo, sha, default, branch, deadline):
+        self.test.assertEqual(deadline, T0 + 30 * MIN)
         self.reverts.append((repo, sha, default, branch))
 
     def notify(self, title, text, priority="high", link=None):
         self.pushes.append((title, text, priority))
+        return "sent"
 
     def sleep(self, s):
         self.test.assertGreater(s, 0)
@@ -181,6 +212,8 @@ class MergeWatchTest(unittest.TestCase):
     def setUp(self):
         self.w = World(self)
         self.w.full = []
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state)
 
     def go(self, *extra, repo="mmalyska/app", number=7):
         w, out = self.w, io.StringIO()
@@ -188,11 +221,12 @@ class MergeWatchTest(unittest.TestCase):
                 mock.patch.object(mw, "kubectl", w.kubectl), mock.patch.object(mw, "run", w.run), \
                 mock.patch.object(mw, "make_revert", w.make_revert), mock.patch.object(mw, "notify", w.notify), \
                 mock.patch.object(mw, "now", lambda: w.t), mock.patch.object(mw, "sleep", w.sleep), \
-                mock.patch.dict(os.environ, {"MERGE_PR": "fake-merge-pr"}), \
+                mock.patch.dict(os.environ, {"MERGE_PR": "fake-merge-pr", "MERGE_PR_STATE": self.state}), \
                 mock.patch.object(sys, "argv", ["merge-watch", repo, str(number), "--json", *extra]), contextlib.redirect_stdout(out):
             code = mw.main()
         result = json.loads(out.getvalue())
-        self.assertEqual(code, {"healthy": 0, "broken": 1, "reverted": 1, "error": 2, "stopped": 3}[result["verdict"]])
+        self.assertEqual(code, {"healthy": 0, "broken": 1, "reverted": 1, "error": 2, "stopped": 3,
+                                "stop-failed": 4}[result["verdict"]])
         return result
 
     def check(self, result, name):
@@ -273,7 +307,7 @@ class MergeWatchTest(unittest.TestCase):
     def test_sync_of_the_merge_commit_succeeded(self):
         self.w.apps = [app("web")]
         result = self.assert_healthy()
-        self.assertEqual(self.check(result, "app web")["detail"], "synced; Healthy")
+        self.assertEqual(self.check(result, "app argocd/web")["detail"], "synced; Healthy")
 
     def test_a_later_sync_counts(self):
         self.w.apps = [app("web", sync_rev="m2", op_rev="m2")]
@@ -284,7 +318,7 @@ class MergeWatchTest(unittest.TestCase):
         self.w.apps = [app("web", op_rev="old")]
         self.w.later[("m1", "old")] = "behind"
         result = self.assert_healthy()
-        self.assertEqual(self.check(result, "app web")["detail"], "reconciled, nothing to change; Healthy")
+        self.assertEqual(self.check(result, "app argocd/web")["detail"], "reconciled, nothing to change; Healthy")
 
     def test_revision_not_observed_yet_is_waited_for(self):
         self.w.apps = lambda m: [app("web", sync_rev="old" if m < 4 else "m1", op_rev="old" if m < 5 else "m1",
@@ -292,36 +326,36 @@ class MergeWatchTest(unittest.TestCase):
         self.w.later[("m1", "old")] = "behind"
         result = self.assert_healthy()
         self.assertGreaterEqual(self.w.minutes(), 5)
-        self.assertEqual(self.check(result, "app web")["detail"], "synced; Healthy")
+        self.assertEqual(self.check(result, "app argocd/web")["detail"], "synced; Healthy")
 
     def test_sync_failed(self):
         self.w.apps = [app("web", op_phase="Failed")]
-        self.assert_broken("app web", "sync Failed")
+        self.assert_broken("app argocd/web", "sync Failed")
 
     def test_sync_never_came(self):
         self.w.apps = [app("web", sync_rev="old", op_rev="old")]
         self.w.later[("m1", "old")] = "behind"
-        self.assert_broken("app web", "not done within 15 minutes: merge not observed by Argo CD yet")
+        self.assert_broken("app argocd/web", "not done within 15 minutes: merge not observed by Argo CD yet")
 
     def test_out_of_sync_only_through_pruning(self):
         self.w.apps = [app("web", op_rev="old", resources=[
             {"kind": "ConfigMap", "name": "old", "status": "OutOfSync", "requiresPruning": True}])]
         self.w.later[("m1", "old")] = "behind"
         result = self.assert_healthy()
-        self.assertIn("app web: needs prune, the owner's step: ConfigMap/old", result["notes"])
+        self.assertIn("app argocd/web: needs prune, the owner's step: ConfigMap/old", result["notes"])
 
     def test_degraded_before_and_still(self):
         self.w.apps = [app("web", health="Degraded")]
         path_ = self.baseline({"web": "Degraded"})
         result = self.assert_healthy("--baseline", path_)
-        self.assertIn("app web: was Degraded before the merge", result["notes"])
+        self.assertIn("app argocd/web: was Degraded before the merge", result["notes"])
 
     def test_healthy_to_degraded(self):
         self.w.apps = [app("web", health="Degraded")]
-        path_ = self.baseline({"apps": {"web": {"health": "Healthy"}}})
+        path_ = self.baseline({"web": "Healthy"})
         result = self.go("--watch-only", "--baseline", path_)
         self.assertEqual(result["verdict"], "broken")
-        self.assertEqual(self.check(result, "app web")["detail"], "synced; Healthy -> Degraded")
+        self.assertEqual(self.check(result, "app argocd/web")["detail"], "synced; Healthy -> Degraded")
 
     def test_progressing_is_waited_for(self):
         self.w.apps = lambda m: [app("web", health="Progressing" if m < 6 else "Healthy")]
@@ -340,15 +374,15 @@ class MergeWatchTest(unittest.TestCase):
                            resources=[{"kind": "Deployment", "name": "web", "status": "OutOfSync"}])]
         self.w.later[("m1", "old")] = "behind"
         result = self.assert_healthy()
-        self.assertEqual(self.check(result, "app web")["detail"], "deploy waits for a manual sync")
+        self.assertEqual(self.check(result, "app argocd/web")["detail"], "deploy waits for a manual sync")
 
     def test_other_repository_or_path_is_ignored(self):
         self.w.apps = [app("other-repo", repo="https://github.com/mmalyska/other", path="deploy/web", health="Degraded"),
                        app("other-path", path="deploy/api", health="Degraded"),
                        app("web", repo="git@github.com:mmalyska/App.git")]
         result = self.assert_healthy()
-        self.assertEqual([c["check"] for c in result["checks"]], ["workflows", "app web"])
-        self.assertEqual(self.w.full, ["web"], "full status only for the matching app")
+        self.assertEqual([c["check"] for c in result["checks"]], ["workflows", "app argocd/web"])
+        self.assertEqual(self.w.full, ["argocd/web"], "full status only for the matching app")
 
     def test_multi_source_application(self):
         self.w.apps = [app("root", sources=[{"repoURL": "https://github.com/mmalyska/other", "path": "x"},
@@ -356,7 +390,7 @@ class MergeWatchTest(unittest.TestCase):
         self.w.apps[0]["status"]["sync"] = {"revisions": ["o1", "m1"]}
         self.w.apps[0]["status"]["operationState"] = {"phase": "Succeeded", "syncResult": {"revisions": ["o1", "m1"]}}
         result = self.assert_healthy()
-        self.assertEqual(self.check(result, "app root")["detail"], "synced; Healthy")
+        self.assertEqual(self.check(result, "app argocd/root")["detail"], "synced; Healthy")
 
     def test_no_application(self):
         result = self.assert_healthy()
@@ -370,8 +404,8 @@ class MergeWatchTest(unittest.TestCase):
             print(mw.short(result))
         lines = out.getvalue().splitlines()
         self.assertEqual(lines[0], "merge-watch: healthy (mmalyska/app#7, commit m1)")
-        self.assertLessEqual(len(lines), mw.CAP + 2)
-        self.assertIn("... and 6 more (--json)", lines[-1])
+        self.assertLessEqual(len(lines), mw.CAP + 3)
+        self.assertIn("- ... and 6 more (--json)", lines)
 
     def test_not_merged(self):
         self.w.prs[7].update(merged_at=None)
@@ -447,7 +481,8 @@ class MergeWatchTest(unittest.TestCase):
         issue = self.w.issues[0]
         self.assertEqual((issue["title"], issue["user"]["login"]), ("STOP: agent merges", "agent-rosie"))
         self.assertIn("was not merged within 30 minutes", issue["body"])
-        self.assertIn("no review by rudi-the-brain", issue["body"])
+        self.assertNotIn("rudi-the-brain", issue["body"], "merge-pr's output stays local")
+        self.assertTrue(any("no review by rudi-the-brain" in d for d in result["diagnostics"]))
         self.assertEqual(result["stop_issue"], issue["html_url"])
         self.assertEqual(self.w.pushes[-1][2], "urgent")
         self.assertEqual([p for p, _ in self.w.posted], ["repos/mmalyska/app/pulls", "repos/mmalyska/agent-platform/issues"])
@@ -483,15 +518,167 @@ class MergeWatchTest(unittest.TestCase):
             result = self.go()
         self.assertEqual(result["verdict"], "stopped")
         self.assertLess(self.w.minutes(), 1)
-        self.assertIn("could not be opened: git revert: conflict", self.w.issues[0]["body"])
+        self.assertIn("the recovery PR could not be opened", self.w.issues[0]["body"])
+        self.assertNotIn("conflict", self.w.issues[0]["body"])
+
+    # Review 1 of #67.
+    def test_failure_survives_an_unreadable_cluster(self):
+        self.break_it()
+        self.w.apps = lambda m: (_ for _ in ()).throw(mw.WatchError("kubectl get: connection refused"))
+        result = self.go("--watch-only")
+        self.assertEqual(result["verdict"], "broken")
+        self.assertEqual(self.check(result, "argocd")["state"], "unknown")
+
+    def test_failure_survives_unreadable_github(self):
+        self.w.apps = [app("web", op_phase="Failed")]
+        real = self.w.gh
+        self.w.gh = lambda p, missing_ok=False: (_ for _ in ()).throw(mw.WatchError("HTTP 502")) if "/actions/" in p else real(p, missing_ok)
+        result = self.go("--watch-only")
+        self.assertEqual(result["verdict"], "broken")
+        self.assertEqual(self.check(result, "app argocd/web")["detail"], "sync Failed")
+        self.assertEqual(self.check(result, "workflows")["state"], "unknown")
+
+    def test_recovery_merged_after_thirty_minutes_is_not_reverted(self):
+        self.break_it()
+        self.w.approve_at = 30
+        self.w.merge_pr_cost = 1   # each call takes a minute: the one that merges starts before minute 30 and ends after it
+        result = self.go()
+        self.assertEqual(result["verdict"], "stopped", result)
+        self.assertIn("merged only after 30 minutes", self.w.issues[0]["body"])
+        self.assertEqual(self.w.pushes[-1][2], "urgent")
+        for timeout, left in self.w.merge_pr_timeouts:
+            self.assertLessEqual(timeout, max(1, left), "merge-pr is bounded by the time left")
+
+    def test_recovery_healthy_only_after_thirty_minutes(self):
+        self.break_it()
+        self.w.approve_at = 25
+        self.w.recovery["apps"] = None
+        self.w.recovery["runs"] = lambda m: [run_("Lint", status="in_progress" if m < 31 else "completed")]
+        result = self.go()
+        self.assertEqual(result["verdict"], "stopped", result)
+        self.assertIn("merged but is not healthy", self.w.issues[0]["body"])
+        self.assertAlmostEqual(self.w.minutes(), 30, delta=0.1)
+
+    def test_recovery_seen_healthy_only_after_thirty_minutes(self):
+        self.w.apps = [app("web", op_phase="Failed")]
+        self.w.approve_at = 29.5
+        self.w.recovery["apps"] = [app("web", sync_rev="r1", op_rev="r1")]
+        self.w.kubectl_cost = 1    # the look that finds it healthy ends after minute 30
+        result = self.go()
+        self.assertEqual(result["verdict"], "stopped", result)
+        self.assertIn("was healthy only after 30 minutes", self.w.issues[0]["body"])
+
+    def test_merge_pr_missing_ends_in_the_stop(self):
+        self.break_it()
+        self.w.merge_pr_error = "fake-merge-pr: [Errno 2] No such file or directory"
+        result = self.go()
+        self.assertEqual(result["verdict"], "stopped", result)
+        self.assertEqual(self.w.issues[0]["title"], "STOP: agent merges")
+        self.assertTrue(any("could not run" in d for d in result["diagnostics"]))
+
+    def test_merge_pr_timeout_after_merging_is_rechecked(self):
+        self.break_it()
+        self.w.approve_at = 0
+
+        def merged_then_timeout(*a, **kw):
+            World.run(self.w, *a, **kw)
+            raise mw.WatchError("fake-merge-pr: timed out")
+        self.w.run = lambda args, *a, **kw: merged_then_timeout(args, *a, **kw) if args[0] == "fake-merge-pr" else real_run(args, *a, **kw)
+        self.assertEqual(self.go()["verdict"], "reverted")
+
+    def test_pending_suite_without_runs_is_waited_for(self):
+        self.w.runs["m1"] = []
+        self.w.suites["m1"] = lambda m: [{"id": 3, "head_branch": "main", "status": "queued" if m < 4 else "completed",
+                                          "conclusion": None if m < 4 else "failure", "app": {"slug": "github-actions"}}]
+        self.w.checks["m1"] = lambda m: [] if m < 4 else [
+            {"id": 9, "name": "build", "status": "completed", "conclusion": "failure", "app": {"slug": "github-actions"},
+             "check_suite": {"id": 3}}]
+        self.assert_broken("workflows", "check build: failure")
+        self.assertGreaterEqual(self.w.minutes(), 4)
+
+    def test_failed_check_of_a_feature_branch_suite_does_not_count(self):
+        self.w.suites["m1"] = [{"id": 1, "head_branch": "main", "status": "completed", "conclusion": "success", "app": {"slug": "github-actions"}},
+                               {"id": 4, "head_branch": "feature", "status": "completed", "conclusion": "failure", "app": {"slug": "github-actions"}}]
+        self.w.checks["m1"].append({"id": 5, "name": "test", "status": "completed", "conclusion": "failure",
+                                    "app": {"slug": "github-actions"}, "check_suite": {"id": 4}})
+        self.assert_healthy()
+
+    def test_progressing_then_degraded_without_baseline(self):
+        self.w.apps = lambda m: [app("web", health="Progressing" if m < 5 else "Degraded")]
+        result = self.go("--watch-only")
+        self.assertEqual(result["verdict"], "broken")
+        self.assertEqual(self.check(result, "app argocd/web")["detail"], "synced; Progressing -> Degraded")
+        self.assertGreaterEqual(self.w.minutes(), 5)
+
+    def test_progressing_as_before_passes_after_the_window(self):
+        self.w.apps = [app("web", health="Progressing")]
+        result = self.assert_healthy("--baseline", self.baseline({"web": "Progressing"}))
+        self.assertAlmostEqual(self.w.minutes(), 15, delta=0.1)
+        self.assertIn("app argocd/web: still Progressing after 15 minutes, as before the merge", result["notes"])
+
+    def test_raw_output_stays_out_of_public_texts(self):
+        self.break_it()
+        secret = "proxy.internal.example.lan"
+        self.w.merge_pr_output = f"- error GitHub: dial tcp {secret}:3128\n"
+        result = self.go()
+        self.assertEqual(result["verdict"], "stopped")
+        for _, payload in self.w.posted:
+            self.assertNotIn(secret, json.dumps(payload))
+        self.assertTrue(any(secret in d for d in result["diagnostics"]))
+
+    def test_raw_git_error_stays_out_of_the_stop_issue(self):
+        self.break_it()
+        secret = "proxy.internal.example.lan"
+        with mock.patch.object(World, "make_revert", side_effect=mw.WatchError(f"git push: unable to access {secret}")):
+            result = self.go()
+        self.assertNotIn(secret, json.dumps(self.w.posted))
+        self.assertNotIn(secret, json.dumps(self.w.pushes))
+        self.assertIn(secret, json.dumps(result["diagnostics"]))
+
+    def test_stop_issue_that_cannot_be_opened(self):
+        self.break_it()
+        post = self.w.gh_post
+
+        def failing(p, payload):
+            if "agent-platform/issues" in p:
+                raise mw.WatchError("HTTP 403")
+            return post(p, payload)
+        self.w.gh_post = failing
+        result = self.go()
+        self.assertEqual(result["verdict"], "stop-failed")
+        self.assertIsNone(result["stop_issue"])
+        self.assertIn("could NOT be opened", self.w.pushes[-1][1])
+        self.assertEqual(result["push"], "sent")
+        lines = mw.short(result).splitlines()
+        self.assertIn("- stop issue NOT OPENED", lines)
+        self.assertIn("- push sent", lines)
+
+    def test_baseline_record_found_by_default(self):
+        self.w.apps = [app("web", health="Degraded")]
+        self.baseline({"web": "Healthy"}, where=os.path.join(self.state, "mmalyska.app-7.json"))
+        result = self.go("--watch-only")
+        self.assertEqual(result["verdict"], "broken")
+        self.assertEqual(self.check(result, "app argocd/web")["detail"], "synced; Healthy -> Degraded")
+
+    def test_baseline_of_another_pr_is_an_error(self):
+        result = self.go("--baseline", self.baseline({"web": "Healthy"}, number=6))
+        self.assertEqual(result["verdict"], "error")
+        self.assertIn("not mmalyska/app#7", result["error"])
+
+    def test_no_record_is_noted(self):
+        result = self.assert_healthy()
+        self.assertIn("no record of merge-pr: the first look after the merge is the baseline", result["notes"])
 
     # Helpers.
-    def baseline(self, data):
-        f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
-        json.dump(data, f)
-        f.close()
-        self.addCleanup(os.unlink, f.name)
-        return f.name
+    def baseline(self, health, number=7, where=None):
+        """A record exactly as merge-pr writes it."""
+        record = {"repository": "mmalyska/app", "pull_request": number, "head": "h1", "merge_commit": None,
+                  "recorded_at": int(T0) - 5,
+                  "applications": [{"name": name, "namespace": "argocd", "health": h, "sync": "Synced", "revision": "old",
+                                    "automated": True, "needs_prune": []} for name, h in health.items()]}
+        path_ = where or os.path.join(self.state, f"given-{number}.json")
+        pathlib.Path(path_).write_text(json.dumps(record, indent=2) + "\n")
+        return path_
 
 
 class RevertTest(unittest.TestCase):
@@ -517,7 +704,7 @@ class RevertTest(unittest.TestCase):
             sha = git("rev-parse", "HEAD").strip()
             git("push", "--quiet", "origin", "main")
             with mock.patch.dict(os.environ, env), mock.patch.object(mw, "clone_url", lambda repo: remote):
-                mw.make_revert("mmalyska/app", sha, "main", "revert/pr-7-abc")
+                mw.make_revert("mmalyska/app", sha, "main", "revert/pr-7-abc", mw.now() + 600)
             log = git("log", "-1", "--format=%s%n%b", "revert/pr-7-abc", cwd=remote)
             self.assertEqual(log.splitlines()[0], 'Revert "T03: change a (#7)"')
             self.assertIn(f"This reverts commit {sha}.", log)

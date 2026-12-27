@@ -3,15 +3,17 @@
 
 Usage: merge-watch <owner/name> <number> [--baseline FILE] [--watch-only] [--json]
 Exit:  0 healthy, 1 broken (reverted, or only reported with --watch-only), 2 error (could not tell; nothing done),
-       3 stopped (the revert did not go through in time: stop issue and urgent push)
+       3 stopped (the stop issue is open), 4 the stop issue could NOT be opened (tell the owner at once)
 
 Needs `gh` (logged in as agent-rosie, with git's credential helper), `git` set to sign commits, `kubectl` with read
-access to Argo CD's Applications, and `yq`. Takes up to 30 minutes: run it in the background.
+access to Argo CD's Applications, `yq` and `merge-pr`. Takes up to 30 minutes: run it in the background.
 """
 import argparse
 import base64
 import json
 import os
+import pathlib
+import posixpath
 import re
 import shutil
 import subprocess
@@ -23,7 +25,6 @@ from datetime import datetime
 from urllib.parse import quote
 
 AUTHOR = "agent-rosie"
-OWNER = "mmalyska"
 LIST_REPO = "mmalyska/agent-platform"
 LIST_PATH = "agent-rules/repositories.yaml"
 STOP_TITLE = "STOP: agent merges"
@@ -33,18 +34,18 @@ RECOVER_MINUTES = 30     # for the whole recovery, from the original merge
 EMPTY_MINUTES = 3        # an empty list of runs is an answer only after this
 POLL = 20                # seconds between looks
 CAP = 10                 # lines per kind in the short verdict
-NAMESPACE = os.environ.get("ARGOCD_NAMESPACE", "argocd")
-# Health, from good to bad. An app fails only when it got worse than its baseline.
+# Health, from good to bad. An app fails only when it got worse than its baseline; Progressing and Unknown are waited for.
 RANK = {"Healthy": 0, "Suspended": 0, "Progressing": 1, "Unknown": 1, "": 1, "Degraded": 2, "Missing": 3}
-PROJECTION = ('{range .items[*]}{.metadata.name}{"\\t"}{.spec.source.repoURL}{"\\t"}{.spec.source.path}{"\\t"}'
-              '{range .spec.sources[*]}{.repoURL}{" "}{.path}{";"}{end}{"\\n"}{end}')
+WAIT_HEALTH = ("Progressing", "Unknown", "")
+PROJECTION = ('{range .items[*]}{.metadata.namespace}{"\\t"}{.metadata.name}{"\\t"}{.spec.source.repoURL}{"\\t"}'
+              '{.spec.source.path}{"\\t"}{range .spec.sources[*]}{.repoURL}{" "}{.path}{";"}{end}{"\\n"}{end}')
 
 now = time.time
 sleep = time.sleep
 
 
 class WatchError(Exception):
-    """merge-watch cannot tell."""
+    """merge-watch cannot tell. Its text may hold raw output: it stays local, never in a public issue or PR."""
 
 
 def run(args, data=None, cwd=None, timeout=120):
@@ -86,7 +87,7 @@ def pages(path, key=None):
 
 
 def kubectl(args):
-    code, out, err = run(["kubectl", "-n", NAMESPACE, *args])
+    code, out, err = run(["kubectl", *args])
     if code != 0:
         raise WatchError(f"kubectl {' '.join(args[:3])}: {err.strip()[:200]}")
     return out
@@ -101,11 +102,11 @@ def stamp(text):
 
 
 def notify(title, text, priority="high", link=None):
-    """A push through ntfy. Without NTFY_URL and NTFY_TOKEN only a line on stderr."""
+    """A push through ntfy. Returns "sent", "failed" or "no ntfy" (NTFY_URL or NTFY_TOKEN missing: a line on stderr)."""
     url, token = os.environ.get("NTFY_URL"), os.environ.get("NTFY_TOKEN")
     if not url or not token:
         print(f"merge-watch: push (no ntfy): {title}: {text}", file=sys.stderr)
-        return
+        return "no ntfy"
     headers = {"Authorization": f"Bearer {token}", "Title": title, "Priority": priority, "Tags": "rotating_light"}
     if link:
         headers["Click"] = link
@@ -113,6 +114,8 @@ def notify(title, text, priority="high", link=None):
         urllib.request.urlopen(urllib.request.Request(url, data=text[:1000].encode(), headers=headers), timeout=10)
     except OSError as e:
         print(f"merge-watch: push failed: {e}", file=sys.stderr)
+        return "failed"
+    return "sent"
 
 
 def read_watch(repo):
@@ -126,43 +129,47 @@ def read_watch(repo):
     watch = entry.get("watch") or {}
     if not isinstance(watch, dict):
         raise WatchError(f"{LIST_PATH}: watch of {repo} is not a map")
-    return {"minutes": int(watch.get("minutes", FIND_MINUTES)), "ignore": list(watch.get("ignore") or []),
+    return {"minutes": int(watch.get("minutes", FIND_MINUTES)), "ignore": set(watch.get("ignore") or []),
             "argocd": watch.get("argocd", True) is not False}
 
 
-def repo_key(url):
-    """github.com/owner/name from any form of a GitHub URL, lower case."""
-    url = (url or "").strip().lower().removesuffix("/").removesuffix(".git")
-    url = re.sub(r"^git@github\.com:", "github.com/", url)
-    return re.sub(r"^(?:https?|ssh)://(?:[^@/]+@)?", "", url)
+def repo_of_url(url):
+    """owner/name in lower case of a GitHub URL (https, ssh, scp form; any case; with or without .git), else None."""
+    m = re.search(r"(?:^|[/@])github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/*$", (url or "").strip(), re.I)
+    return m.group(1).lower() if m else None
 
 
-def under(path, name):
-    path = (path or "").strip().strip("/").removeprefix("./")
-    return path in ("", ".") or name == path or name.startswith(path + "/")
+def under(path, files):
+    """Does the source path hold one of the files? The same rule as merge-pr."""
+    path = posixpath.normpath("/" + (path or "")).lstrip("/")
+    if path == "":
+        return bool(files)
+    return any(f == path or f.startswith(path + "/") for f in files)
 
 
 def matching_apps(repo, files):
-    """Applications that deploy from this repository and from a changed path. Reads only name, repoURL and path."""
+    """Applications, as namespace/name, that deploy from this repository and from a changed path. Reads only namespace,
+    name, repoURL and path of each."""
     found = []
-    for line in kubectl(["get", "applications.argoproj.io", "-o", f"jsonpath={PROJECTION}"]).splitlines():
+    out = kubectl(["get", "applications.argoproj.io", "--all-namespaces", "-o", f"jsonpath={PROJECTION}"])
+    for line in out.splitlines():
         parts = line.split("\t")
-        if len(parts) < 4 or not parts[0]:
+        if len(parts) < 5 or not parts[1]:
             continue
-        sources = [(parts[1], parts[2])] if parts[1] else []
-        sources += [tuple((s.split(" ", 1) + [""])[:2]) for s in parts[3].split(";") if s.strip()]
-        paths = [p for u, p in sources if repo_key(u) == repo_key(f"github.com/{repo}")]
-        if any(under(p, f) for p in paths for f in files):
-            found.append(parts[0])
+        sources = [(parts[2], parts[3])] if parts[2] else []
+        sources += [tuple((s.split(" ", 1) + [""])[:2]) for s in parts[4].split(";") if s.strip()]
+        if any(repo_of_url(u) == repo.lower() and under(p, files) for u, p in sources):
+            found.append(f"{parts[0]}/{parts[1]}")
     return sorted(found)
 
 
-def app_status(name, repo):
+def app_status(key, repo):
     """Only what merge-watch needs of one Application; the raw JSON goes nowhere."""
-    app = json.loads(kubectl(["get", "applications.argoproj.io", name, "-o", "json"]))
+    namespace, name = key.split("/", 1)
+    app = json.loads(kubectl(["-n", namespace, "get", "applications.argoproj.io", name, "-o", "json"]))
     spec, status = app.get("spec") or {}, app.get("status") or {}
     sources = [spec["source"]] if spec.get("source") else spec.get("sources") or []
-    mine = [i for i, s in enumerate(sources) if repo_key(s.get("repoURL")) == repo_key(f"github.com/{repo}")]
+    mine = [i for i, s in enumerate(sources) if repo_of_url(s.get("repoURL")) == repo.lower()]
 
     def revisions(holder):
         holder = holder or {}
@@ -173,7 +180,7 @@ def app_status(name, repo):
     op = status.get("operationState") or {}
     resources = status.get("resources") or []
     automated = (spec.get("syncPolicy") or {}).get("automated")
-    return {"name": name, "automated": automated is not None and automated.get("enabled", True) is not False,
+    return {"automated": isinstance(automated, dict) and automated.get("enabled", True) is not False,
             "health": (status.get("health") or {}).get("status", ""),
             "revisions": revisions(status.get("sync")),
             "operation": {"phase": op.get("phase", ""),
@@ -183,19 +190,27 @@ def app_status(name, repo):
             "needs_prune": [f"{r.get('kind')}/{r.get('name')}" for r in resources if r.get("requiresPruning")]}
 
 
-def load_baseline(path):
-    """{app: health}, from merge-pr's record. Also takes {"apps"|"baseline": {app: health or {"health": ...}}}."""
-    with open(path, encoding="utf-8") as f:
-        got = json.load(f)
-    got = got.get("baseline") or got.get("apps") or got if isinstance(got, dict) else {}
-    return {k: (v.get("health", "") if isinstance(v, dict) else str(v)) for k, v in got.items()}
+def baseline_path(repo, number):
+    folder = pathlib.Path(os.environ.get("MERGE_PR_STATE") or pathlib.Path.home() / ".local/state/merge-pr")
+    return folder / f"{repo.replace('/', '.')}-{number}.json"
+
+
+def load_baseline(path, repo, number):
+    """merge-pr's record: {"repository", "pull_request", ..., "applications": [{"namespace", "name", "health", ...}]}.
+    Returns {"namespace/name": health}."""
+    got = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    if not isinstance(got, dict) or not isinstance(got.get("applications"), list):
+        raise ValueError(f"{path} is not a record of merge-pr")
+    if str(got.get("repository", "")).lower() != repo.lower() or got.get("pull_request") != number:
+        raise ValueError(f"{path} is the record of {got.get('repository')}#{got.get('pull_request')}, not {repo}#{number}")
+    return {f"{a['namespace']}/{a['name']}": a.get("health") or "Unknown" for a in got["applications"]}
 
 
 class Watch:
     def __init__(self, repo, cfg, baseline=None):
         self.repo, self.cfg, self.base = repo, cfg, f"repos/{repo}"
         self.baseline, self.later_cache = dict(baseline or {}), {}
-        self.default = None
+        self.default, self.apps = None, None
 
     def is_later(self, merge, rev):
         """Is rev the merge commit or a commit after it?"""
@@ -206,23 +221,34 @@ class Watch:
             self.later_cache[(merge, rev)] = bool(got) and got.get("status") in ("ahead", "identical")
         return self.later_cache[(merge, rev)]
 
-    # The first check: every workflow run, check and status on the default branch for the merge commit.
+    # The first check: every workflow run, check suite, check run and status on the default branch for the merge commit.
     def ci(self, sha, merged_at):
-        ignore = set(self.cfg["ignore"])
+        if self.default is None:
+            self.default = gh(self.base)["default_branch"]
+        ignore = self.cfg["ignore"]
         runs = [r for r in pages(f"{self.base}/actions/runs?head_sha={sha}", "workflow_runs") if r.get("head_branch") == self.default]
-        # An ignored workflow takes its jobs' check runs along (same check suite).
+        # An ignored workflow takes its check suite along. A suite of another branch (the same commit pushed elsewhere) does not count.
         skip = {r.get("check_suite_id") for r in runs if r.get("name") in ignore}
         runs = [r for r in runs if r.get("name") not in ignore]
-        checks = {}
+        suites = {s["id"]: s for s in pages(f"{self.base}/commits/{sha}/check-suites", "check_suites")
+                  if s.get("head_branch") in (self.default, None) and s["id"] not in skip
+                  and (s.get("app") or {}).get("slug") not in ignore}
+        checks, seen = {}, set()
         for c in pages(f"{self.base}/commits/{sha}/check-runs", "check_runs"):
-            key = ((c.get("app") or {}).get("slug"), c["name"])
-            if c["name"] in ignore or (c.get("check_suite") or {}).get("id") in skip - {None}:
+            suite = (c.get("check_suite") or {}).get("id")
+            if suite not in suites or c["name"] in ignore:
                 continue
+            seen.add(suite)
+            key = ((c.get("app") or {}).get("slug"), c["name"])
             if key not in checks or c["id"] > checks[key]["id"]:
                 checks[key] = c
         statuses = [s for s in gh(f"{self.base}/commits/{sha}/status")["statuses"] if s["context"] not in ignore]
+        run_suites = {r.get("check_suite_id") for r in runs}
         items = [(f"workflow {r['name']}", r["status"], r.get("conclusion")) for r in runs]
         items += [(f"check {c['name']}", c["status"], c.get("conclusion")) for c in checks.values()]
+        # A suite without check runs yet: registered, so something is coming.
+        items += [(f"suite {(s.get('app') or {}).get('slug')}", s.get("status"), s.get("conclusion")) for i, s in suites.items()
+                  if i not in seen and i not in run_suites]
         items += [(f"status {s['context']}", "completed" if s["state"] != "pending" else "pending",
                    "success" if s["state"] == "success" else s["state"]) for s in statuses]
         bad = [f"{n}: {c}" for n, st, c in items if st == "completed" and c not in GOOD]
@@ -238,80 +264,106 @@ class Watch:
         return "ok", f"{len(items)} runs and checks passed"
 
     # The second check: the Argo CD Applications that deploy from a changed path.
-    def app(self, name, merge):
-        s = app_status(name, self.repo)
-        base = self.baseline.setdefault(name, s["health"])
+    def app(self, key, merge):
+        """Returns a check: state ok, wait or fail; `soft` on a wait that is not worse than the baseline."""
+        s = app_status(key, self.repo)
+        base = self.baseline.setdefault(key, s["health"])
         notes = []
         if s["needs_prune"]:
             notes.append(f"needs prune, the owner's step: {', '.join(s['needs_prune'][:3])}"
                          + (f" and {len(s['needs_prune']) - 3} more" if len(s["needs_prune"]) > 3 else ""))
         if RANK.get(base, 1) >= 2:
             notes.append(f"was {base} before the merge")
+        check = {"check": f"app {key}", "notes": notes}
         op, revs = s["operation"], s["revisions"]
         op_later = op["revisions"] and all(self.is_later(merge, r) for r in op["revisions"])
         seen = revs and all(self.is_later(merge, r) for r in revs)
         if op_later and op["phase"] in ("Failed", "Error"):
-            return "fail", f"sync {op['phase']}", notes, s
+            return {**check, "state": "fail", "detail": f"sync {op['phase']}"}
         if op_later and op["phase"] == "Succeeded":
             applied = "synced"
         elif seen and not s["out_of_sync"]:
             applied = "reconciled, nothing to change"
         elif not s["automated"]:
-            return "ok", "deploy waits for a manual sync", notes, s
+            return {**check, "state": "ok", "detail": "deploy waits for a manual sync"}
         elif not seen:
-            return "wait", "merge not observed by Argo CD yet", notes, s
+            return {**check, "state": "wait", "detail": "merge not observed by Argo CD yet"}
         else:
-            return "wait", f"not applied yet, OutOfSync: {', '.join(s['out_of_sync'][:3])}", notes, s
-        health, was = s["health"], RANK.get(base, 1)
-        if RANK.get(health, 1) > was and RANK.get(health, 1) >= 2:
-            return "fail", f"{applied}; {base} -> {health}", notes, s
-        if RANK.get(health, 1) > was:
-            return "wait", f"{applied}; {health}", notes, s
-        return "ok", f"{applied}; {health}" + (f" (was {base})" if base != health else ""), notes, s
+            return {**check, "state": "wait", "detail": f"not applied yet, OutOfSync: {', '.join(s['out_of_sync'][:3])}"}
+        health, now_rank, was = s["health"], RANK.get(s["health"], 1), RANK.get(base, 1)
+        if now_rank >= 2 and now_rank > was:
+            return {**check, "state": "fail", "detail": f"{applied}; {base} -> {health}"}
+        if health in WAIT_HEALTH:
+            return {**check, "state": "wait", "soft": now_rank <= was, "detail": f"{applied}; {health or 'no health'}"}
+        return {**check, "state": "ok", "detail": f"{applied}; {health}" + (f" (was {base})" if base != health else "")}
+
+    def look(self, sha, files, merged_at):
+        """One look at every check. Each is read on its own, so one that cannot be read does not hide another's failure."""
+        checks, errors = [], []
+        try:
+            state, detail = self.ci(sha, merged_at)
+            checks.append({"check": "workflows", "state": state, "detail": detail})
+        except WatchError as e:
+            errors.append(f"workflows: {e}")
+            checks.append({"check": "workflows", "state": "unknown", "detail": "GitHub could not be read"})
+        if not self.cfg["argocd"]:
+            return checks, errors
+        try:
+            if self.apps is None:
+                self.apps = matching_apps(self.repo, files)
+        except WatchError as e:
+            errors.append(f"argocd: {e}")
+            checks.append({"check": "argocd", "state": "unknown", "detail": "the Applications could not be read"})
+            return checks, errors
+        if not self.apps:
+            checks.append({"check": "argocd", "state": "ok", "detail": "no Application deploys from the changed paths"})
+        for key in self.apps:
+            try:
+                checks.append(self.app(key, sha))
+            except (WatchError, ValueError) as e:
+                errors.append(f"app {key}: {e}")
+                checks.append({"check": f"app {key}", "state": "unknown", "detail": "could not be read"})
+        return checks, errors
 
     def watch(self, sha, files, merged_at, deadline):
-        """Look until every check passed, one failed, or the window ended. Returns (state, checks, notes, error)."""
+        """Look until a check failed, every check passed, or the window ended. Returns (state, checks, notes, errors);
+        state is ok, fail or error (could not tell, and nothing failed)."""
         end = min(merged_at + self.cfg["minutes"] * 60, deadline)
-        apps, error = None, None
         while True:
-            checks, notes, error = [], [], None
-            try:
-                if self.default is None:
-                    self.default = gh(self.base)["default_branch"]
-                state, detail = self.ci(sha, merged_at)
-                checks.append({"check": "workflows", "state": state, "detail": detail})
-                if self.cfg["argocd"]:
-                    if apps is None:
-                        apps = matching_apps(self.repo, files)
-                    if not apps:
-                        checks.append({"check": "argocd", "state": "ok", "detail": "no Application deploys from the changed paths"})
-                    for name in apps:
-                        state, detail, more, _ = self.app(name, sha)
-                        checks.append({"check": f"app {name}", "state": state, "detail": detail})
-                        notes += [f"app {name}: {n}" for n in more]
-            except WatchError as e:
-                error = str(e)
+            checks, errors = self.look(sha, files, merged_at)
+            notes = [f"{c['check']}: {n}" for c in checks for n in c.pop("notes", [])]
             states = {c["state"] for c in checks}
-            if not error and "fail" in states:
-                return "fail", checks, notes, None
-            if not error and states <= {"ok"}:
-                return "ok", checks, notes, None
+            if "fail" in states:
+                return "fail", checks, notes, errors
+            if states <= {"ok"}:
+                return "ok", checks, notes, errors
             if now() >= end:
-                if error:
-                    return "error", checks, notes, error
+                if errors:
+                    return "error", checks, notes, errors
                 for c in checks:
-                    if c["state"] == "wait":
+                    if c["state"] == "wait" and c.pop("soft", False):
+                        c["state"] = "ok"
+                        notes.append(f"{c['check']}: still {c['detail'].split('; ')[-1]} after {self.cfg['minutes']} minutes, "
+                                     "as before the merge")
+                    elif c["state"] == "wait":
                         c["state"], c["detail"] = "fail", f"not done within {self.cfg['minutes']} minutes: {c['detail']}"
-                return "fail", checks, notes, None
+                return ("fail" if any(c["state"] == "fail" for c in checks) else "ok"), checks, notes, errors
+            for c in checks:
+                c.pop("soft", None)
             sleep(max(1, min(POLL, end - now())))
 
 
 class MergeWatch:
     def __init__(self, repo, number, baseline=None, watch_only=False):
         self.repo, self.number, self.watch_only = repo, number, watch_only
-        self.baseline = baseline
+        self.baseline, self.watcher = baseline, None
         self.result = {"verdict": "error", "repository": repo, "pull_request": number, "commit": None, "checks": [], "notes": [],
-                       "recovery": None, "stop_issue": None, "error": None}
+                       "recovery": None, "stop_issue": None, "push": None, "error": None, "diagnostics": []}
+
+    def diag(self, text):
+        """Raw detail for the local reader only (stderr and --json), never for a public issue or PR."""
+        self.result["diagnostics"].append(text[:500])
+        print(f"merge-watch: {text[:500]}", file=sys.stderr)
 
     def merged(self, number):
         pr = gh(f"repos/{self.repo}/pulls/{number}")
@@ -328,75 +380,103 @@ class MergeWatch:
         self.result["commit"] = sha
         deadline = merged_at + RECOVER_MINUTES * 60
         self.watcher = Watch(self.repo, cfg, self.baseline)
-        state, checks, notes, error = self.watcher.watch(sha, files, merged_at, deadline)
-        self.result.update(checks=checks, notes=notes, error=error)
+        state, checks, notes, errors = self.watcher.watch(sha, files, merged_at, deadline)
+        self.result.update(checks=checks)
+        self.result["notes"] += notes
+        for e in errors:
+            self.diag(e)
         if state == "ok":
             self.result["verdict"] = "healthy"
             return
         if state == "error":
-            notify(f"{self.repo}#{self.number}: merge-watch cannot tell", error, "high", pr["html_url"])
+            self.result["error"] = "could not tell: some checks could not be read (see diagnostics)"
+            self.result["push"] = notify(f"{self.repo}#{self.number}: merge-watch cannot tell",
+                                         "Some checks could not be read; nothing failed that it could see. Nothing was reverted.",
+                                         "high", pr["html_url"])
             return
         failed = [f"{c['check']}: {c['detail']}" for c in checks if c["state"] == "fail"]
         if self.watch_only:
             self.result["verdict"] = "broken"
             return
-        revert_of = re.search(r"^\s*Revert-of:\s*(\S+)\s*$", pr.get("body") or "", re.M)
-        if revert_of:
-            self.stop(pr, failed, f"the recovery PR {self.repo}#{self.number} (of {revert_of.group(1)}) broke as well; "
-                                  "a revert is never reverted")
+        if re.search(r"^\s*Revert-of:\s*\S+\s*$", pr.get("body") or "", re.M):
+            self.stop(pr, failed, "a recovery PR broke as well; a revert is never reverted")
             return
-        self.recover(pr, files, failed, cfg, deadline)
+        self.recover(pr, failed, cfg, deadline)
 
-    def recover(self, pr, files, failed, cfg, deadline):
-        rec = {"pull_request": None, "url": None, "merged": False, "commit": None, "checks": [], "last_refusal": None}
+    def recover(self, pr, failed, cfg, deadline):
+        rec = {"pull_request": None, "url": None, "merged": False, "commit": None, "checks": []}
         self.result["recovery"] = rec
         try:
-            got = self.open_recovery(pr, failed)
-        except WatchError as e:
-            self.stop(pr, failed, f"the recovery PR could not be opened: {e}")
+            got = self.open_recovery(pr, failed, deadline)
+        except (WatchError, KeyError, TypeError, ValueError) as e:
+            self.diag(f"recovery PR: {e}")
+            self.stop(pr, failed, "the recovery PR could not be opened (git or GitHub failed; the detail is in the local log)")
             return
         rec.update(pull_request=got["number"], url=got["html_url"])
         notify(f"{self.repo}#{self.number} broke, reverting", "; ".join(failed)[:500], "high", got["html_url"])
-        merge_pr = os.environ.get("MERGE_PR") or shutil.which("merge-pr") or "merge-pr"
-        while now() < deadline:
-            try:
-                state = gh(f"repos/{self.repo}/pulls/{got['number']}")
-            except WatchError as e:
-                rec["last_refusal"] = str(e)
-                sleep(POLL)
-                continue
-            if state.get("merged_at"):
-                break
-            if state.get("state") == "closed":
-                rec["last_refusal"] = "the recovery PR was closed without a merge"
-                break
-            code, out, err = run([merge_pr, self.repo, str(got["number"])], timeout=300)
-            if code == 0:
-                continue
-            rec["last_refusal"] = (out.strip() or err.strip())[-500:]
-            sleep(max(1, min(POLL, deadline - now())))
+        # From here on a recovery PR is open: whatever goes wrong ends in the stop issue, never in a plain exit.
         try:
-            rpr, rfiles = self.merged(got["number"])
-        except WatchError:
-            self.stop(pr, failed, f"the recovery PR {got['html_url']} was not merged within {RECOVER_MINUTES} minutes of the merge"
-                      + (f"; last refusal: {rec['last_refusal']}" if rec["last_refusal"] else ""))
+            why = self.finish(got, rec, cfg, deadline)
+        except (WatchError, KeyError, TypeError, ValueError, AttributeError) as e:
+            self.diag(f"recovery: {type(e).__name__}: {e}")
+            why = f"the recovery {got['html_url']} could not complete (an error; the detail is in the local log)"
+        if why:
+            self.stop(pr, failed, why)
             return
+        self.result["verdict"] = "reverted"
+        self.result["push"] = notify(
+            f"{self.repo}#{self.number} broke and was reverted",
+            f"The revert {got['html_url']} is merged and healthy. The plan is paused until the owner writes Resume on it.",
+            "high", got["html_url"])
+
+    def finish(self, got, rec, cfg, deadline):
+        """Merge the recovery PR through merge-pr and watch it, all before the deadline. Returns None when it is merged and
+        healthy in time, else a reason that is safe to publish."""
+        url, number = got["html_url"], got["number"]
+        merge_pr = os.environ.get("MERGE_PR") or shutil.which("merge-pr") or "merge-pr"
+        state = None
+        while True:
+            try:
+                state = gh(f"repos/{self.repo}/pulls/{number}")
+            except WatchError as e:
+                self.diag(f"recovery PR: {e}")
+                state = None
+            if state and state.get("merged_at"):
+                break
+            if state and state.get("state") == "closed":
+                return f"the recovery {url} was closed without a merge"
+            left = deadline - now()
+            if left <= 0:
+                return f"the recovery {url} was not merged within {RECOVER_MINUTES} minutes of the merge"
+            try:
+                code, out, err = run([merge_pr, self.repo, str(number)], timeout=max(1, min(300, left)))
+                if code == 0:
+                    continue  # read the PR again: merged, or not after all
+                self.diag(f"merge-pr refused: {(out.strip() or err.strip())[-400:]}")
+            except WatchError as e:
+                self.diag(f"merge-pr could not run: {e}")  # timed out or missing: the PR is read again
+            sleep(max(1, min(POLL, deadline - now())))
+        if stamp(state["merged_at"]) > deadline:
+            return f"the recovery {url} merged only after {RECOVER_MINUTES} minutes"
+        rpr, rfiles = self.merged(number)
         rec.update(merged=True, commit=rpr["merge_commit_sha"])
         # The revert is judged against the health before the original merge, not against the broken state.
         watcher = Watch(self.repo, cfg, self.watcher.baseline)
-        state, checks, notes, error = watcher.watch(rpr["merge_commit_sha"], rfiles, stamp(rpr["merged_at"]), deadline)
+        state, checks, notes, errors = watcher.watch(rpr["merge_commit_sha"], rfiles, stamp(rpr["merged_at"]), deadline)
         rec["checks"] = checks
         self.result["notes"] += [f"recovery: {n}" for n in notes]
+        for e in errors:
+            self.diag(f"recovery: {e}")
+        if state == "error":
+            return f"the recovery {url} merged, but its health could not be read"
         if state != "ok":
-            why = error or "; ".join(f"{c['check']}: {c['detail']}" for c in checks if c["state"] == "fail")
-            self.stop(pr, failed, f"the recovery PR {got['html_url']} merged but is not healthy: {why}")
-            return
-        self.result["verdict"] = "reverted"
-        notify(f"{self.repo}#{self.number} broke and was reverted",
-               f"The revert {got['html_url']} is merged and healthy. The plan is paused until the owner writes Resume on it.",
-               "high", got["html_url"])
+            return f"the recovery {url} merged but is not healthy: " + "; ".join(
+                f"{c['check']}: {c['detail']}" for c in checks if c["state"] == "fail")[:500]
+        if now() > deadline:
+            return f"the recovery {url} was healthy only after {RECOVER_MINUTES} minutes"
+        return None
 
-    def open_recovery(self, pr, failed):
+    def open_recovery(self, pr, failed, deadline):
         marker = f"Revert-of: {self.repo}#{self.number}"
         for other in pages(f"repos/{self.repo}/pulls?state=open"):
             if other["user"]["login"] == AUTHOR and re.search(rf"^\s*{re.escape(marker)}\s*$", other.get("body") or "", re.M):
@@ -406,24 +486,26 @@ class MergeWatch:
         task = re.findall(r"^\s*Task:\s*`?([A-Z]+\d+)`?\s*$", body, re.M)
         sha, default = pr["merge_commit_sha"], pr["base"]["ref"]
         branch = f"revert/pr-{self.number}-{sha[:7]}"
-        make_revert(self.repo, sha, default, branch)
+        make_revert(self.repo, sha, default, branch, deadline)
         lines = [f"Recovery of #{self.number} ({pr['title']}): its merge, {sha[:7]}, broke the default branch. "
                  "merge-watch opened this pull request.", "", "What failed:", ""]
         lines += [f"- {f}" for f in failed[:CAP]]
         lines += ["", f"This reverts commit {sha} and so exactly the files of #{self.number}. The plan is paused until the owner "
                   "writes `Resume` on this pull request; this one may merge meanwhile.", ""]
-        lines += plan[:1] + [f"Task: {task[0]}" for _ in task[:1]] + [marker]
+        lines += plan[:1] + [f"Task: {t}" for t in task[:1]] + [marker]
         title = f"{task[0]}: revert #{self.number}" if task else f"Revert #{self.number}"
         return gh_post(f"repos/{self.repo}/pulls", {"title": title, "head": branch, "base": default,
                                                     "body": "\n".join(lines) + "\n", "draft": False})
 
     def stop(self, pr, failed, why):
-        """The agents' emergency brake: one open stop issue in agent-platform, and an urgent push."""
+        """The agents' emergency brake: one open stop issue in agent-platform, and an urgent push. `why` and `failed` are
+        safe to publish; raw output went to diag()."""
         body = "\n".join([f"merge-watch stopped every agent merge: {why}.", "",
                           f"The broken merge: {pr['html_url']} ({pr['merge_commit_sha'][:7]}).", "", "What failed:", ""]
                          + [f"- {f}" for f in failed[:CAP]]
                          + ["", "merge-pr refuses every merge, in every repository, while this issue is open. "
                             "Close it to let agent merges go on."]) + "\n"
+        url = None
         try:
             open_ = [i for i in pages(f"repos/{LIST_REPO}/issues?state=open&creator={AUTHOR}")
                      if i["title"] == STOP_TITLE and "pull_request" not in i]
@@ -432,19 +514,20 @@ class MergeWatch:
                 url = open_[0]["html_url"]
             else:
                 url = gh_post(f"repos/{LIST_REPO}/issues", {"title": STOP_TITLE, "body": body})["html_url"]
-        except WatchError as e:
-            url = None
-            self.result["error"] = f"the stop issue could not be opened: {e}"
-        self.result.update(verdict="stopped", stop_issue=url)
+        except (WatchError, KeyError, TypeError, ValueError) as e:
+            self.diag(f"stop issue: {e}")
+            self.result["error"] = "the stop issue could NOT be opened: open it by hand"
+        self.result.update(verdict="stopped" if url else "stop-failed", stop_issue=url)
         self.result["notes"].append(f"stopped: {why}")
-        notify(f"STOP: agent merges ({self.repo}#{self.number})", why[:500], "urgent", url or pr["html_url"])
+        text = why if url else f"{why}. The stop issue could NOT be opened: merges are not stopped."
+        self.result["push"] = notify(f"STOP: agent merges ({self.repo}#{self.number})", text[:500], "urgent", url or pr["html_url"])
 
 
-def make_revert(repo, sha, default, branch):
+def make_revert(repo, sha, default, branch, deadline):
     """`git revert` of the merge commit on top of the default branch, signed as git is set up, pushed as a new branch."""
     with tempfile.TemporaryDirectory(prefix="merge-watch-") as tmp:
         def git(*args):
-            code, out, err = run(["git", *args], cwd=tmp, timeout=600)
+            code, out, err = run(["git", *args], cwd=tmp, timeout=max(1, min(600, deadline - now())))
             if code != 0:
                 raise WatchError(f"git {args[0]}: {(err or out).strip()[:300]}")
             return out
@@ -464,8 +547,8 @@ def short(result):
     def block(checks, prefix=""):
         shown = [c for c in checks if c["state"] != "ok"] + [c for c in checks if c["state"] == "ok"]
         for c in shown[:CAP]:
-            lines.append(f"- {prefix}{'ok  ' if c['state'] == 'ok' else 'FAIL' if c['state'] == 'fail' else c['state']} "
-                         f"{c['check']}: {c['detail']}"[:200])
+            mark = {"ok": "ok  ", "fail": "FAIL"}.get(c["state"], c["state"])
+            lines.append(f"- {prefix}{mark} {c['check']}: {c['detail']}"[:200])
         if len(shown) > CAP:
             lines.append(f"- {prefix}... and {len(shown) - CAP} more (--json)")
 
@@ -478,8 +561,10 @@ def short(result):
         lines.append(f"- note {n}"[:200])
     if len(r["notes"]) > CAP:
         lines.append(f"- ... and {len(r['notes']) - CAP} more notes (--json)")
-    if r["stop_issue"]:
-        lines.append(f"- stop issue {r['stop_issue']}")
+    if r["verdict"] in ("stopped", "stop-failed"):
+        lines.append(f"- stop issue {r['stop_issue'] or 'NOT OPENED'}")
+    if r["push"]:
+        lines.append(f"- push {r['push']}")
     if r["error"]:
         lines.append(f"- error {r['error']}"[:300])
     return "\n".join(lines)
@@ -489,7 +574,7 @@ def main():
     parser = argparse.ArgumentParser(prog="merge-watch", description="Did this merge break something? Revert it if so.")
     parser.add_argument("repository", help="owner/name")
     parser.add_argument("number", type=int, help="the merged pull request")
-    parser.add_argument("--baseline", help="JSON file with each affected app's health before the merge, from merge-pr")
+    parser.add_argument("--baseline", help="merge-pr's record (default: $MERGE_PR_STATE/<owner>.<name>-<number>.json)")
     parser.add_argument("--watch-only", action="store_true", help="only watch and report: no revert, no stop issue")
     parser.add_argument("--json", action="store_true", help="print the full result as JSON")
     args = parser.parse_args()
@@ -497,7 +582,11 @@ def main():
         parser.error("the repository is owner/name")
     mw = MergeWatch(args.repository, args.number, watch_only=args.watch_only)
     try:
-        mw.baseline = load_baseline(args.baseline) if args.baseline else None
+        path = args.baseline or baseline_path(args.repository, args.number)
+        if args.baseline or pathlib.Path(path).exists():
+            mw.baseline = load_baseline(path, args.repository, args.number)
+        else:
+            mw.result["notes"].append("no record of merge-pr: the first look after the merge is the baseline")
         mw.start()
     except (OSError, ValueError) as e:
         mw.result["error"] = f"{type(e).__name__}: {e}"
@@ -506,7 +595,7 @@ def main():
     except (KeyError, TypeError, AttributeError) as e:
         mw.result["error"] = f"unexpected answer: {type(e).__name__} {e}"
     print(json.dumps(mw.result) if args.json else short(mw.result))
-    return {"healthy": 0, "broken": 1, "reverted": 1, "stopped": 3}.get(mw.result["verdict"], 2)
+    return {"healthy": 0, "broken": 1, "reverted": 1, "stopped": 3, "stop-failed": 4}.get(mw.result["verdict"], 2)
 
 
 if __name__ == "__main__":
