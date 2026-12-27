@@ -20,7 +20,8 @@ AUTHOR = "agent-rosie"
 LIST_REPO = "mmalyska/agent-platform"
 LIST_PATH = "agent-rules/repositories.yaml"
 ARCHIVE = ".archive/"
-MODES = ("off", "report", "approve")
+MODES = ("off", "report", "approve", "merge")
+SWITCH = {"on": True, "off": False, True: True, False: False}
 GOOD = ("success", "skipped", "neutral")
 AI = r"(?:claude|anthropic|codex|openai|chatgpt|copilot|cursor|gemini)"
 ATTRIBUTION = re.compile(
@@ -144,7 +145,10 @@ class Gate:
     def __init__(self, repo, number):
         self.repo, self.number = repo, number
         self.checks, self.notes, self.mode, self.sha = [], [], "off", None
-        self.plan_ref = None
+        self.plan_ref, self.merging = None, False
+        self.names = []  # the changed files, with the old names of renamed ones
+        # For merge-pr: changed files on the owner's paths, in `hold_paths`, and outside `merge_paths`.
+        self.merge = {"owner_files": [], "held": [], "outside_merge_paths": []}
 
     def check(self, name, problems, good="ok"):
         problems = [problems] if isinstance(problems, str) else problems
@@ -154,10 +158,19 @@ class Gate:
         text = read_file(LIST_REPO, LIST_PATH, "HEAD")
         if text is None:
             raise GateError(f"{LIST_REPO}:{LIST_PATH} does not exist")
-        repos = read_yaml(text, LIST_PATH).get("repositories") or {}
+        listed = read_yaml(text, LIST_PATH)
+        switch = listed.get("merging", "off")
+        if not isinstance(switch, (str, bool)) or switch not in SWITCH:
+            raise GateError(f"{LIST_PATH}: merging is neither on nor off")
+        self.merging = SWITCH[switch]
+        repos = listed.get("repositories") or {}
         for name, entry in repos.items():
             if not isinstance(entry, dict) or entry.get("mode") not in MODES:
                 raise GateError(f"{LIST_PATH}: {name} has no valid mode")
+            for key in ("merge_paths", "hold_paths"):
+                paths = entry.get(key, [])
+                if not isinstance(paths, list) or not all(isinstance(g, str) and g for g in paths):
+                    raise GateError(f"{LIST_PATH}: {name}: {key} is not a list of paths")
         return repos
 
     def judge(self):
@@ -175,7 +188,7 @@ class Gate:
         pr = gh(f"{base}/pulls/{self.number}")
         self.sha = pr["head"]["sha"]
         self.pull_request(pr, default)
-        self.plan(pr, repos, base)
+        self.plan(pr, repos, base, entry)
         self.commits(pr, base)
         self.ci(entry, base)
         self.ruleset(base, default)
@@ -198,17 +211,19 @@ class Gate:
             bad.append("label do-not-merge")
         self.check("pull request", bad, f"open, by {AUTHOR}, into {default}")
 
-    def plan(self, pr, repos, base):
+    def plan(self, pr, repos, base, entry):
         files = pages(f"{base}/pulls/{self.number}/files")
         if len(files) != pr["changed_files"]:
             raise GateError(f"GitHub lists {len(files)} of {pr['changed_files']} changed files")
         names = sorted({f["filename"] for f in files} | {f["previous_filename"] for f in files if f.get("previous_filename")})
+        self.names = names
         codeowners = read_file(self.repo, ".github/CODEOWNERS", "HEAD")
         if codeowners is None:
             raise GateError(f"{self.repo} has no .github/CODEOWNERS")
         mine = [n for n in names if owners_of(codeowners, n) == [OWNER]]
         if mine:
             self.notes.append(f"needs the owner's approval as well: {', '.join(mine)}")
+        self.merge_paths(entry, names, mine)
 
         scope, bad, where = self.find_plan(pr["body"] or "", repos)
         self.check("plan", bad, where)
@@ -220,6 +235,17 @@ class Gate:
         outside = [n for n in names if not any(re.fullmatch(glob(g), n, re.S) for g in globs + extra)]
         good = f"{len(names)} files inside" + (", with the archive move of the plan" if extra else "")
         self.check("scope", [f"outside the plan: {', '.join(outside)}"] if outside else [], good)
+
+    def merge_paths(self, entry, names, mine):
+        """What keeps a PR from a merge by an agent although rudi may approve it: notes here, refusals in merge-pr."""
+        held = [n for n in names if any(re.fullmatch(glob(g), n, re.S) for g in entry.get("hold_paths", []))]
+        limit = entry.get("merge_paths")
+        outside = [n for n in names if limit is not None and not any(re.fullmatch(glob(g), n, re.S) for g in limit)]
+        self.merge = {"owner_files": mine, "held": held, "outside_merge_paths": outside}
+        if held:
+            self.notes.append(f"the owner merges it, hold_paths: {', '.join(held)}")
+        if outside:
+            self.notes.append(f"the owner merges it, outside merge_paths: {', '.join(outside)}")
 
     def archive_move(self, files):
         """A PR that moves its own plan's folder to `.archive/` + the same path may also change that folder, its new
@@ -319,8 +345,9 @@ class Gate:
             verdict = "error"
         else:
             verdict = "may-approve" if self.checks and all(c["ok"] for c in self.checks) else "may-not-approve"
-        return {"verdict": verdict, "mode": self.mode, "repository": self.repo, "pull_request": self.number, "commit": self.sha,
-                "checks": self.checks, "notes": self.notes, "error": error}
+        return {"verdict": verdict, "mode": self.mode, "merging": self.merging, "repository": self.repo,
+                "pull_request": self.number, "commit": self.sha, "checks": self.checks, "notes": self.notes, "merge": self.merge,
+                "error": error}
 
 
 def main():
@@ -342,7 +369,8 @@ def main():
     if args.json:
         print(json.dumps(result))
     else:
-        print(f"merge-gate: {result['verdict']} ({args.repository}#{args.number}, commit {(gate.sha or 'unknown')[:7]}, mode {gate.mode})")
+        print(f"merge-gate: {result['verdict']} ({args.repository}#{args.number}, commit {(gate.sha or 'unknown')[:7]}, "
+              f"mode {gate.mode}, merging {'on' if gate.merging else 'off'})")
         for c in gate.checks:
             print(f"- {'ok  ' if c['ok'] else 'FAIL'} {c['check']}: {c['detail']}")
         for note in gate.notes:

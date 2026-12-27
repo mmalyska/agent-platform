@@ -10,7 +10,7 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
 - **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
   result. One gap: S6 was tried only for a PR of the owner.
-- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T07, T09, T10 and H01 to H03 are complete; every test G1 to G9 has a result. T08 is in review: the plan for stage 4 ([stage-4/plan.md](stage-4/plan.md)), whose merge approves stage 4 (D1 to D8).
+- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T07, T09, T10 and H01 to H03 are complete; every test G1 to G9 has a result. **Stage 3 is complete** (T08, #65). **Stage 4 is approved** (#65, 2026-12-27, D1 to D8): [plan](stage-4/plan.md), [tasks](stage-4/tasks.md).
   H03 (2026-12-26): the orchestrator carried out home-ops `.plans/alerts-ntfy` to the end; G8 PASS with gaps (see tasks.md).
 - **Fixes the real plan turned out to need:** a reply without a commit got no review (home-ops #6852), fixed by agent-platform #56 and live
   since 2026-12-22 (containers #868, home-ops #6859). `merge-gate` refused every archive PR (home-ops #6882): fixed in T01 by the PR
@@ -34,8 +34,7 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Merge the T08 PR (stage 3 results, the plan for stage 4); its merge approves stage 4 | Then H04 of stage 3 is done, and stage 4 T01 to T03 start |
-| Agent | After the merge: stage 4 T01 to T03 (`merge-pr`, `merge-watch`, `merge-report`), then T04, T05 | home-ops merging waits for the hardening plan's T01 to T08, which waits for the owner's go |
+| Agent | Stage 4 T01 to T03 (`merge-pr`, `merge-watch`, `merge-report`), then T04, T05 | Approved with #65 (2026-12-27). home-ops merging waits for the hardening plan's T01 to T08, which waits for the owner's go |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -128,6 +127,11 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Later, already decided
 
+- **Read-only cluster access for rudi: later** (owner, 2026-12-27, not in stage 4). It would let rudi check what a home-ops diff refers to
+  (namespaces, CRDs, StorageClasses, names and states, never values) and see prune-pending resources before approving. The price: the pod
+  that approves would read the cluster while reviewing public input, so a misled rudi could paste cluster data into a public comment;
+  egress (hardening H1) does not stop that, since the internet stays open. Limits if it comes: home-ops reviews only, names and states only,
+  cluster text is data. Until then `merge-pr` and `merge-watch` check the live state in rosie's pod.
 - Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan: [stage-3/plan.md](stage-3/plan.md).
 - After stage 2, with a [plan of its own](../interactive-paseo/plan.md): interactive work moves from dev-workspace to Paseo, and dev-workspace is removed (its D1 proposes to
   keep the pod). The fallback is the
@@ -137,3 +141,9 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
   (`docs/bootstrap.md`: the GitHub App, Bitwarden, logins, Hub, triggers, rulesets, in order), names without "trial", the platform's own image,
   and proof: a fresh pod set up from the guide, and Hub restored from its backup. Best together with the move of interactive work to Paseo. **No
   documents for it before.**
+  It also gets **a guide to enable a new repository** for the platform (owner, 2026-12-27): the line in `agent-rules/repositories.yaml`, the
+  GitHub App's installation, `CODEOWNERS` and the ruleset in the repository, its `AGENTS.md` lines (checks, plans and their state, the
+  `Plan:`/`Task:` lines), and the order in which to switch modes. With it, **`review-watch` reads its list from `repositories.yaml`** (every
+  repository whose mode is not `off`) instead of `REVIEW_WATCH_REPOS` in home-ops, so the list lives in one file, read from `main`, without a
+  restart. Today a repository's setup is spread over six places: `repositories.yaml`, `REVIEW_WATCH_REPOS`, the App installation, the triggers
+  in Hub, `CODEOWNERS` and the ruleset.

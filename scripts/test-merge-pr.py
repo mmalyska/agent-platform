@@ -1,0 +1,467 @@
+#!/usr/bin/env python3
+"""Tests for merge-pr with GitHub's and Argo CD's answers faked. merge-gate runs for real, on the same fakes. Needs `yq`.
+Run: python3 scripts/test-merge-pr.py"""
+import base64
+import contextlib
+import copy
+import io
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+from urllib.parse import unquote
+
+sys.dont_write_bytecode = True
+path = pathlib.Path(__file__).parent / "merge-pr"
+loader = SourceFileLoader("merge_pr", str(path))
+mp = module_from_spec(spec_from_loader("merge_pr", loader))
+loader.exec_module(mp)
+
+LIST = """merging: on
+repositories:
+  mmalyska/agent-platform: { mode: report }
+  mmalyska/app: { mode: merge, checks: [Lint] }
+"""
+OWNERS = "* @rudi-the-brain @mmalyska\n/.github/ @mmalyska\n/docs/plans/**/plan.md @mmalyska\n"
+PLAN = """# Plan
+```yaml
+repositories:
+  mmalyska/app:
+    - src/**
+    - deploy/**
+    - .github/**
+```
+"""
+PLAN_LINE = "Plan: mmalyska/agent-platform:docs/plans/p/plan.md\r\nTask: T03\r\n"
+RULE = {"type": "pull_request", "parameters": {"required_approving_review_count": 1, "require_code_owner_review": True,
+                                               "require_last_push_approval": True, "dismiss_stale_reviews_on_push": True}}
+HEAD = "abc1234def"
+
+
+def review(state="APPROVED", sha=HEAD, login="rudi-the-brain", at="2026-12-27T10:00:00Z", number=1):
+    return {"id": number, "user": {"login": login}, "state": state, "commit_id": sha, "submitted_at": at}
+
+
+def recovery(number, body=None, login="agent-rosie", repo="mmalyska/app"):
+    """A recovery PR as the pulls list gives it."""
+    return {"number": number, "user": {"login": login}, "base": {"repo": {"full_name": repo}},
+            "body": body if body is not None else f"Revert.\n\n{PLAN_LINE}Revert-of: {repo}#5\n"}
+
+
+def ago(**kw):
+    return (datetime.now(timezone.utc) - timedelta(**kw)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def closed(pr, merged=True, **kw):
+    """The PR as the list of closed PRs gives it, updated (and merged) some time ago."""
+    return dict(pr, merged_at=ago(**kw) if merged else None, updated_at=ago(**kw))
+
+
+def found(pr):
+    """The same PR as GitHub's search gives it."""
+    return {"number": pr["number"], "user": pr["user"], "body": pr["body"],
+            "repository_url": f"https://api.github.com/repos/{pr['base']['repo']['full_name']}"}
+
+
+def comment(body, login="mmalyska"):
+    return {"user": {"login": login}, "body": body}
+
+
+def app(name="web", path="deploy/web", health="Healthy", sync="Synced", repo="https://github.com/mmalyska/app.git", resources=(),
+        automated=True, sources=None):
+    spec = {"syncPolicy": {"automated": {"prune": False}} if automated else {}}
+    if sources:
+        spec["sources"] = sources
+    else:
+        spec["source"] = {"repoURL": repo, "path": path}
+    return {"metadata": {"name": name, "namespace": "argocd"}, "spec": spec,
+            "status": {"health": {"status": health}, "sync": {"status": sync, "revision": "old1234"}, "resources": list(resources)}}
+
+
+class MergePrTest(unittest.TestCase):
+    def setUp(self):
+        self.files = {("mmalyska/agent-platform", "agent-rules/repositories.yaml"): LIST,
+                      ("mmalyska/app", ".github/CODEOWNERS"): OWNERS,
+                      ("mmalyska/agent-platform", ".github/CODEOWNERS"): OWNERS,
+                      ("mmalyska/agent-platform", "docs/plans/p/plan.md"): PLAN,
+                      ("mmalyska/agent-platform", "docs/plans/p/tasks.md"): "- [ ] T03 A task\n"}
+        self.pr = {"state": "open", "draft": False, "base": {"ref": "main"}, "user": {"login": "agent-rosie"}, "labels": [],
+                   "title": "T03: x", "head": {"sha": HEAD}, "changed_files": 1, "commits": 1, "body": f"What.\r\n\r\n{PLAN_LINE}",
+                   "merged": False, "merge_commit_sha": None}
+        self.changed = [{"filename": "src/a.py"}]
+        self.commits = [{"sha": HEAD, "author": {"login": "agent-rosie"},
+                         "commit": {"message": "feat: x", "author": {"name": "x"}, "verification": {"verified": True}}}]
+        self.runs = [{"id": 1, "name": "Lint", "status": "completed", "conclusion": "success", "started_at": "x",
+                      "app": {"slug": "actions"}}]
+        self.reviews = [review()]
+        self.issues = []                   # open issues of agent-platform
+        self.open_prs = {}                 # repository -> open pull requests
+        self.merged_prs = []               # what the search for merged recovery PRs finds
+        self.closed_prs = {}               # repository -> closed pull requests, newest update first
+        self.comments = {}                 # "repo#n" -> comments
+        self.apps = []
+        self.kubectl_fails = False
+        self.merge_fails = False
+        self.calls = []
+        self.state = tempfile.TemporaryDirectory()
+        self.addCleanup(self.state.cleanup)
+
+    def gh(self, path, missing_ok=False):
+        url, _, query = path.partition("?")
+        params = dict(q.partition("=")[::2] for q in query.split("&") if q)
+        page = int(params.get("page", 1))
+        part = slice((page - 1) * 100, page * 100)
+        if url == "search/issues":
+            self.search = unquote(params["q"])
+            return {"incomplete_results": False, "items": [found(p) for p in self.merged_prs][part]}
+        repo, rest = "/".join(url.split("/")[1:3]), "/".join(url.split("/")[3:])
+        if rest == "":
+            return {"default_branch": "main"}
+        if rest.startswith("contents/"):
+            self.assertEqual(query, "ref=HEAD", "files are read from the default branch only")
+            text = self.files.get((repo, rest[len("contents/"):]))
+            if text is None:
+                self.assertTrue(missing_ok)
+                return None
+            return {"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
+        if repo == "mmalyska/app" and rest == "pulls/7":
+            return copy.deepcopy(self.pr)
+        if rest == "pulls" and params.get("state") == "open":
+            return self.open_prs.get(repo, [])[part]
+        if rest == "pulls" and params.get("state") == "closed":
+            self.assertEqual((params.get("sort"), params.get("direction")), ("updated", "desc"))
+            return self.closed_prs.get(repo, [])[part]
+        if rest.startswith("issues/") and rest.endswith("/comments"):
+            return self.comments.get(f"{repo}#{rest.split('/')[1]}", [])[part]
+        if repo == "mmalyska/agent-platform" and rest == "issues":
+            self.assertEqual(params.get("state"), "open")
+            return self.issues[part]
+        return {"pulls/7/files": self.changed[part], "pulls/7/commits": self.commits[part], "pulls/7/reviews": self.reviews[part],
+                f"commits/{HEAD}/check-runs": {"check_runs": self.runs[part]},
+                f"commits/{HEAD}/status": {"statuses": []}, "rules/branches/main": [copy.deepcopy(RULE)]}[rest]
+
+    def fake_run(self, args):
+        self.calls.append(args)
+        if args[0] == "kubectl":
+            if self.kubectl_fails:
+                return 1, "", "forbidden"
+            return 0, json.dumps({"items": self.apps}), ""
+        if args[:3] == ["gh", "pr", "merge"]:
+            if self.merge_fails:
+                return 1, "", "Head branch was modified"
+            self.pr.update({"state": "closed", "merged": True, "merge_commit_sha": "mmm9999"})
+            return 0, "", ""
+        raise AssertionError(f"unexpected call {args}")
+
+    def merge_pr(self, *extra):
+        out = io.StringIO()
+        with mock.patch.object(mp.gate, "gh", self.gh), mock.patch.object(mp, "run", self.fake_run), \
+                mock.patch.dict("os.environ", {"MERGE_PR_STATE": self.state.name}), \
+                mock.patch.object(sys, "argv", ["merge-pr", "mmalyska/app", "7", "--json", *extra]), contextlib.redirect_stdout(out):
+            code = mp.main()
+        result = json.loads(out.getvalue())
+        self.assertEqual(code, {"merged": 0, "would merge": 0, "refused": 1, "error": 2}[result["decision"]], result)
+        return result
+
+    def merge_calls(self):
+        return [c for c in self.calls if c[:3] == ["gh", "pr", "merge"]]
+
+    def assert_merged(self):
+        result = self.merge_pr()
+        self.assertEqual(result["decision"], "merged", result)
+        self.assertEqual(self.merge_calls(), [["gh", "pr", "merge", "7", "--repo", "mmalyska/app", "--squash",
+                                                "--match-head-commit", HEAD]])
+        return result
+
+    def assert_refused(self, name, text):
+        """Only this one check fails, says why, and nothing merges."""
+        result = self.merge_pr()
+        self.assertEqual(result["decision"], "refused", result)
+        self.assertEqual([c["check"] for c in result["checks"] if not c["ok"]], [name], result)
+        self.assertIn(text, [c for c in result["checks"] if not c["ok"]][0]["detail"])
+        self.assertEqual(self.merge_calls(), [])
+        return result
+
+    # A good merge
+    def test_merges_the_approved_commit(self):
+        result = self.assert_merged()
+        self.assertEqual(result["merge_commit"], "mmm9999")
+        saved = json.loads(pathlib.Path(result["baseline_file"]).read_text())
+        self.assertEqual((saved["merge_commit"], saved["head"], saved["applications"]), ("mmm9999", HEAD, []))
+
+    def test_dry_run(self):
+        result = self.merge_pr("--dry-run")
+        self.assertEqual((result["decision"], result["baseline_file"]), ("would merge", None))
+        self.assertEqual(self.merge_calls(), [])
+        self.assertEqual(list(pathlib.Path(self.state.name).iterdir()), [])
+
+    def test_text_output(self):
+        out = io.StringIO()
+        self.apps = [app()]
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        with mock.patch.object(mp.gate, "gh", self.gh), mock.patch.object(mp, "run", self.fake_run), \
+                mock.patch.object(sys, "argv", ["merge-pr", "mmalyska/app", "7", "--dry-run"]), contextlib.redirect_stdout(out):
+            self.assertEqual(mp.main(), 0)
+        self.assertIn("merge-pr: would merge (mmalyska/app#7, commit abc1234)", out.getvalue())
+        self.assertIn("- app argocd/web: Healthy, Synced", out.getvalue())
+
+    # The switch
+    def test_switch_off(self):
+        key = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+        for text in (LIST.replace("merging: on", "merging: off"), LIST.replace("merging: on\n", "")):
+            self.files[key] = text
+            self.calls = []
+            with mock.patch.object(mp, "merge_gate", side_effect=AssertionError("the gate ran")):
+                result = self.assert_refused("switch", "merging is off")
+            self.assertEqual(len(result["checks"]), 1, "nothing else is asked while the switch is off")
+
+    def test_mode_not_merge(self):
+        key = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+        for mode in ("approve", "report"):
+            self.files[key] = LIST.replace("mode: merge", f"mode: {mode}")
+            self.assert_refused("switch", f"mode is {mode}, not merge")
+
+    def test_not_listed(self):
+        self.files[("mmalyska/agent-platform", "agent-rules/repositories.yaml")] = "merging: on\nrepositories: {}\n"
+        self.assert_refused("switch", "mode is off")
+
+    def test_list_missing(self):
+        del self.files[("mmalyska/agent-platform", "agent-rules/repositories.yaml")]
+        self.assertIn("does not exist", self.merge_pr()["error"])
+
+    # rudi's approval
+    def test_no_review(self):
+        self.reviews = [review(login="mmalyska")]
+        self.assert_refused("approval", "has not reviewed it")
+
+    def test_approval_on_an_older_commit(self):
+        self.reviews = [review(sha="old0000")]
+        self.assert_refused("approval", "of old0000, not of the head abc1234")
+
+    def test_latest_review_counts(self):
+        self.reviews = [review(number=1), review("CHANGES_REQUESTED", at="2026-12-27T11:00:00Z", number=2)]
+        self.assert_refused("approval", "latest review is CHANGES_REQUESTED")
+        self.reviews = [review("CHANGES_REQUESTED", number=1), review(at="2026-12-27T11:00:00Z", number=2),
+                        review("PENDING", sha="x", at="2026-12-27T12:00:00Z", number=3)]
+        self.calls = []
+        self.assert_merged()
+
+    # The gate, a second time
+    def test_gate_says_no(self):
+        self.changed = [{"filename": "other/a.py"}]
+        self.assert_refused("gate", "scope: outside the plan: other/a.py")
+
+    def test_ci_failed(self):
+        self.runs[0]["conclusion"] = "failure"
+        self.assert_refused("gate", "CI: Lint: failure")
+
+    def test_new_commit_meanwhile(self):
+        real = self.gh
+        asked = []
+
+        def later(p, missing_ok=False):
+            got = real(p, missing_ok)
+            if p == "repos/mmalyska/app/pulls/7":
+                asked.append(p)
+                if len(asked) > 2:
+                    got["head"]["sha"] = "fff0000"
+            return got
+        self.gh = later
+        self.assertIn("new commit", self.merge_pr()["error"])
+        self.assertEqual(self.merge_calls(), [])
+
+    def test_merge_call_fails(self):
+        self.merge_fails = True
+        result = self.merge_pr()
+        self.assertEqual(result["decision"], "error")
+        self.assertIn("Head branch was modified", result["error"])
+
+    # Paths
+    def test_owners_path_with_both_approvals(self):
+        self.changed = [{"filename": ".github/workflows/x.yaml"}]
+        self.reviews = [review(number=1), review(login="mmalyska", number=2)]
+        self.assert_refused("owner's paths", "the owner merges it: .github/workflows/x.yaml")
+
+    def test_hold_paths(self):
+        key = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+        self.files[key] = LIST.replace("checks: [Lint]", "checks: [Lint], hold_paths: [src/**]")
+        self.assert_refused("hold_paths", "the owner merges it: src/a.py")
+
+    def test_merge_paths(self):
+        key = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+        self.files[key] = LIST.replace("checks: [Lint]", "checks: [Lint], merge_paths: [deploy/**]")
+        self.assert_refused("merge_paths", "outside: src/a.py")
+        self.files[key] = LIST.replace("checks: [Lint]", "checks: [Lint], merge_paths: ['src/*.py']")
+        self.assert_merged()
+
+    # The stop issue
+    def stop_issue(self, login, title="STOP: agent merges"):
+        self.issues = [{"number": 3, "title": "Something else", "user": {"login": "agent-rosie"}},
+                       {"number": 4, "title": title, "user": {"login": login}}]
+
+    def test_stop_issue_by_rosie_and_by_the_owner(self):
+        for login in ("agent-rosie", "mmalyska"):
+            with self.subTest(login):
+                self.setUp()
+                self.stop_issue(login)
+                self.assert_refused("stop", f"mmalyska/agent-platform#4 by {login}")
+
+    def test_stop_issue_by_a_stranger(self):
+        self.stop_issue("stranger")
+        self.assert_merged()
+
+    def test_stop_as_a_pull_request_does_not_count(self):
+        self.stop_issue("agent-rosie")
+        self.issues[1]["pull_request"] = {"url": "x"}
+        self.assert_merged()
+
+    def test_recovery_pr_refused_during_a_stop(self):
+        self.pr["body"] += "Revert-of: mmalyska/app#5\n"
+        self.stop_issue("agent-rosie")
+        self.assert_refused("stop", "stop issue open")
+
+    # The plan's pause
+    def test_paused_by_an_open_recovery_pr(self):
+        self.open_prs = {"mmalyska/app": [recovery(9)]}
+        self.assert_refused("pause", "mmalyska/app#9 (Revert-of: mmalyska/app#5)")
+
+    def test_paused_by_a_merged_recovery_pr_without_resume(self):
+        self.merged_prs = [recovery(9, repo="mmalyska/agent-platform")]
+        self.comments = {"mmalyska/agent-platform#9": [comment("Looks fine"), comment("Resume", login="agent-rosie")]}
+        self.assert_refused("pause", "mmalyska/agent-platform#9")
+        for word in ('"Revert-of"', "is:merged", "author:agent-rosie", "repo:mmalyska/app", "repo:mmalyska/agent-platform"):
+            self.assertIn(word, self.search)
+
+    def test_paused_by_a_just_merged_recovery_pr_missing_from_search(self):
+        """It left the open list, and the search still sees it as open: the list of closed PRs finds it."""
+        self.closed_prs = {"mmalyska/app": [closed(recovery(9), minutes=1)]}
+        self.assert_refused("pause", "mmalyska/app#9")
+        self.comments = {"mmalyska/app#9": [comment("Resume")]}
+        self.assert_merged()
+
+    def test_closed_list_stops_at_old_updates(self):
+        """Older closed PRs come from the search; a closed recovery PR that was not merged does not pause."""
+        self.closed_prs = {"mmalyska/app": [closed(recovery(8), merged=False, minutes=5)]
+                           + [closed(recovery(100 + i, body="x"), hours=i) for i in range(99)]
+                           + [closed(recovery(9), days=30)]}
+        self.assert_merged()
+        self.merged_prs = [recovery(9)]
+        self.calls = []
+        self.pr.update({"state": "open", "merged": False})
+        self.assert_refused("pause", "mmalyska/app#9")
+
+    def test_resume_by_the_owner(self):
+        self.merged_prs = [recovery(9)]
+        for text in ("Resume", "resume.\n\nRead the report.", "  RESUME  "):
+            with self.subTest(text):
+                self.calls = []
+                self.comments = {"mmalyska/app#9": [comment(text)]}
+                self.assert_merged()
+                self.pr.update({"state": "open", "merged": False})
+
+    def test_resume_by_someone_else_or_in_other_words(self):
+        self.merged_prs = [recovery(9)]
+        for c in (comment("Resume", login="stranger"), comment("Resume", login="rudi-the-brain"),
+                  comment("Do not resume yet"), comment("Resume later")):
+            with self.subTest(c):
+                self.comments = {"mmalyska/app#9": [c]}
+                self.assert_refused("pause", "mmalyska/app#9")
+
+    def test_pause_belongs_to_its_plan(self):
+        other = f"Revert.\n\nPlan: mmalyska/agent-platform:docs/plans/q/plan.md\nTask: T01\nRevert-of: mmalyska/app#5\n"
+        self.open_prs = {"mmalyska/app": [recovery(9, body=other), recovery(10, login="stranger"),
+                                          recovery(11, body=f"Not a revert.\n{PLAN_LINE}")]}
+        self.assert_merged()
+
+    def test_recovery_pr_merges_while_its_plan_is_paused(self):
+        self.pr["body"] += "Revert-of: mmalyska/app#5\n"
+        self.open_prs = {"mmalyska/app": [recovery(7)]}
+        self.merged_prs = [recovery(9)]
+        result = self.assert_merged()
+        self.assertIn("recovery PR", [c for c in result["checks"] if c["check"] == "pause"][0]["detail"])
+
+    # Argo CD
+    def test_affected_app_already_degraded(self):
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        for health in ("Degraded", "Missing"):
+            self.apps = [app(health=health)]
+            self.assert_refused("Argo CD", f"app already unhealthy, the owner decides: argocd/web is {health}")
+
+    def test_out_of_sync_only_through_pruning(self):
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        prune = {"kind": "ConfigMap", "namespace": "web", "name": "old", "status": "OutOfSync", "requiresPruning": True}
+        self.apps = [app(sync="OutOfSync", resources=[prune, {"kind": "Deployment", "name": "web", "status": "Synced"}])]
+        result = self.assert_merged()
+        want = [{"name": "web", "namespace": "argocd", "health": "Healthy", "sync": "OutOfSync", "revision": "old1234",
+                 "automated": True, "needs_prune": ["ConfigMap/web/old"]}]
+        self.assertEqual(result["baseline"], want)
+        self.assertEqual(json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"], want)
+
+    def test_degraded_app_with_odd_path_or_host(self):
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        for kw in ({"path": "./deploy/web"}, {"path": "deploy//web/"}, {"path": "deploy/x/../web"},
+                   {"repo": "https://GitHub.com/MMalyska/app.git"}, {"repo": "ssh://git@GITHUB.COM/mmalyska/app"}):
+            with self.subTest(kw):
+                self.apps = [app(health="Degraded", **kw)]
+                self.assert_refused("Argo CD", "argocd/web is Degraded")
+
+    def test_baseline_of_a_multi_source_app(self):
+        """The chart comes first, the matching Git source second: the revision is the Git source's."""
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        a = app(sources=[{"repoURL": "https://charts.example/x", "chart": "x", "targetRevision": "1.2.3"},
+                         {"repoURL": "https://github.com/mmalyska/app", "path": "deploy/web"}])
+        a["status"]["sync"] = {"status": "Synced", "revisions": ["1.2.3", "git5678"]}
+        self.apps = [a]
+        result = self.assert_merged()
+        saved = json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"]
+        self.assertEqual([(x["revision"], x["automated"]) for x in saved], [("git5678", True)])
+
+    def test_baseline_of_automated_sync(self):
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        cases = (("empty", {"automated": {}}, True), ("prune", {"automated": {"prune": True}}, True),
+                 ("enabled", {"automated": {"enabled": True}}, True), ("disabled", {"automated": {"enabled": False}}, False),
+                 ("null", {"automated": None}, False), ("none", {}, False))
+        self.apps = []
+        for name, policy, _ in cases:
+            a = app(name)
+            a["spec"]["syncPolicy"] = policy
+            self.apps.append(a)
+        result = self.assert_merged()
+        saved = json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"]
+        self.assertEqual({x["name"]: x["automated"] for x in saved}, {name: want for name, _, want in cases})
+
+    def test_only_apps_of_this_repository_and_path(self):
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        self.apps = [app("other-repo", health="Degraded", repo="https://github.com/mmalyska/home-ops"),
+                     app("other-path", path="deploy/db", health="Degraded"),
+                     app("prefix", path="deploy/we", health="Degraded"),
+                     app("ssh", repo="git@github.com:mmalyska/app.git"),
+                     app("multi", sources=[{"repoURL": "https://charts.example/x", "chart": "x"},
+                                           {"repoURL": "https://github.com/mmalyska/App", "path": "deploy"}]),
+                     app("root", path="", automated=False)]
+        result = self.assert_merged()
+        self.assertEqual([(a["name"], a["automated"]) for a in result["baseline"]], [("multi", True), ("root", False), ("ssh", True)])
+
+    def test_argo_unreadable(self):
+        self.kubectl_fails = True
+        result = self.merge_pr()
+        self.assertEqual(result["decision"], "error")
+        self.assertIn("forbidden", result["error"])
+        self.assertEqual(self.merge_calls(), [])
+
+    # Every failure is named at once
+    def test_all_reasons(self):
+        self.reviews = []
+        self.stop_issue("mmalyska")
+        self.open_prs = {"mmalyska/app": [recovery(9)]}
+        result = self.merge_pr()
+        self.assertEqual([c["check"] for c in result["checks"] if not c["ok"]], ["approval", "stop", "pause"])
+
+
+if __name__ == "__main__":
+    unittest.main()

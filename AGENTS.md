@@ -12,7 +12,7 @@ idea, research, specs and plans, and later the platform's own code (for example 
   the work is in progress).
 - `agent-rules/`: the rules of the orchestrator, its sub-agents and the reviewer, installed by the agent image as
   `/opt/agent-rules/`.
-- `scripts/`: `agent-ntfy` and its hooks (`hooks/`), `review-watch`, `merge-gate`, all installed by the agent image, and `paseo-start`.
+- `scripts/`: `agent-ntfy` and its hooks (`hooks/`), `review-watch`, `merge-gate`, `merge-pr`, all installed by the agent image, and `paseo-start`.
 - `.paseo/triggers/`: the triggers of Paseo Hub, for all repositories. The owner pastes them into Hub.
 - [docs/README.md](docs/README.md) indexes the documents.
 
@@ -40,7 +40,7 @@ idea, research, specs and plans, and later the platform's own code (for example 
 - Put plan state into the PR of the work it describes, not into a PR of its own.
 - **A PR for a plan names it** in two lines of its description, which a script reads (`scripts/merge-gate.md`):
   `Plan: mmalyska/agent-platform:docs/plans/<slug>/plan.md` and `Task: T03`.
-- Checks: `python3 scripts/test-merge-gate.py`, `bash scripts/test-review-watch.sh`, `bash scripts/test-agent-ntfy.sh`, `shellcheck`.
+- Checks: `python3 scripts/test-merge-gate.py`, `python3 scripts/test-merge-pr.py`, `bash scripts/test-review-watch.sh`, `bash scripts/test-agent-ntfy.sh`, `shellcheck`.
 - After a PR is merged: remove its worktree and branch, `git pull --ff-only` on `main`.
 - Record decisions in `docs/idea.md` (Decisions table) only after the owner agrees. Research proposes, `idea.md`
   decides; a spec records the decisions for its own work.

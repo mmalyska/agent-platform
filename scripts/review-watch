@@ -11,8 +11,8 @@
 #      A reply counts the same way: rudi's last review of the latest commit wants changes ("Would request changes", or
 #      REQUEST_CHANGES), it is not review 3 of 3, and after it mmalyska or agent-rosie commented on the pull request or in
 #      one of its review threads. Each such reply gets the same two starts and one push;
-#   3. checks each approval by rudi-the-brain with `merge-gate`. An approval in a repository whose mode is not `approve`, or
-#      against the gate, is one push to the owner.
+#   3. checks each approval by rudi-the-brain with `merge-gate`. An approval in a repository whose mode is neither `approve`
+#      nor `merge`, or against the gate, is one push to the owner.
 #
 # Usage: review-watch          run for ever
 #        review-watch --once   one round, for tests and by hand
@@ -210,7 +210,7 @@ check_approval() {
     errors=$((errors + 1)); done=false
     log "$key ${sha:0:7}: approved, merge-gate failed ($errors): $(jq -r '.error // empty' <<<"$out" 2>/dev/null)"
     [ "$errors" -ge "$gate_errors" ] && { done=true; problem="merge-gate could not check it"; }
-  elif [ "$mode" != approve ]; then
+  elif [ "$mode" != approve ] && [ "$mode" != merge ]; then
     problem="the mode of this repository is $mode"
   elif [ "$verdict" != may-approve ]; then
     problem="merge-gate says no: $(jq -r '[.checks[] | select(.ok | not) | "\(.check): \(.detail)"] | join("; ")' <<<"$out")"
