@@ -34,7 +34,7 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Agent | Stage 4 T01 to T03 (`merge-pr`, `merge-watch`, `merge-report`), then T04, T05 | Approved with #65 (2026-12-27). home-ops merging waits for the hardening plan's T01 to T08, which waits for the owner's go |
+| Agent | Stage 4: T01 merged (#66); T03 would merge (#68); T02 one last fix round (#67, the owner merges); then T04, T05 | Approved with #65 (2026-12-27). home-ops merging waits for the hardening plan's T01 to T08, which waits for the owner's go |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -42,6 +42,17 @@ the rudi pod 20 seconds later. A restart before the review starts only delays it
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 
 ## What to know before starting
+
+**Stage 4 T04 and T05, less push noise** (owner, 2026-12-27, after 22 pushes from the trial pod in one run: `agent-ntfy` pushes every
+finished turn of every agent, sub-agents and heartbeat turns included):
+- T04: `scripts/agent-ntfy` gets the value `marked` for `AGENT_NTFY_FINISHED`: a `Stop` event pushes only when the last assistant message
+  starts with `QUESTION:`, `DECISION:` or `DONE:`; notifications and permission requests stay as they are. Tests in `scripts/test-agent-ntfy.sh`,
+  documented in `scripts/hooks.md`. `agent-rules/orchestrator.md` makes the three markers a rule: the last message of a turn that stops for
+  the owner starts with one of them.
+- T05: `AGENT_NTFY_FINISHED: marked` for the trial pod in home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, with the new digest;
+  dev-workspace keeps `on`.
+- These files go beyond T04's list in tasks.md (inside the plan's scope): each PR names the owner's decision and asks for the owner's
+  confirming comment.
 
 **Stage 4 T02, context rules** (owner, 2026-12-27): `merge-watch` reads Applications first as a narrow projection (name, `repoURL`,
 `path`: about 6 KB for 79 apps, where the full JSON is 1.7 MB), matches the changed files in code, and fetches full status only for the
