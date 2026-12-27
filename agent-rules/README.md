@@ -5,12 +5,17 @@ as `/opt/agent-rules/`, owned by root, so no agent can change them. They change 
 
 | File | For |
 |---|---|
-| [orchestrator.md](orchestrator.md) | The chat that carries out a plan, as `agent-rosie` |
+| [orchestrator.md](orchestrator.md) | The chat that carries out a plan, as `agent-rosie`, and merges in mode `merge` |
 | [sub-agent.md](sub-agent.md) | One task of the plan, as `agent-rosie` |
 | [reviewer.md](reviewer.md) | The review of a pull request, as `rudi-the-brain` |
 | [models.md](models.md) | Grades and models |
 | [cluster.md](cluster.md) | What a pod with read access to the cluster can use, and its limits |
-| [repositories.yaml](repositories.yaml) | Which repositories rudi reviews, and whether it approves or only comments. Read from the default branch, not from the image |
+| [repositories.yaml](repositories.yaml) | Which repositories rudi reviews, whether it approves or only comments, and where the orchestrator merges (mode `merge`, while `merging: on`). Read from the default branch, not from the image |
+
+**Merges by agents** (merge policy, stage 4): in a repository in mode `merge`, while `merging: on`, the orchestrator merges an
+approved pull request with [merge-pr](../scripts/merge-pr.md) and checks the result with [merge-watch](../scripts/merge-watch.md),
+which reverts a broken merge through a pull request. `merging: off` stops every merge by an agent at the next run, in every
+repository; an open issue `STOP: agent merges` by `agent-rosie` or `mmalyska` does the same. Otherwise the owner merges.
 
 A repository adds only what is its own in its `AGENTS.md`: its checks, where its plans and their state live, and its owner's
 paths. Where the two disagree, the stricter rule wins.
