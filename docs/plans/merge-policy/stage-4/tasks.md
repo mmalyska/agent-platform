@@ -88,7 +88,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Image and pods
 
-- Status: in_progress (2026-12-27): sub-agent started; the containers PR first, the home-ops digest PR (with `AGENT_NTFY_FINISHED: marked` for the trial pod, see `../handoff.md`) once the image is published. Its merge restarts the trial pod and the orchestrator's chat. Grade: standard. Dependencies: T01 to T04 merged.
+- Status: review (2026-12-27): containers #874 (agent-platform at 9570114, the three new scripts, Goss) opened, checks and review pending; the containers PR first, the home-ops digest PR (with `AGENT_NTFY_FINISHED: marked` for the trial pod, see `../handoff.md`) once the image is published. Its merge restarts the trial pod and the orchestrator's chat. Grade: standard. Dependencies: T01 to T04 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Done: both merged; the four pods on the new digest.
 
