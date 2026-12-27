@@ -1,0 +1,71 @@
+# merge-pr
+
+[merge-pr](merge-pr) merges a pull request of an approved plan, or says why not. The orchestrator runs it instead of `gh pr merge`.
+It is a script and uses no model. Stage 4 of the [merge policy](../docs/plans/merge-policy/stage-4/plan.md), decision D2.
+
+```sh
+merge-pr <owner/name> <number> [--dry-run] [--json]
+```
+
+| Exit | Decision | Meaning |
+|---|---|---|
+| 0 | `merged` | Every condition held and GitHub merged the approved commit. With `--dry-run`: `would merge`, nothing merged |
+| 1 | `refused` | At least one condition failed; the lines say which and why. Nothing merged |
+| 2 | `error` | It could not tell (GitHub or `kubectl` did not answer, a new commit arrived meanwhile), or the merge call failed. Nothing merged |
+
+**It knows no repository by name.** What differs between repositories comes from
+[repositories.yaml](../agent-rules/repositories.yaml) on the default branch (the switch, the mode, `merge_paths`, `hold_paths`, the
+required checks), or is found (Argo CD Applications). A new repository needs a line there, never a change of this script.
+
+## The conditions
+
+It merges only when all of them hold, and names every one that does not.
+
+| Check | Passes when |
+|---|---|
+| switch | `merging: on` in repositories.yaml, and the repository's mode is `merge`. When this fails nothing else is asked |
+| gate | [merge-gate](merge-gate.md), run once more in this pod, says `may-approve`. That covers CI: every check of the head commit ended with success, skipped or neutral, and the required ones are there |
+| approval | rudi-the-brain's latest review (not pending) is `APPROVED` on exactly the head commit |
+| owner's paths | No changed file is only `mmalyska`'s in `CODEOWNERS` on the default branch, whoever approved: those PRs are the owner's to merge. GitHub's ruleset is a second fence |
+| hold_paths | No changed file matches the repository's `hold_paths` (D7) |
+| merge_paths | If the repository has `merge_paths`, every changed file matches one of them (D4) |
+| stop | No open issue in agent-platform (the repository that holds repositories.yaml) whose title starts with `STOP:`, by `agent-rosie` or `mmalyska`. An issue by anyone else does not count. It holds every PR, recovery PRs too |
+| pause | The plan is not paused: no recovery PR of the same plan, open or merged, by `agent-rosie`, without the owner's `Resume` comment on it. A recovery PR itself is not held by its plan's pause |
+| Argo CD | No affected Application is `Degraded` or `Missing` ("app already unhealthy: the owner decides") |
+
+**A recovery PR** is one by `agent-rosie` with a line `Revert-of: <owner/repo>#<n>` and the same `Plan:` line as the PR. merge-watch
+opens it. The pause starts the moment it is open: open pull requests are listed per repository of repositories.yaml (search lags
+behind a new PR), merged ones are found by GitHub's search.
+
+**`Resume`** is a comment by `mmalyska` on the recovery PR whose first line is the word `Resume`, in any case, with or without a full
+stop (`Resume.` then a reason on the next lines is fine; `Resume later` is not). The same comment by anyone else does not count.
+
+**Affected Applications** are found the way merge-watch finds them: every `applications.argoproj.io` in the cluster with a source
+(`spec.source`, or one of `spec.sources`) whose `repoURL` is this repository (https or ssh, with or without `.git`, any case) and whose
+`path` holds a changed file (an empty path or `.` holds all). A repository nothing deploys from has none and passes.
+
+## The merge and the baseline
+
+Then `gh pr merge <number> --repo <owner/name> --squash --match-head-commit <sha>`, so GitHub merges exactly the commit that rudi
+approved and the gate judged.
+
+The state of the affected Applications before the merge is the baseline for merge-watch. merge-pr prints it and, after a merge, writes it to
+`$MERGE_PR_STATE/<owner>.<name>-<number>.json` (default `~/.local/state/merge-pr/`):
+
+```json
+{"repository": "owner/name", "pull_request": 7, "head": "<sha>", "merge_commit": "<sha>", "recorded_at": 1766800000,
+ "applications": [{"name": "web", "namespace": "argocd", "health": "Healthy", "sync": "OutOfSync", "revision": "<sha>",
+                   "automated": true, "needs_prune": ["ConfigMap/web/old"]}]}
+```
+
+An app that is `OutOfSync` only through resources waiting for pruning merges; they are listed as `needs_prune`, the owner's step.
+If GitHub gives no merge commit right after the merge, it still counts as merged (exit 0); the file has `"merge_commit": null` and
+the error line says so.
+
+## Rollback
+
+`merging: off` in repositories.yaml stops every merge at the next run, in every repository. An open stop issue does the same, and is
+the agents' own brake: the switch is on the owner's path.
+
+It needs `gh`, logged in as `agent-rosie`, `yq`, `kubectl` with read access to Argo CD's Applications, and `merge-gate` in its own
+folder. Tests: `python3 scripts/test-merge-pr.py` (GitHub's and Argo CD's answers are faked; merge-gate runs on the same fakes).

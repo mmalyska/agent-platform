@@ -91,7 +91,7 @@ Each pull request that waits for a reply adds two REST requests, one more per fu
 5000 REST requests per hour. With five such pull requests that is about 120 REST requests an hour.
 
 **3. Is an approval right?** For each approval by `rudi-the-brain` of the latest commit it runs [merge-gate](merge-gate.md) once. One push to
-the owner if the repository's mode is not `approve`, if the gate does not say `may-approve`, or if the gate failed in three
+the owner if the repository's mode is neither `approve` nor `merge` (rudi approves for real in both), if the gate does not say `may-approve`, or if the gate failed in three
 rounds. It does not take the approval back. It sees open pull requests only: one that is merged within five minutes of its
 approval is missed.
 

@@ -22,5 +22,6 @@ jobs:
           persist-credentials: false
       - run: shellcheck scripts/review-watch scripts/agent-ntfy scripts/paseo-start scripts/*.sh
       - run: python3 scripts/test-merge-gate.py
+      - run: python3 scripts/test-merge-pr.py
       - run: bash scripts/test-review-watch.sh
       - run: bash scripts/test-agent-ntfy.sh

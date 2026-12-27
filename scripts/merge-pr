@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""merge-pr: merge a pull request of an approved plan, or say why not. A script, no model. See merge-pr.md.
+
+Usage: merge-pr <owner/name> <number> [--dry-run] [--json]
+Exit:  0 merged (with --dry-run: would merge), 1 refused, the lines say why, 2 error (nothing merged)
+
+The orchestrator runs it instead of `gh pr merge`. It knows no repository by name: the switch, the mode, `merge_paths` and
+`hold_paths` come from agent-rules/repositories.yaml on the default branch of the repository that holds it, read by merge-gate,
+which it loads from its own folder. Needs `gh`, logged in as agent-rosie, `yq` and `kubectl` with read access to Argo CD.
+"""
+import argparse
+import json
+import os
+import pathlib
+import re
+import sys
+import time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from urllib.parse import quote
+
+sys.dont_write_bytecode = True
+_loader = SourceFileLoader("merge_gate", str(pathlib.Path(__file__).resolve().parent / "merge-gate"))
+gate = module_from_spec(spec_from_loader("merge_gate", _loader))
+_loader.exec_module(gate)
+
+REVIEWER = "rudi-the-brain"
+STOPPERS = (gate.AUTHOR, gate.OWNER)  # only their stop issues count
+UNHEALTHY = ("Degraded", "Missing")
+PLAN = re.compile(r"^\s*Plan:\s*`?([\w.-]+/[\w.-]+):([\w./-]+)`?\s*$", re.M)
+REVERT_OF = re.compile(r"^\s*Revert-of:\s*`?([\w.-]+/[\w.-]+#\d+)`?\s*$", re.M)
+STOP_TITLE = re.compile(r"^\s*STOP:", re.I)
+
+
+class MergeError(Exception):
+    """merge-pr cannot tell, or the merge failed. Nothing merges."""
+
+
+def run(args):
+    return gate.run(args)
+
+
+def gh(path):
+    try:
+        return gate.gh(path)
+    except gate.GateError as e:
+        raise MergeError(str(e)) from e
+
+
+def pages(path, key=None):
+    try:
+        return gate.pages(path, key)
+    except gate.GateError as e:
+        raise MergeError(str(e)) from e
+
+
+def plan_of(body):
+    """The plan a description names, as (repository in lower case, path), or None."""
+    found = {(r.lower(), p) for r, p in PLAN.findall(body or "")}
+    return found.pop() if len(found) == 1 else None
+
+
+def revert_of(body):
+    found = REVERT_OF.findall(body or "")
+    return found[0] if len(found) == 1 else None
+
+
+def resumed(comment):
+    """The owner's `Resume`: a comment by mmalyska whose first line is the word, in any case, with or without a full stop."""
+    first = ((comment.get("body") or "").strip().splitlines() or [""])[0].strip().rstrip(".!").strip()
+    return (comment.get("user") or {}).get("login") == gate.OWNER and first.lower() == "resume"
+
+
+def merge_gate(repo, number):
+    """merge-gate's result, run here once more, with the changed files."""
+    g, error = gate.Gate(repo, number), None
+    try:
+        g.judge()
+    except gate.GateError as e:
+        error = str(e)
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        error = f"unexpected answer: {type(e).__name__} {e}"
+    result = g.result(error)
+    result["files"] = g.names
+    return result
+
+
+def repo_of_url(url):
+    m = re.search(r"github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/*$", url or "")
+    return m.group(1).lower() if m else None
+
+
+def under(path, files):
+    path = (path or "").strip("/")
+    if path in ("", "."):
+        return bool(files)
+    return any(f == path or f.startswith(path + "/") for f in files)
+
+
+def applications(repo, files):
+    """The Argo CD Applications this merge changes: a source whose repoURL is the repository and whose path holds a changed
+    file. Their state now is the baseline for merge-watch."""
+    code, out, err = run(["kubectl", "get", "applications.argoproj.io", "--all-namespaces", "-o", "json"])
+    if code != 0:
+        raise MergeError(f"kubectl, Argo CD Applications: {err.strip()[:200]}")
+    try:
+        items = json.loads(out)["items"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise MergeError("kubectl, Argo CD Applications: unreadable answer") from e
+    found = []
+    for app in items:
+        spec, status = app.get("spec") or {}, app.get("status") or {}
+        sources = spec.get("sources") or [spec.get("source") or {}]
+        if not any(repo_of_url(s.get("repoURL")) == repo.lower() and under(s.get("path"), files) for s in sources):
+            continue
+        meta, sync = app.get("metadata") or {}, status.get("sync") or {}
+        found.append({
+            "name": meta.get("name"), "namespace": meta.get("namespace"),
+            "health": (status.get("health") or {}).get("status") or "Unknown",
+            "sync": sync.get("status") or "Unknown", "revision": sync.get("revision") or (sync.get("revisions") or [None])[0],
+            "automated": bool((spec.get("syncPolicy") or {}).get("automated")),
+            "needs_prune": [f"{r.get('kind')}/{r.get('namespace') or '-'}/{r.get('name')}" for r in status.get("resources") or []
+                            if r.get("status") == "OutOfSync" and r.get("requiresPruning")],
+        })
+    return sorted(found, key=lambda a: (a["namespace"] or "", a["name"] or ""))
+
+
+class Merge:
+    def __init__(self, repo, number, dry_run=False):
+        self.repo, self.number, self.dry_run = repo, number, dry_run
+        self.checks, self.sha, self.baseline, self.merged, self.merge_commit = [], None, [], False, None
+        self.gate = None
+
+    def check(self, name, problems, good="ok"):
+        problems = [problems] if isinstance(problems, str) else problems
+        self.checks.append({"check": name, "ok": not problems, "detail": "; ".join(problems) if problems else good})
+
+    def refused(self):
+        return any(not c["ok"] for c in self.checks)
+
+    def decide(self):
+        # 1. The switch, before anything else: while it is off nothing else matters.
+        g = self.gate = merge_gate(self.repo, self.number)
+        if g["error"] and g["mode"] == "off" and not g["checks"]:
+            raise MergeError(f"merge-gate: {g['error']}")
+        bad = []
+        if not g["merging"]:
+            bad.append("merging is off in repositories.yaml")
+        if g["mode"] != "merge":
+            bad.append(f"the repository's mode is {g['mode']}, not merge")
+        self.check("switch", bad, "merging on, mode merge")
+        if bad:
+            return
+        # 2. The gate, a second time, in this pod.
+        if g["error"]:
+            raise MergeError(f"merge-gate: {g['error']}")
+        self.sha = g["commit"]
+        self.check("gate", [] if g["verdict"] == "may-approve" else
+                   [f"{c['check']}: {c['detail']}" for c in g["checks"] if not c["ok"]], "may-approve")
+        pr = gh(f"repos/{self.repo}/pulls/{self.number}")
+        if pr["head"]["sha"] != self.sha:
+            raise MergeError("a new commit arrived while merge-pr ran: run it again")
+        self.approval()
+        # 3. Paths: the owner's, hold_paths (D7), merge_paths (D4).
+        m = g["merge"]
+        self.check("owner's paths", [f"the owner merges it: {', '.join(m['owner_files'])}"] if m["owner_files"] else [],
+                   "no file on the owner's paths")
+        self.check("hold_paths", [f"the owner merges it: {', '.join(m['held'])}"] if m["held"] else [], "none changed")
+        self.check("merge_paths", [f"outside: {', '.join(m['outside_merge_paths'])}"] if m["outside_merge_paths"] else [],
+                   "every file inside, or no limit")
+        # 4. The global stop, then the plan's pause (D5).
+        self.stop()
+        self.pause(pr)
+        # 5. Argo CD: no affected Application already broken; their state is the baseline for merge-watch.
+        self.baseline = applications(self.repo, g["files"])
+        broken = [f"{a['namespace']}/{a['name']} is {a['health']}" for a in self.baseline if a["health"] in UNHEALTHY]
+        self.check("Argo CD", [f"app already unhealthy, the owner decides: {', '.join(broken)}"] if broken else [],
+                   f"{len(self.baseline)} affected application(s), none Degraded or Missing" if self.baseline
+                   else "no application deploys these files")
+
+    def approval(self):
+        reviews = [r for r in pages(f"repos/{self.repo}/pulls/{self.number}/reviews")
+                   if (r.get("user") or {}).get("login") == REVIEWER and r.get("state") != "PENDING"]
+        if not reviews:
+            self.check("approval", f"{REVIEWER} has not reviewed it")
+            return
+        last = max(reviews, key=lambda r: (r.get("submitted_at") or "", r["id"]))
+        bad = []
+        if last["state"] != "APPROVED":
+            bad.append(f"{REVIEWER}'s latest review is {last['state']}")
+        if last.get("commit_id") != self.sha:
+            bad.append(f"{REVIEWER}'s latest review is of {str(last.get('commit_id'))[:7]}, not of the head {self.sha[:7]}")
+        self.check("approval", bad, f"{REVIEWER} approved {self.sha[:7]}")
+
+    def stop(self):
+        issues = pages(f"repos/{gate.LIST_REPO}/issues?state=open")
+        stops = [f"{gate.LIST_REPO}#{i['number']} by {i['user']['login']}" for i in issues
+                 if "pull_request" not in i and (i.get("user") or {}).get("login") in STOPPERS and STOP_TITLE.match(i.get("title") or "")]
+        self.check("stop", [f"stop issue open: {', '.join(stops)}"] if stops else [], "no stop issue")
+
+    def pause(self, pr):
+        plan = plan_of(pr.get("body"))
+        if plan is None:
+            self.check("pause", [], "no plan, so no pause (the gate refuses it)")
+            return
+        if revert_of(pr.get("body")):
+            self.check("pause", [], "a recovery PR: its plan's pause does not hold it")
+            return
+        paused = [f"{key} (Revert-of: {revert_of(body)})" for key, body in self.recovery_prs(plan)]
+        self.check("pause", [f"the plan is paused until the owner writes Resume on: {', '.join(paused)}"] if paused else [],
+                   "no recovery PR without Resume")
+
+    def recovery_prs(self, plan):
+        """(repo#number, body) of each recovery PR of the plan, open or merged, by agent-rosie, without the owner's Resume.
+        Open ones are listed per repository, since search lags behind a PR that was just opened; merged ones are searched."""
+        repos = sorted(gate.Gate(self.repo, self.number).repositories())
+        found = {}
+        for r in repos:
+            for p in pages(f"repos/{r}/pulls?state=open"):
+                found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
+        q = " ".join(["is:pr", "is:merged", f"author:{gate.AUTHOR}", '"Revert-of"', "in:body"] + [f"repo:{r}" for r in repos])
+        page = 1
+        while True:
+            got = gh(f"search/issues?q={quote(q)}&per_page=100&page={page}")
+            if got.get("incomplete_results"):
+                raise MergeError("GitHub's search for recovery PRs is incomplete")
+            for i in got["items"]:
+                found[f"{i['repository_url'].split('/repos/')[-1]}#{i['number']}"] = (i["user"]["login"], i.get("body"))
+            if len(got["items"]) < 100:
+                break
+            page += 1
+        out = []
+        for key, (login, body) in sorted(found.items()):
+            if login != gate.AUTHOR or not revert_of(body) or plan_of(body) != plan:
+                continue
+            repo, number = key.split("#")
+            if not any(resumed(c) for c in pages(f"repos/{repo}/issues/{number}/comments")):
+                out.append((key, body))
+        return out
+
+    def merge(self):
+        code, out, err = run(["gh", "pr", "merge", str(self.number), "--repo", self.repo, "--squash",
+                              "--match-head-commit", self.sha])
+        if code != 0:
+            raise MergeError(f"gh pr merge: {(err or out).strip()[:300]}")
+        self.merged = True
+        try:
+            pr = gh(f"repos/{self.repo}/pulls/{self.number}")
+            self.merge_commit = pr.get("merge_commit_sha") if pr.get("merged") else None
+        except MergeError:
+            self.merge_commit = None  # main() records the baseline anyway and says so
+
+    def record(self):
+        """The baseline for merge-watch, in $MERGE_PR_STATE (default ~/.local/state/merge-pr)."""
+        folder = pathlib.Path(os.environ.get("MERGE_PR_STATE") or pathlib.Path.home() / ".local/state/merge-pr")
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{self.repo.replace('/', '.')}-{self.number}.json"
+        path.write_text(json.dumps({"repository": self.repo, "pull_request": self.number, "head": self.sha,
+                                    "merge_commit": self.merge_commit, "recorded_at": int(time.time()),
+                                    "applications": self.baseline}, indent=2) + "\n")
+        return str(path)
+
+    def result(self, error=None):
+        if self.merged:
+            decision = "merged"  # whatever failed afterwards: it is merged, and the error says what is missing
+        elif error:
+            decision = "error"
+        elif self.refused() or not self.checks:
+            decision = "refused"
+        else:
+            decision = "would merge"
+        return {"decision": decision, "repository": self.repo, "pull_request": self.number, "commit": self.sha,
+                "merge_commit": self.merge_commit, "checks": self.checks, "baseline": self.baseline,
+                "notes": (self.gate or {}).get("notes", []), "error": error}
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="merge-pr", description="Merge a pull request of an approved plan, or say why not.")
+    parser.add_argument("repository", help="owner/name")
+    parser.add_argument("number", type=int)
+    parser.add_argument("--dry-run", action="store_true", help="decide, print, and merge nothing")
+    parser.add_argument("--json", action="store_true", help="print the result as JSON")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repository):
+        parser.error("the repository is owner/name")
+    m, error, saved = Merge(args.repository, args.number, args.dry_run), None, None
+    try:
+        m.decide()
+        if not m.refused() and not args.dry_run:
+            m.merge()
+            saved = m.record()
+            if not m.merge_commit:
+                raise MergeError("merged, but GitHub gives no merge commit yet: take it from the pull request")
+    except (MergeError, gate.GateError) as e:
+        error = str(e)
+    except (KeyError, TypeError, ValueError, AttributeError, OSError) as e:
+        error = f"unexpected answer: {type(e).__name__} {e}"
+    result = m.result(error)
+    result["baseline_file"] = saved
+    if args.json:
+        print(json.dumps(result))
+    else:
+        print(f"merge-pr: {result['decision']} ({args.repository}#{args.number}, commit {(m.sha or 'unknown')[:7]}"
+              + (f", merge commit {m.merge_commit[:7]}" if m.merge_commit else "") + ")")
+        for c in m.checks:
+            print(f"- {'ok  ' if c['ok'] else 'FAIL'} {c['check']}: {c['detail']}")
+        for a in m.baseline:
+            prune = f", needs prune (the owner's step): {', '.join(a['needs_prune'])}" if a["needs_prune"] else ""
+            print(f"- app {a['namespace']}/{a['name']}: {a['health']}, {a['sync']}"
+                  + ("" if a["automated"] else ", no automated sync") + prune)
+        if saved:
+            print(f"- baseline {saved}")
+        if error:
+            print(f"- error {error}")
+    return {"merged": 0, "would merge": 0, "refused": 1}.get(result["decision"], 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -343,6 +343,11 @@ expect "approval that the gate allows: no push" "^ntfy" 0
 gate may-not-approve approve bbb; approved bbb; at 600; at 900
 expect "approval against the gate, next commit: one push" "^ntfy rudi: approval to check, o/a#20" 1
 if grep -q "scope: outside the plan: x" "$fake/log"; then echo "PASS the push says what the gate found"; else echo "FAIL push text"; failed=1; fi
+reset; approved aaa; gate may-approve merge aaa; at 0; at 300
+expect "approval in a repository in mode merge: checked" "^gate o/a 20 --json$" 1
+expect "approval in a repository in mode merge: no push" "^ntfy" 0
+reset; approved aaa; gate may-not-approve merge aaa; at 0; at 300
+expect "approval against the gate in mode merge: one push" "^ntfy rudi: approval to check, o/a#20" 1
 reset; approved aaa; gate may-approve report aaa; at 0; at 300
 expect "approval in a repository in mode report: one push" "^ntfy rudi: approval to check" 1
 reset; approved aaa; jq -nc '{verdict: "may-not-approve", mode: "off", commit: null, checks: []}' >"$fake/gate"; at 0; at 300
