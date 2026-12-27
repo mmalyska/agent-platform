@@ -70,16 +70,25 @@ approval of the work. Read [models.md](models.md) as well, and
     - **Mode `report` or `approve`, or `merging` is not `on`:** report "would merge #N" (a `DECISION:`). **Do not merge.**
     - **Mode `merge` and `merging: on`:** run `merge-pr <owner/repository> <N>`. It checks everything once more (the gate, rudi's
       approval of the head commit, the owner's paths, `hold_paths`, `merge_paths`, a paused plan, a stop issue, broken Argo CD
-      apps) and merges exactly the approved commit, or says which condition failed. Merge one pull request at a time: the next
-      `merge-pr` only after the `merge-watch` of the last merge has ended `healthy`.
-      - Exit 0, `merged`: at once start `merge-watch <owner/repository> <N>` in the background (it runs up to 30 minutes) and
-        wait for it to end. Act on its exit code (`scripts/merge-watch.md` of agent-platform):
-        0 `healthy`: the merge counts, go on with the next task. 1 `reverted`: the merge broke something and its revert is merged;
-        the plan is paused, so start nothing more of it and send a `DECISION:` with the recovery pull request, until the owner
-        writes `Resume` on it. 2 `error`: it could not tell and reverted nothing; start nothing that needs this task, and send a
-        `DECISION:`. 3 `stopped`: the revert did not go through, the stop issue is open and every agent merge is stopped; send a
-        `DECISION:` with its link. 4 `stop-failed`: as 3, but the stop issue could not be opened; open it at once in
-        `mmalyska/agent-platform`, titled `STOP: agent merges`, and send a `DECISION:`.
+      apps) and merges exactly the approved commit, or says which condition failed. **Never run `merge-pr` while one of your
+      `merge-watch` runs is still going,** in any repository: one merge is watched at a time.
+      - Exit 0, `merged`: at once start `merge-watch <owner/repository> <N>` in the background (it runs up to 30 minutes, never
+        with `--watch-only`) and wait for it to end. Act on its exit code (`scripts/merge-watch.md` of agent-platform):
+        - 0 `healthy`: the merge counts. Go on with the next task.
+        - 1 `reverted`: the merge broke something; its revert is merged and healthy, and the plan is paused. Send a
+          `DECISION:` with the recovery pull request, and start nothing more of the plan until the owner writes `Resume` on it.
+        - 2 `error`: it could not tell, saw nothing fail and reverted nothing. Send a `DECISION:` with its lines, and merge
+          nothing and start nothing that needs this task until the owner answers.
+        - 3 `stopped`: the revert did not go through or broke as well; the stop issue is open, so `merge-pr` refuses every
+          merge, and the plan is paused by its recovery pull request. Send a `DECISION:` with the issue's link.
+        - 4 `stop-failed`: as 3, but the stop issue could not be opened, so nothing stops agent merges. Open it at once in
+          `mmalyska/agent-platform`, titled `STOP: agent merges`, then send a `DECISION:` with its link (or say that it failed).
+
+        **Merges go on** when what the verdict waits for is done: after 1, once the owner wrote `Resume` on the recovery pull
+        request; after 2, once the owner answered; after 3 and 4, once the owner closed the stop issue and wrote `Resume` on the
+        recovery pull request. A reverted task is not done: after `Resume` its corrected pull request goes through steps 4 to
+        11 again, as a fix of the same task. Every later merge is again only by `merge-pr`, which checks the gate, the plan's
+        pause and the stop issue each time; a refusal there is the answer, not the verdict of the last watch.
       - Exit 1, `refused`: nothing merged. A pull request on the owner's paths, in `hold_paths` (a merge that restarts a
         workspace, D7) or outside `merge_paths` is the owner's to merge: report "would merge #N" (a `DECISION:`) and why. For
         any other condition (a paused plan, a stop issue, an app already unhealthy, the gate) send a `DECISION:` with its lines.
