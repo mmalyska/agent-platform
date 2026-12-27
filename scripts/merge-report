@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# merge-report: one daily summary, as a push, of what agents merged. Uses no model. Stage 4 of the merge policy, D6.
+# A window without merges sends nothing.
+#
+# The windows are consecutive: from one 20:00 (MERGE_REPORT_TZ) up to, not including, the next. The report that runs at 20:00
+# covers the 24 hours before it, so a merge at 21:00 is in the next day's report, and none is lost or counted twice.
+#
+# The repositories are those in mode `merge` in agent-rules/repositories.yaml on the default branch of mmalyska/agent-platform,
+# read at every run, like merge-gate does. A new repository needs a line there, never a change here.
+#
+# Usage: merge-report [--date YYYY-MM-DD] [--dry-run]
+#   --date     report the window that ends at 20:00 on that day; default: the latest 20:00 that has passed
+#   --dry-run  print the summary instead of sending it
+#
+# Environment:
+#   MERGE_REPORT_BOTS   logins whose merges count, separated by spaces, default "agent-rosie"
+#   MERGE_REPORT_TZ     time zone of the cutoff, default Europe/Warsaw
+#   MERGE_REPORT_HOUR   hour of the cutoff, two digits, default 20
+#   MERGE_REPORT_NOW    the time in epoch seconds, for tests only
+#   NTFY_URL, NTFY_TOKEN  ntfy topic and token (without them: the summary is printed only)
+# `gh` must be logged in as an account that may read the repositories, and `yq` and `jq` must be installed.
+# shellcheck disable=SC2016 # the $ in single quotes are jq variables
+set -u -o pipefail
+
+list_repo=mmalyska/agent-platform
+list_path=agent-rules/repositories.yaml
+tz="${MERGE_REPORT_TZ:-Europe/Warsaw}"
+hour="${MERGE_REPORT_HOUR:-20}"
+bots="${MERGE_REPORT_BOTS:-agent-rosie}"
+limit=1000
+day=""; dry=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --date) [ -n "${2:-}" ] || { echo "--date needs a value" >&2; exit 2; }; day="$2"; shift 2 ;;
+    --dry-run) dry=1; shift ;;
+    *) echo "usage: merge-report [--date YYYY-MM-DD] [--dry-run]" >&2; exit 2 ;;
+  esac
+done
+now="${MERGE_REPORT_NOW:-$(date +%s)}"
+if [ -z "$day" ]; then
+  day=$(TZ="$tz" date -d "@$now" +%F)
+  today_cut=$(TZ="$tz" date -d "$day $hour:00" +%s) || exit 2
+  [ "$now" -ge "$today_cut" ] || day=$(TZ="$tz" date -d "$day - 1 day" +%F)
+fi
+[[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date: $day" >&2; exit 2; }
+end=$(TZ="$tz" date -d "$day $hour:00" +%s) || exit 2
+start=$(TZ="$tz" date -d "$day $hour:00 - 1 day" +%s) || exit 2
+from=$(date -u -d "@$((start - 86400))" +%F); to=$(date -u -d "@$((end + 86400))" +%F) # UTC dates around the window; cut exactly below
+bots_json=$(jq -Rc 'split(" ") | map(select(. != ""))' <<<"$bots")
+
+# Reading and checking the file is one step, picking the repositories another: no repository in mode merge is a valid list,
+# and that run ends quietly with exit 0. The top-level `merging:` switch is not read; a merge that happened is reported.
+if ! file=$(gh api "repos/$list_repo/contents/$list_path?ref=HEAD" 2>&1) \
+  || ! conf=$(jq -er '.content' <<<"$file" | base64 -d | yq -o=json -I=0 '.') \
+  || ! jq -e 'type == "object" and (.repositories | type) == "object"' <<<"$conf" >/dev/null \
+  || ! repos=$(jq -r '.repositories | to_entries[] | select((.value | type) == "object" and .value.mode == "merge") | .key' <<<"$conf"); then
+  echo "merge-report: cannot read $list_repo:$list_path: ${file:0:200}" >&2; exit 1
+fi
+
+lines=""; failed=0
+for repo in $repos; do
+  if ! out=$(gh pr list --repo "$repo" --state merged --search "merged:$from..$to" --limit "$limit" \
+      --json number,title,url,mergedAt,mergedBy 2>&1); then
+    echo "merge-report: $repo: gh failed: ${out:0:200}" >&2; failed=1; continue
+  fi
+  if [ "$(jq 'length' <<<"$out" 2>/dev/null)" = "$limit" ]; then
+    echo "merge-report: $repo: $limit results, the list may be incomplete" >&2; failed=1
+  fi
+  part=$(jq -r --argjson s "$start" --argjson e "$end" --argjson bots "$bots_json" --arg repo "$repo" '
+    .[] | select(.mergedBy.login as $m | $bots | index($m))
+        | select((.mergedAt | fromdateiso8601) as $t | $t >= $s and $t < $e)
+        | "\(.mergedAt) \($repo)#\(.number) \(.title) \(.url)"' <<<"$out") || { echo "merge-report: $repo: unreadable answer" >&2; failed=1; continue; }
+  [ -z "$part" ] || lines+="$part"$'\n'
+done
+
+if [ -n "$lines" ]; then
+  body=$(printf '%s' "$lines" | sort | cut -d' ' -f2-) # in the order of the merge, across repositories
+  count=$(grep -c . <<<"$body")
+  title="Agents merged $count PR(s) up to $day $hour:00"
+  echo "$title"; echo "$body"
+  if [ "$dry" = 0 ] && [ -n "${NTFY_URL:-}" ] && [ -n "${NTFY_TOKEN:-}" ]; then
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Authorization: Bearer $NTFY_TOKEN" -H "Title: $title" \
+      -H "Tags: white_check_mark" --data-binary "$body" "$NTFY_URL")
+    echo "merge-report: push -> $code" >&2
+    [ "$code" = 200 ] || failed=1
+  fi
+fi
+exit "$failed"
