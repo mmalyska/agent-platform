@@ -33,7 +33,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T01 — `merge-pr` and the switch
 
-- Status: in_progress (2026-12-27): sub-agent started on `feat/merge-policy-t01`. Grade: strong. Dependencies: none.
+- Status: review (2026-12-27): PR #66 from `feat/merge-policy-t01`, opened 20:3x UTC; checks running, review round 1 pending. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
   `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
   expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
