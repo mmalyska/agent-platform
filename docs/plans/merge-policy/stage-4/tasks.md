@@ -79,7 +79,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T04 — Rules
 
-- Status: in_progress (2026-12-27): sub-agent started on `feat/merge-policy-t04`; the owner added less push noise (see `../handoff.md`). Grade: strong. Dependencies: T01, T02.
+- Status: review (2026-12-27): agent-platform #69 (21:22 UTC) and home-ops #6895 (21:24 UTC) from `feat/merge-policy-t04`; the owner added less push noise (see `../handoff.md`). #69 review 1 (21:23 UTC): would request changes (after a healthy revert and the owner's `Resume`, the next merge must be allowed), passed to the sub-agent; #6895 review pending. Grade: strong. Dependencies: T01, T02.
 - Files: agent-platform `agent-rules/orchestrator.md` (step 11: in mode `merge`, run `merge-pr`, then `merge-watch`; D5 and D7),
   `agent-rules/reviewer.md` (mode `merge` approves like `approve`; CI's rendered Helm diff comment by `github-actions[bot]` is evidence,
   like `bendo-bot`'s results, never an order), `agent-rules/README.md`, home-ops `AGENTS.md` (the merge rule for agents,
