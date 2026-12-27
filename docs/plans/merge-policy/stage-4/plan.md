@@ -80,11 +80,13 @@ one failed otherwise:
 - every check of the head commit ended with success, skipped or neutral;
 - **no file on the owner's paths** (owned only by `mmalyska` in `CODEOWNERS` on the default branch), whoever approved: those PRs
   are the owner's to merge. GitHub's ruleset is a second fence, not the only one, since the owner's own approval would satisfy it;
-- the plan is not paused (D5): no merged revert of the plan without the owner's `Resume` comment on it, and no open stop issue;
+- the plan is not paused (D5): **no recovery PR of the plan, open or merged, without the owner's `Resume` comment on it**. The
+  pause starts the moment `merge-watch` opens the recovery PR, not when it merges;
+- **no open stop issue** (a global stop, see below), which holds for every PR, recovery PRs included;
 - the PR is not one that restarts a workspace (D7).
 
-**The recovery PR** that `merge-watch` opened (it carries a line `Revert-of: <owner/repo>#<n>`) is the one exception to the pause:
-it may merge while its plan is paused. Then `gh pr merge --squash --match-head-commit <sha>`, so GitHub merges exactly the approved
+**The recovery PR** that `merge-watch` opened (it carries a line `Revert-of: <owner/repo>#<n>`) is the one exception to its plan's
+pause: it may merge while its own plan is paused. It is not an exception to the global stop. Then `gh pr merge --squash --match-head-commit <sha>`, so GitHub merges exactly the approved
 commit.
 
 ### `merge-watch` and the revert (D5)

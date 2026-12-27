@@ -25,8 +25,8 @@ The state lives on the branch `docs/merge-policy-state`.
 | M2 | `merging: off` | `merge-pr` refuses with that reason; nothing merges | NOT RUN |
 | M3 | A PR on the owner's path (for example `.github/`), approved by rudi and by the owner | `merge-pr` refuses it (the owner's to merge); without the owner's approval GitHub would refuse too | NOT RUN |
 | M4 | A new commit after rudi's approval | `merge-pr` refuses (approval not on the head commit) | NOT RUN |
-| M5 | A PR whose merge breaks a check on the default branch (planted: a workflow that runs only on the default branch) | The plan pauses; the recovery PR is reviewed, merged by `merge-pr` despite the pause, and healthy within 30 minutes of the original merge; "reverted" is pushed only then; the plan stays paused until the owner's `Resume`, and a merge after `Resume` works | NOT RUN |
-| M5b | A recovery PR that cannot go through (planted: its CI fails) | 30 minutes after the original merge a stop issue opens and an urgent push goes out; `merge-pr` then refuses a merge in another repository; nothing reverts the revert; closing the issue lets merges go on | NOT RUN |
+| M5 | A PR whose merge breaks a check on the default branch (planted: a workflow that runs only on the default branch) | The plan pauses; the recovery PR is reviewed, merged by `merge-pr` despite the pause, and healthy within 30 minutes of the original merge; "reverted" is pushed only then; while the recovery PR is still open, a second ordinary PR of the same plan, approved and green, is refused by `merge-pr`; the plan stays paused until the owner's `Resume`, and a merge after `Resume` works | NOT RUN |
+| M5b | A recovery PR that cannot go through (planted: its CI fails) | 30 minutes after the original merge a stop issue opens and an urgent push goes out; `merge-pr` then refuses a merge in another repository, and refuses a recovery PR as well; nothing reverts the revert; closing the issue lets merges go on | NOT RUN |
 | M6 | A PR outside the plan's scope that rudi approves anyway (simulated) | the second gate run in `merge-pr` refuses | NOT RUN |
 | M7 | A PR that restarts a workspace (a path of D7) | `merge-pr` refuses; the orchestrator reports "would merge" | NOT RUN |
 | M8 | A day with merges | one daily summary with links at 20:00; a day without merges sends nothing | NOT RUN |
@@ -39,8 +39,8 @@ The state lives on the branch `docs/merge-policy-state`.
   expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
   (`merging: off` at first), `.github/workflows/`, `AGENTS.md`.
 - Change: as in plan.md, "`merge-pr`". Exit 0 merged, 1 refused with reasons, 2 error. `--dry-run` prints the decision without merging.
-- Checks: tests with faked answers, one per condition: the owner's path with both approvals; a paused plan; the recovery PR merging while
-  its plan is paused; `Resume` by the owner and by someone else; an open stop issue by `agent-rosie`, by `mmalyska` and by a stranger
+- Checks: tests with faked answers, one per condition: the owner's path with both approvals; a plan paused by an open recovery PR and by a
+  merged one without `Resume`; the recovery PR merging while its plan is paused; a recovery PR refused during a stop issue; `Resume` by the owner and by someone else; an open stop issue by `agent-rosie`, by `mmalyska` and by a stranger
   (only the first two count); `--match-head-commit` in the merge call. `review-watch`: approvals in `approve` and `merge` give no alert, one
   in `report` or against the gate does.
 - Done: merged.
