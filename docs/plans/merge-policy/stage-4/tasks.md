@@ -33,7 +33,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T01 — `merge-pr` and the switch
 
-- Status: review (2026-12-27): PR #66 from `feat/merge-policy-t01`, opened 20:15 UTC; checks passed; review 1 (20:16 UTC): would request changes (3 findings), passed to the sub-agent. Review 2 (20:19 UTC, on the merge of this state branch only): the same 3 findings. Fixes pushed as 3186afd: review 3 of 3 pending. The PR also changes `scripts/merge-gate.md` and `scripts/review-watch.md`, the documents of the two changed scripts, inside the plan's scope `scripts/**`. Grade: strong. Dependencies: none.
+- Status: review, would merge (2026-12-27): PR #66 from `feat/merge-policy-t01`, opened 20:15 UTC; checks passed; review 1 (20:16 UTC): would request changes (3 findings), passed to the sub-agent. Review 2 (20:19 UTC, on the merge of this state branch only): the same 3 findings. Review 3 (20:21 UTC, 3186afd): would approve, all checks passed: **would merge #66**, waits for the owner. A remark for later: with two matching sources in one Application, the baseline keeps only the first revision. The PR also changes `scripts/merge-gate.md` and `scripts/review-watch.md`, the documents of the two changed scripts, inside the plan's scope `scripts/**`. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
   `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
   expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
@@ -71,7 +71,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T03 — `merge-report`
 
-- Status: planned. Grade: standard. Dependencies: none.
+- Status: in_progress (2026-12-27): sub-agent started on `feat/merge-policy-t03`. Grade: standard. Dependencies: none.
 - Files: agent-platform `scripts/merge-report`, `scripts/merge-report.md`, a test, `.paseo/` (the schedule, if Paseo keeps it in a file;
   otherwise the steps for the owner in `merge-report.md`).
 - Checks: tests: a day with merges, a day without.
