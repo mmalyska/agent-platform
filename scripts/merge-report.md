@@ -19,16 +19,19 @@ requests that an agent merged (`mergedBy` is in `MERGE_REPORT_BOTS`, default `ag
   pull request, `<owner/repo>#<n> <title> <url>`, in the order of the merge across all repositories. The same text goes to
   standard output.
 - **A window without merges** sends nothing and prints nothing.
+- **No repository in mode `merge`** (the list as it is until the first one is switched) is a valid list: the run asks GitHub
+  nothing, sends nothing, prints nothing and exits 0. The file works with and without the `merging:` line.
 - Merges by the owner do not count; they are not what the report is for.
 - Without `NTFY_URL` and `NTFY_TOKEN` it only prints. `--dry-run` prints and never sends.
-- Exit code 1 (so a schedule shows the failure): the list cannot be read; `gh` fails for a repository (the others are still
+- Exit code 1 (so a schedule shows the failure): the list cannot be read, is not YAML, or has no `repositories:` map; `gh` fails for a repository (the others are still
   reported); a repository returns 1000 results in the search, so the list may be incomplete; ntfy does not answer `200`.
 
 ## Tests
 
 `bash scripts/test-merge-report.sh` uses a fake `gh` and `curl` (and the real `yq`): a window with merges (two repositories, the
 owner's merge, the borders of the window), a repository added to the list, two successive scheduled runs with an evening merge
-reported once, a window without merges, a failing repository, an unreadable list, a full result page, `--dry-run`, a missing
+reported once, a window without merges, a list with no repository in mode `merge` (with and without `merging:`), a list without
+`merging:`, a failing repository, an unreadable or unusable list, a full result page, `--dry-run`, a missing
 or bad `--date`.
 
 ## Schedule (the owner's steps)

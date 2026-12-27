@@ -48,8 +48,12 @@ start=$(TZ="$tz" date -d "$day $hour:00 - 1 day" +%s) || exit 2
 from=$(date -u -d "@$((start - 86400))" +%F); to=$(date -u -d "@$((end + 86400))" +%F) # UTC dates around the window; cut exactly below
 bots_json=$(jq -Rc 'split(" ") | map(select(. != ""))' <<<"$bots")
 
+# Reading and checking the file is one step, picking the repositories another: no repository in mode merge is a valid list,
+# and that run ends quietly with exit 0. The top-level `merging:` switch is not read; a merge that happened is reported.
 if ! file=$(gh api "repos/$list_repo/contents/$list_path?ref=HEAD" 2>&1) \
-  || ! repos=$(jq -er '.content' <<<"$file" | base64 -d | yq -o=json '[(.repositories // {}) | to_entries[] | select(.value.mode == "merge") | .key]' | jq -er '.[]'); then
+  || ! conf=$(jq -er '.content' <<<"$file" | base64 -d | yq -o=json -I=0 '.') \
+  || ! jq -e 'type == "object" and (.repositories | type) == "object"' <<<"$conf" >/dev/null \
+  || ! repos=$(jq -r '.repositories | to_entries[] | select((.value | type) == "object" and .value.mode == "merge") | .key' <<<"$conf"); then
   echo "merge-report: cannot read $list_repo:$list_path: ${file:0:200}" >&2; exit 1
 fi
 

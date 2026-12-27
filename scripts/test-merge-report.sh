@@ -90,9 +90,38 @@ run --date 2026-12-27
 expect "one repository fails: the other is still reported" "^ntfy Agents merged 1 PR" 1 "$FAKE/pushes"
 expect "one repository fails: exit 1" "^1$" 1 "$FAKE/rc"
 
+# The list as it is before T01: no `merging:` line, and no repository in mode merge. A valid empty selection.
+reset
+printf '%s\n' '# comment' 'repositories:' '  o/a:' '    mode: report' '    checks: ["Lint"]' '  o/c:' '    mode: approve' >"$FAKE/list"
+echo "[$(pr 1 'T01' 2026-12-27T10:00:00Z agent-rosie)]" >"$FAKE/prs-o_a"
+run --date 2026-12-27
+expect "no repository in mode merge: no PR query" "^gh pr " 0 "$FAKE/gh-calls"
+expect "no repository in mode merge: no push" "." 0 "$FAKE/pushes"
+expect "no repository in mode merge: prints nothing" "." 0 "$FAKE/out"
+expect "no repository in mode merge: no error" "." 0 "$FAKE/err"
+expect "no repository in mode merge: exit 0" "^0$" 1 "$FAKE/rc"
+printf '%s\n' 'merging: off' 'repositories:' '  o/c:' '    mode: approve' >"$FAKE/list"
+run --date 2026-12-27
+expect "merging off, none in mode merge: exit 0, silent" "^0$" 1 "$FAKE/rc"
+expect "merging off, none in mode merge: no error" "." 0 "$FAKE/err"
+
+# Without `merging:`, a repository in mode merge is still read.
+reset; printf '%s\n' 'repositories:' '  o/a:' '    mode: merge' >"$FAKE/list"
+echo "[$(pr 1 'T01' 2026-12-27T10:00:00Z agent-rosie)]" >"$FAKE/prs-o_a"
+run --date 2026-12-27
+expect "a list without merging: still reported" "o/a#1 " 1 "$FAKE/pushes"
+
 reset; rm "$FAKE/list"
 run --date 2026-12-27
-expect "the list cannot be read: exit 1, no push" "^1$" 1 "$FAKE/rc"
+expect "the list cannot be read: exit 1" "^1$" 1 "$FAKE/rc"
+expect "the list cannot be read: an error" "cannot read" 1 "$FAKE/err"
+expect "the list cannot be read: no PR query, no push" "^gh pr |." 0 <(cat "$FAKE/pushes" 2>/dev/null; grep '^gh pr ' "$FAKE/gh-calls")
+for bad in 'repositories: [' 'just text' 'other: 1' 'repositories: [o/a]' ''; do
+  reset; printf '%s\n' "$bad" >"$FAKE/list"
+  run --date 2026-12-27
+  expect "an unusable list ('$bad'): exit 1" "^1$" 1 "$FAKE/rc"
+  expect "an unusable list ('$bad'): no PR query" "^gh pr " 0 "$FAKE/gh-calls"
+done
 
 reset
 jq -nc '[range(0;1000) | {number: ., title: "t", url: "u", mergedAt: "2026-12-27T10:00:00Z", mergedBy: {login: "agent-rosie"}}]' >"$FAKE/prs-o_a"
