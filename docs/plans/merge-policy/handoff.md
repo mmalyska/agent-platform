@@ -137,3 +137,9 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
   (`docs/bootstrap.md`: the GitHub App, Bitwarden, logins, Hub, triggers, rulesets, in order), names without "trial", the platform's own image,
   and proof: a fresh pod set up from the guide, and Hub restored from its backup. Best together with the move of interactive work to Paseo. **No
   documents for it before.**
+  It also gets **a guide to enable a new repository** for the platform (owner, 2026-12-27): the line in `agent-rules/repositories.yaml`, the
+  GitHub App's installation, `CODEOWNERS` and the ruleset in the repository, its `AGENTS.md` lines (checks, plans and their state, the
+  `Plan:`/`Task:` lines), and the order in which to switch modes. With it, **`review-watch` reads its list from `repositories.yaml`** (every
+  repository whose mode is not `off`) instead of `REVIEW_WATCH_REPOS` in home-ops, so the list lives in one file, read from `main`, without a
+  restart. Today a repository's setup is spread over six places: `repositories.yaml`, `REVIEW_WATCH_REPOS`, the App installation, the triggers
+  in Hub, `CODEOWNERS` and the ruleset.
