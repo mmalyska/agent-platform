@@ -3,7 +3,7 @@
 The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
 The state lives on the branch `docs/merge-policy-state`.
 
-- [ ] T01 `merge-pr` and the switch
+- [x] T01 `merge-pr` and the switch
 - [ ] T02 `merge-watch` and the revert
 - [ ] T03 `merge-report`
 - [ ] T04 Rules
@@ -33,7 +33,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T01 — `merge-pr` and the switch
 
-- Status: review, would merge (2026-12-27): PR #66 from `feat/merge-policy-t01`, opened 20:15 UTC; checks passed; review 1 (20:16 UTC): would request changes (3 findings), passed to the sub-agent. Review 2 (20:19 UTC, on the merge of this state branch only): the same 3 findings. Review 3 (20:21 UTC, 3186afd): would approve, all checks passed: **would merge #66**, waits for the owner. A remark for later: with two matching sources in one Application, the baseline keeps only the first revision. The PR also changes `scripts/merge-gate.md` and `scripts/review-watch.md`, the documents of the two changed scripts, inside the plan's scope `scripts/**`. Grade: strong. Dependencies: none.
+- Status: complete (2026-12-27): PR #66, merged by the owner 20:54 UTC after three reviews (the second one was spent on a push of this state branch alone). Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
   `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
   expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`

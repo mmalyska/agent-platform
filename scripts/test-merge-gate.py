@@ -144,6 +144,41 @@ class GateTest(unittest.TestCase):
         del self.files[key]
         self.assert_error("does not exist")
 
+    # The switch, mode merge, merge_paths and hold_paths (stage 4)
+    def test_switch(self):
+        key = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+        self.assertFalse(self.assert_yes()["merging"], "without the line merging is off")
+        for line, want in (("merging: on", True), ("merging: off", False), ("merging: true", True)):
+            self.files[key] = f"{line}\n{LIST}"
+            self.assertEqual(self.assert_yes()["merging"], want, line)
+        for line in ("merging: maybe", "merging: [on]"):
+            self.files[key] = f"{line}\n{LIST}"
+            self.assert_error("merging is neither on nor off")
+
+    def test_mode_merge(self):
+        key = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+        self.files[key] = "merging: on\n" + LIST.replace("mode: approve", "mode: merge")
+        result = self.assert_yes()
+        self.assertEqual((result["mode"], result["merging"]), ("merge", True))
+        self.assertEqual(result["merge"], {"owner_files": [], "held": [], "outside_merge_paths": []})
+
+    def test_merge_and_hold_paths_are_notes(self):
+        key = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+        self.files[key] = LIST.replace("checks: [Lint]", "checks: [Lint], merge_paths: [src/a/**, .github/**], hold_paths: ['src/a/*.py']")
+        self.changed = [{"filename": "src/a/b.py"}, {"filename": "src/c.py"}, {"filename": ".github/x"}]
+        self.pr["changed_files"] = 3
+        result = self.assert_yes()
+        self.assertEqual(result["merge"], {"owner_files": [".github/x"], "held": ["src/a/b.py"], "outside_merge_paths": ["src/c.py"]})
+        self.assertEqual(len(result["notes"]), 3, result["notes"])
+        self.assertIn("hold_paths: src/a/b.py", result["notes"][1])
+        self.assertIn("outside merge_paths: src/c.py", result["notes"][2])
+
+    def test_paths_must_be_lists(self):
+        key = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+        for bad in ("merge_paths: src/**", "hold_paths: [1]", "hold_paths: ['']"):
+            self.files[key] = LIST.replace("checks: [Lint]", f"checks: [Lint], {bad}")
+            self.assert_error("is not a list of paths")
+
     # Pull request
     def test_pull_request(self):
         for change, text in (({"state": "closed"}, "not open"), ({"draft": True}, "draft"), ({"base": {"ref": "dev"}}, "goes into dev"),
