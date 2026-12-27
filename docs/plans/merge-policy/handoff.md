@@ -43,6 +43,11 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## What to know before starting
 
+**Stage 4 T02, context rules** (owner, 2026-12-27): `merge-watch` reads Applications first as a narrow projection (name, `repoURL`,
+`path`: about 6 KB for 79 apps, where the full JSON is 1.7 MB), matches the changed files in code, and fetches full status only for the
+matching ones. It prints a short verdict, one line per affected app, capped; `--json` gives detail on request. The orchestrator acts on
+the exit code and the verdict and never puts raw cluster JSON into the chat.
+
 **Accounts and access**
 
 - dev-workspace acts as `agent-rosie`. It cannot change repository settings, and cannot push to `talos-jetson-orin`.
