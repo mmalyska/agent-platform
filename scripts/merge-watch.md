@@ -36,8 +36,13 @@ For the merge commit of the pull request, for **at most 15 minutes after the mer
 
 **Each check is read on its own,** and so is each list GitHub gives for the first one (workflow runs, check suites, check runs,
 statuses). A failure counts at once, even when another check or list could not be read (that line says `unknown`). At the end of
-the window, whatever still waits has expired and fails first (an app that never applied, a run still going); "could not tell"
-(exit 2) is only for a last look in which nothing failed or expired and something could not be read.
+the window, whatever still waits has expired and fails first (an app that never applied, a run still going, also when another list
+of GitHub could not be read in the same look); "could not tell" (exit 2) is only for a last look in which nothing failed or
+expired and something could not be read.
+
+**The window bounds every call.** No call of a watch outlasts its window (15 minutes after the merge, or the `watch:` minutes),
+and no look starts once it is over: the last look is judged instead, so a stalled read cannot eat into the recovery. Only a
+watch started after its window gets one look, of at most two minutes.
 
 **Applied** means a sync operation for the merge commit, or a later commit, ended `Succeeded`; or Argo CD reconciled the merge commit
 or a later one (`status.sync.revision`) and no resource is `OutOfSync` apart from those waiting for pruning (a change that renders to
@@ -95,6 +100,7 @@ The script knows no repository by name. If a repository ever needs an exception,
     watch:
       minutes: 25            # time to find a break, instead of 15 (the recovery still ends 30 minutes after the merge)
       ignore: [Codespaces]   # names of workflows, checks, statuses or check-suite apps that do not count; a workflow takes its checks along
+                             # (if the workflow runs cannot be read, every GitHub Actions suite stays unknown, never failed)
       argocd: false          # skip the Argo CD check
 ```
 

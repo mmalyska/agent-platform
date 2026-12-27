@@ -251,6 +251,13 @@ class Watch:
                                               if r.get("head_branch") == self.default])
         # An ignored workflow takes its check suite along. A suite of another branch (the same commit pushed elsewhere) does not count.
         skip = {r.get("check_suite_id") for r in runs or [] if r.get("name") in ignore}
+        # Without the list of runs it cannot be told which suite of GitHub Actions belongs to an ignored workflow (its jobs have
+        # names of their own): those suites and their check runs stay unknown, neither failed nor waiting. Statuses and the
+        # suites of other apps still count.
+        unsure = runs is None and bool(ignore)
+
+        def unresolved(suite):
+            return unsure and (suite.get("app") or {}).get("slug") == "github-actions"
         runs = [r for r in runs or [] if r.get("name") not in ignore] if runs is not None else None
         suites = read("check suites", lambda: {
             s["id"]: s for s in pages(f"{self.base}/commits/{sha}/check-suites", "check_suites")
@@ -264,6 +271,8 @@ class Watch:
             if suite not in suites or c["name"] in ignore:
                 continue
             seen.add(suite)
+            if unresolved(suites[suite]):
+                continue
             key = ((c.get("app") or {}).get("slug"), c["name"])
             if key not in checks or c["id"] > checks[key]["id"]:
                 checks[key] = c
@@ -273,17 +282,19 @@ class Watch:
         # A suite without check runs yet: registered, so something is coming. Unknown while the check runs cannot be read.
         if check_runs is not None:
             items += [(f"suite {(s.get('app') or {}).get('slug')}", s.get("status"), s.get("conclusion"))
-                      for i, s in suites.items() if i not in seen and i not in run_suites]
+                      for i, s in suites.items() if i not in seen and i not in run_suites and not unresolved(s)]
         items += [(f"status {s['context']}", "completed" if s["state"] != "pending" else "pending",
                    "success" if s["state"] == "success" else s["state"]) for s in statuses or []]
         bad = [f"{n}: {c}" for n, st, c in items if st == "completed" and c not in GOOD]
         if bad:
             return "fail", "; ".join(bad), errors
-        if errors:
-            return "unknown", "GitHub could not be read in full", errors
+        # A wait that was seen is kept even when another list could not be read: at the end of the window it has expired,
+        # which comes before "cannot tell".
         waiting = [n for n, st, _ in items if st != "completed"]
         if waiting:
-            return "wait", "still running: " + ", ".join(waiting), errors
+            return "wait", "still running: " + ", ".join(waiting) + (" (GitHub could not be read in full)" if errors else ""), errors
+        if errors:
+            return "unknown", "GitHub could not be read in full", errors
         if not items:
             if now() < merged_at + EMPTY_MINUTES * 60:
                 return "wait", "nothing registered yet", errors
@@ -348,36 +359,50 @@ class Watch:
                 checks.append({"check": f"app {key}", "state": "unknown", "detail": "could not be read"})
         return checks, errors
 
-    def watch(self, sha, files, merged_at, deadline):
+    def watch(self, sha, files, merged_at, deadline, late_look=False):
         """Look until a check failed, every check passed, or the window ended. Returns (state, checks, notes, errors);
-        state is ok, fail or error (could not tell, and nothing failed). No look starts after the deadline."""
-        end = min(merged_at + self.cfg["minutes"] * 60, deadline)
-        if now() >= deadline:
-            return "error", [{"check": "workflows", "state": "unknown", "detail": "no time left to look"}], [], ["no time left"]
-        while True:
-            checks, errors = self.look(sha, files, merged_at)
-            notes = [f"{c['check']}: {n}" for c in checks for n in c.pop("notes", [])]
-            states = {c["state"] for c in checks}
-            if "fail" in states:
-                return self.done("fail", checks, notes, errors)
-            if states <= {"ok"}:
-                return self.done("ok", checks, notes, errors)
-            if now() < end:
-                sleep(max(0.01, min(POLL, end - now())))
-                if now() < deadline:
-                    continue
-            # The window is over, or no time is left for another look: this look is the last. What still waits has
-            # expired, and is judged before "cannot tell", so an unreadable check does not hide another that never got done.
-            for c in checks:
-                if c["state"] == "wait" and c.get("soft"):
-                    c["state"] = "ok"
-                    notes.append(f"{c['check']}: still {c['detail'].split('; ')[-1]} after {self.cfg['minutes']} minutes, "
-                                 "as before the merge")
-                elif c["state"] == "wait":
-                    c["state"], c["detail"] = "fail", f"not done within {self.cfg['minutes']} minutes: {c['detail']}"
-            if any(c["state"] == "fail" for c in checks):
-                return self.done("fail", checks, notes, errors)
-            return self.done("error" if errors else "ok", checks, notes, errors)
+        state is ok, fail or error (could not tell, and nothing failed).
+
+        The window ends `minutes` after the merge, or at the deadline if that is sooner. Every call of a look is bounded by
+        that end, and no look starts at or after it: the last look is judged instead. Only a watch that starts after its
+        window (late_look, the first watch) gets one look, of at most LATE_LOOK seconds."""
+        end, once = min(merged_at + self.cfg["minutes"] * 60, deadline), False
+        if now() >= end:
+            if not late_look:
+                return "error", [{"check": "workflows", "state": "unknown", "detail": "no time left to look"}], [], ["no time left"]
+            end, once = now() + LATE_LOOK, True
+        outer = LIMIT
+        set_limit(end)  # within the recovery, end is never after the deadline
+        try:
+            while True:
+                checks, errors = self.look(sha, files, merged_at)
+                notes = [f"{c['check']}: {n}" for c in checks for n in c.pop("notes", [])]
+                states = {c["state"] for c in checks}
+                if "fail" in states:
+                    return self.done("fail", checks, notes, errors)
+                if states <= {"ok"}:
+                    return self.done("ok", checks, notes, errors)
+                if now() < end and not once:
+                    sleep(max(0.01, min(POLL, end - now())))
+                    if now() < end:
+                        continue
+                return self.expire(checks, notes, errors)
+        finally:
+            set_limit(outer)
+
+    def expire(self, checks, notes, errors):
+        """The window is over: this look is the last. Confirmed failures came first (above); now what still waits has
+        expired and fails, and only then is it "cannot tell", so an unreadable check does not hide one that never got done."""
+        for c in checks:
+            if c["state"] == "wait" and c.get("soft"):
+                c["state"] = "ok"
+                notes.append(f"{c['check']}: still {c['detail'].split('; ')[-1]} after {self.cfg['minutes']} minutes, "
+                             "as before the merge")
+            elif c["state"] == "wait":
+                c["state"], c["detail"] = "fail", f"not done within {self.cfg['minutes']} minutes: {c['detail']}"
+        if any(c["state"] == "fail" for c in checks):
+            return self.done("fail", checks, notes, errors)
+        return self.done("error" if errors else "ok", checks, notes, errors)
 
     @staticmethod
     def done(state, checks, notes, errors):
@@ -412,11 +437,9 @@ class MergeWatch:
         sha, merged_at = pr["merge_commit_sha"], stamp(pr["merged_at"])
         self.result["commit"] = sha
         deadline = merged_at + RECOVER_MINUTES * 60
-        # Started late (after the 30 minutes, or close to them), the first watch still gets one look.
-        late = max(deadline, now() + LATE_LOOK)
-        set_limit(late)
+        # The first watch ends with its own window (15 minutes); started after it, it still gets one look.
         self.watcher = Watch(self.repo, cfg, pr["base"]["ref"], self.baseline)
-        state, checks, notes, errors = self.watcher.watch(sha, files, merged_at, late)
+        state, checks, notes, errors = self.watcher.watch(sha, files, merged_at, deadline, late_look=True)
         set_limit(deadline)
         self.result.update(checks=checks)
         self.result["notes"] += notes

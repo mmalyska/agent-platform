@@ -649,6 +649,68 @@ class MergeWatchTest(unittest.TestCase):
         self.assertEqual(self.check(result, "app argocd/api")["state"], "unknown")
         self.assertIn("not done within 15 minutes", self.check(result, "app argocd/web")["detail"])
 
+    # Review 3 of #67.
+    def test_running_workflow_expires_although_statuses_cannot_be_read(self):
+        self.w.runs["m1"] = [run_("Image: Rebuild", status="in_progress")]
+        real = self.w.gh
+        self.w.gh = lambda p, missing_ok=False: (_ for _ in ()).throw(mw.WatchError("HTTP 502")) if p.endswith("/status") else real(p, missing_ok)
+        result = self.go()
+        self.assertEqual(result["verdict"], "stopped", result)
+        self.assertIn("not done within 15 minutes: still running: workflow Image: Rebuild",
+                      self.check(result, "workflows")["detail"])
+        self.assertEqual(len(self.w.reverts), 1, "the expired run starts the recovery")
+
+    def ignored_workflow_and_unreadable_runs(self):
+        self.w.repo = "mmalyska/slow"
+        self.w.runs["m1"] = [run_("Lint"), run_("Codespaces", "failure", suite=5)]
+        self.w.checks["m1"] = [{"id": 1, "name": "lint", "status": "completed", "conclusion": "success", "app": {"slug": "github-actions"},
+                                "check_suite": {"id": 1}},
+                               {"id": 2, "name": "prebuild", "status": "completed", "conclusion": "failure",
+                                "app": {"slug": "github-actions"}, "check_suite": {"id": 5}}]
+        real = self.w.gh
+        self.w.gh = lambda p, missing_ok=False: (_ for _ in ()).throw(mw.WatchError("HTTP 502")) if "/actions/" in p else real(p, missing_ok)
+
+    def test_ignored_workflow_with_unreadable_runs_is_not_a_failure(self):
+        self.ignored_workflow_and_unreadable_runs()
+        result = self.go(repo="mmalyska/slow")
+        self.assertEqual(result["verdict"], "error", result)
+        self.assertEqual(self.check(result, "workflows")["state"], "unknown")
+        self.assertEqual((self.w.reverts, self.w.posted), ([], []), "no revert for a job of an ignored workflow")
+        self.assertAlmostEqual(self.w.minutes(), 25, delta=0.1)
+
+    def test_independent_failure_counts_with_unreadable_runs(self):
+        self.ignored_workflow_and_unreadable_runs()
+        self.w.statuses["m1"] = [{"context": "deploy", "state": "failure"}]
+        result = self.go("--watch-only", repo="mmalyska/slow")
+        self.assertEqual(result["verdict"], "broken", result)
+        self.assertEqual(self.check(result, "workflows")["detail"], "status deploy: failure")
+        self.assertLess(self.w.minutes(), 1)
+
+    def test_first_watch_ends_at_fifteen_minutes_although_reads_stall(self):
+        self.w.runs["m1"] = [run_("Image: Rebuild", status="in_progress")]
+        self.w.stall[lambda p: "/check-suites" in p and self.w.minutes() >= 14.5] = 5
+        result = self.go("--watch-only")
+        self.assertEqual(result["verdict"], "broken", result)
+        self.assertIn("not done within 15 minutes", self.check(result, "workflows")["detail"])
+        self.assertLessEqual(self.w.minutes(), 15 + 1 / 60)
+        self.assertEqual([m for _, m in self.w.calls if m > 15 + 1 / 60], [])
+
+    def test_first_watch_ends_at_fifteen_minutes_and_the_recovery_starts(self):
+        self.w.runs["m1"] = [run_("Image: Rebuild", status="in_progress")]
+        self.w.stall[lambda p: "/check-suites" in p and 14.5 <= self.w.minutes() < 20] = 5
+        self.w.approve_at = 16
+        result = self.go()
+        self.assertEqual(result["verdict"], "reverted", result)
+        merge_pr = [m for name, m in self.w.calls if name == "fake-merge-pr"]
+        self.assertLessEqual(merge_pr[0], 15 + 1 / 60, "the recovery starts when the 15 minutes end")
+
+    def test_late_start_takes_one_look_only(self):
+        self.w.t = T0 + 40 * MIN
+        self.w.runs["m1"] = [run_("Image: Rebuild", status="in_progress")]
+        result = self.go("--watch-only")
+        self.assertEqual(result["verdict"], "broken", result)
+        self.assertLess(self.w.minutes(), 40.1, "no polling after the window")
+
     def test_merge_pr_missing_ends_in_the_stop(self):
         self.break_it()
         self.w.merge_pr_error = "fake-merge-pr: [Errno 2] No such file or directory"
