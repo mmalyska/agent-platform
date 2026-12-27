@@ -49,7 +49,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T02 — `merge-watch` and the revert
 
-- Status: in_progress (2026-12-27): sub-agent started on `feat/merge-policy-t02`. Grade: strong. Dependencies: none.
+- Status: review (2026-12-27): PR #67 from `feat/merge-policy-t02`, opened 20:17 UTC; checks passed, review 1 pending. To fix: read the baseline record of `merge-pr` (T01) as it is written. Found on the way: a Codespaces prebuild run on home-ops `main` stays `in_progress` for hours; before H04 home-ops needs a `watch: ignore` entry for it, or a rule for such runs. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`.
 - Change: as in plan.md, "`merge-watch` and the revert": 15 minutes to find a break, the recovery within 30 minutes of the original
   merge, "reverted" only when the revert is merged and healthy, the stop issue and an urgent push otherwise, never a revert of a revert.
