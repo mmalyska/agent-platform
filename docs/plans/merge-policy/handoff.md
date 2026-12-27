@@ -130,6 +130,14 @@ the exit code and the verdict and never puts raw cluster JSON into the chat.
 | Why Hub refuses a daemon | `getpaseo/hub`, `src/daemons/registry.ts` |
 | Sub-agents, worktrees, heartbeats | `getpaseo/paseo`, `public-docs/orchestration*.md`, `mcp.md` |
 
+## Observed, to weigh in the stage 4 results
+
+- **The limit of three review rounds hits changes that need more grooming** (owner, 2026-12-27, second time): #65 (the stage 4 plan, four
+  rounds, each finding real) and #67 (T02 `merge-watch`, stopped after three rounds with three real gaps in error handling). The owner chose a
+  fix round without a fourth review on #67. Possible answers for later: settle the hard design points in the plan before the task (as the
+  owner's rule "scripts know no repository" did), a higher limit for strong-grade tasks, or a different stop than a fixed number.
+  Hub still starts rudi on every push, so a "review 4 of 3" arrives anyway and only informs.
+
 ## Later, already decided
 
 - **Read-only cluster access for rudi: later** (owner, 2026-12-27, not in stage 4). It would let rudi check what a home-ops diff refers to
