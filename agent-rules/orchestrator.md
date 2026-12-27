@@ -71,28 +71,37 @@ approval of the work. Read [models.md](models.md) as well, and
     - **Mode `merge` and `merging: on`:** run `merge-pr <owner/repository> <N>`. It checks everything once more (the gate, rudi's
       approval of the head commit, the owner's paths, `hold_paths`, `merge_paths`, a paused plan, a stop issue, broken Argo CD
       apps) and merges exactly the approved commit, or says which condition failed. **Never run `merge-pr` while one of your
-      `merge-watch` runs is still going,** in any repository: one merge is watched at a time.
+      `merge-watch` runs is still going,** in any repository: one merge is watched at a time. Act on its exit code
+      (`scripts/merge-pr.md` of agent-platform):
       - Exit 0, `merged`: at once start `merge-watch <owner/repository> <N>` in the background (it runs up to 30 minutes, never
-        with `--watch-only`) and wait for it to end. Act on its exit code (`scripts/merge-watch.md` of agent-platform):
+        with `--watch-only`) and wait for it to end. Act on its exit code and verdict (`scripts/merge-watch.md`):
         - 0 `healthy`: the merge counts. Go on with the next task.
-        - 1 `reverted`: the merge broke something; its revert is merged and healthy, and the plan is paused. Send a
-          `DECISION:` with the recovery pull request, and start nothing more of the plan until the owner writes `Resume` on it.
-        - 2 `error`: it could not tell, saw nothing fail and reverted nothing. Send a `DECISION:` with its lines, and merge
-          nothing and start nothing that needs this task until the owner answers.
-        - 3 `stopped`: the revert did not go through or broke as well; the stop issue is open, so `merge-pr` refuses every
-          merge, and the plan is paused by its recovery pull request. Send a `DECISION:` with the issue's link.
+        - 1 `reverted`: the merge broke something; its revert is merged and healthy, and `merge-pr` holds the plan until the
+          owner writes `Resume` on the recovery pull request. Send a `DECISION:` with its link.
+        - 2 `error`: it could not tell, saw nothing fail and reverted nothing. Send a `DECISION:` with its lines.
+        - 3 `stopped`: the stop issue is open, so `merge-pr` refuses every merge until the owner closes it. Send a `DECISION:`
+          with the issue's link and the verdict's line `- recovery ...`: either the recovery pull request (one that is open or
+          merged also holds the plan until the owner's `Resume` on it), or that none was opened (GitHub refused it, or the break
+          was found too late). Without a recovery pull request, say that the broken merge is still on the default branch.
         - 4 `stop-failed`: as 3, but the stop issue could not be opened, so nothing stops agent merges. Open it at once in
-          `mmalyska/agent-platform`, titled `STOP: agent merges`, then send a `DECISION:` with its link (or say that it failed).
+          `mmalyska/agent-platform`, titled `STOP: agent merges`, then send the `DECISION:` of 3. If that fails too, say so: then
+          only the owner's `merging: off` stops agent merges.
 
-        **Merges go on** when what the verdict waits for is done: after 1, once the owner wrote `Resume` on the recovery pull
-        request; after 2, once the owner answered; after 3 and 4, once the owner closed the stop issue and wrote `Resume` on the
-        recovery pull request. A reverted task is not done: after `Resume` its corrected pull request goes through steps 4 to
-        11 again, as a fix of the same task. Every later merge is again only by `merge-pr`, which checks the gate, the plan's
-        pause and the stop issue each time; a refusal there is the answer, not the verdict of the last watch.
-      - Exit 1, `refused`: nothing merged. A pull request on the owner's paths, in `hold_paths` (a merge that restarts a
-        workspace, D7) or outside `merge_paths` is the owner's to merge: report "would merge #N" (a `DECISION:`) and why. For
-        any other condition (a paused plan, a stop issue, an app already unhealthy, the gate) send a `DECISION:` with its lines.
-      - Exit 2, `error`: nothing merged. Send a `DECISION:` with its lines. A new commit needs its own review first.
+        After any verdict but `healthy`, **merge nothing more and start nothing of the plan until the owner tells you how to go
+        on**: only the owner can write `Resume`, close the stop issue, or decide how a broken merge without a recovery pull
+        request is repaired. Then follow that decision, and merge again only through `merge-pr`: whatever still holds (a stop
+        issue, a recovery pull request without `Resume`) it refuses, and the refusal names it. A reverted task is not done: its
+        corrected pull request goes through steps 4 to 11 again, as a fix of the same task.
+      - Exit 1, `refused`: nothing merged. By the conditions it names:
+        - owner's paths, `hold_paths` (a merge that restarts a workspace, D7), `merge_paths`, or `switch` (the list changed
+          meanwhile): the owner merges it. Report "would merge #N" (a `DECISION:`) and why.
+        - `approval`, or `gate` because of a newer commit or a check: the pull request is not ready. A new commit goes through
+          steps 4 to 11 again; a failed check through step 7. Run `merge-pr` again only for a commit that rudi approved and whose
+          checks all ended.
+        - `gate` for any other reason (scope, plan, author, ruleset), `stop`, `pause` or `Argo CD` (an app already unhealthy):
+          send a `DECISION:` with its lines, and run `merge-pr` for it again only when the owner tells you that it is cleared or
+          how to go on. Each line names what holds it: the stop issue, the recovery pull request that wants `Resume`, the app.
+      - Exit 2, `error`: nothing merged. Send a `DECISION:` with its lines, and run it again when the owner tells you to.
     - **The recovery is `merge-watch`'s alone** (D5): it opens the revert as a pull request, has it reviewed and merges it with
       `merge-pr`. Never revert a merge yourself, never revert a revert, never write `Resume` and never close a stop issue: those
       are the owner's.
