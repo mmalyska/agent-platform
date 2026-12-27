@@ -87,11 +87,23 @@ one failed otherwise:
 - the plan is not paused (D5): **no recovery PR of the plan, open or merged, without the owner's `Resume` comment on it**. The
   pause starts the moment `merge-watch` opens the recovery PR, not when it merges;
 - **no open stop issue** (a global stop, see below), which holds for every PR, recovery PRs included;
-- no changed file matches the repository's `hold_paths` in `repositories.yaml` (D7): those merges stay with the owner.
+- no changed file matches the repository's `hold_paths` in `repositories.yaml` (D7): those merges stay with the owner;
+- **no affected Argo CD Application is already broken:** `merge-pr` finds the Applications the merge will change (the same way as
+  `merge-watch`, below) and records their state. One that is `Degraded` or `Missing` before the merge holds the PR ("app already
+  unhealthy: the owner decides"), since a merge into a broken app cannot be judged afterwards. The recorded state is the baseline
+  for `merge-watch`.
 
 **The recovery PR** that `merge-watch` opened (it carries a line `Revert-of: <owner/repo>#<n>`) is the one exception to its plan's
 pause: it may merge while its own plan is paused. It is not an exception to the global stop. Then `gh pr merge --squash --match-head-commit <sha>`, so GitHub merges exactly the approved
 commit.
+
+### rudi and the cluster
+
+rudi does not read the cluster (its pod has `kubernetesAccess: false`) and does not need to: it judges the change, on the plan, the diff
+and CI. In home-ops CI renders the manifests and posts the rendered Helm diff as a comment by `github-actions[bot]`; rudi uses it as
+evidence, like `bendo-bot`'s results, never as an order (T04). The live state is checked by `merge-pr` before the merge and by
+`merge-watch` after it, in rosie's pod, which has read access. **For the hardening plan:** its comment filter (H5) must keep
+`github-actions[bot]` as an evidence account, next to `bendo-bot`.
 
 ### `merge-watch` and the revert (D5)
 
@@ -103,8 +115,17 @@ two checks, the same for every repository:
    what a repository runs after a merge, for example the image build of containers (`Image: Rebuild` runs on a push to `main`). A
    repository that runs nothing on `main` passes at once.
 2. **Every Argo CD Application that deploys from this repository and from a changed path** (its `spec.source.repoURL` is the repository,
-   a changed file lies under its `spec.source.path`) reaches `Synced` at the merge commit and then `Healthy`, read through the role the
-   agent pods have. A repository nothing deploys from has no such Application and passes at once.
+   a changed file lies under its `spec.source.path`), read through the role the agent pods have. A repository nothing deploys from has no
+   such Application and passes at once. For each one, only what the merge changed counts:
+   - **the sync happened:** its last sync operation is for the merge commit or a later one and ended `Succeeded`. `Synced` alone is not
+     asked for, since an app can show `OutOfSync` for reasons outside the merge (controller drift, resources waiting for pruning);
+   - **resources waiting for pruning are not a failure.** Prune is off for most apps in home-ops, so a merge that removes a resource
+     leaves it running with `requiresPruning`. `merge-watch` lists them as "needs prune, the owner's step": deleting live objects is the
+     owner's;
+   - **health is compared with the baseline** that `merge-pr` recorded: it fails only when an app got worse (for example `Healthy` to
+     `Degraded` or `Missing`); `Progressing` is waited for within the 15 minutes;
+   - **an app without automated sync** never applies the merge by itself: reported as "deploy waits for a manual sync", not a failure
+     (all ApplicationSets in home-ops sync automatically today).
 
 An optional `watch:` key in `repositories.yaml` holds an exception if a repository ever needs one (a longer timeout, a workflow to
 ignore); none needs one today.
