@@ -12,10 +12,12 @@ import argparse
 import json
 import os
 import pathlib
+import posixpath
 import re
 import sys
 import time
 from importlib.machinery import SourceFileLoader
+from datetime import datetime, timedelta, timezone
 from importlib.util import module_from_spec, spec_from_loader
 from urllib.parse import quote
 
@@ -30,6 +32,8 @@ UNHEALTHY = ("Degraded", "Missing")
 PLAN = re.compile(r"^\s*Plan:\s*`?([\w.-]+/[\w.-]+):([\w./-]+)`?\s*$", re.M)
 REVERT_OF = re.compile(r"^\s*Revert-of:\s*`?([\w.-]+/[\w.-]+#\d+)`?\s*$", re.M)
 STOP_TITLE = re.compile(r"^\s*STOP:", re.I)
+# Closed pull requests updated this recently are listed, not searched: GitHub's search may still index a just-merged PR as open.
+RECENT = timedelta(days=7)
 
 
 class MergeError(Exception):
@@ -86,15 +90,23 @@ def merge_gate(repo, number):
 
 
 def repo_of_url(url):
-    m = re.search(r"github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/*$", url or "")
+    """owner/name in lower case of a GitHub URL (https, ssh, scp form; any case; with or without .git), else None."""
+    m = re.search(r"(?:^|[/@])github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/*$", url or "", re.I)
     return m.group(1).lower() if m else None
 
 
 def under(path, files):
-    path = (path or "").strip("/")
-    if path in ("", "."):
+    """Does the source path hold one of the files? `./deploy/web/`, `deploy//web` and `deploy/x/../web` are `deploy/web`."""
+    path = posixpath.normpath("/" + (path or "")).lstrip("/")
+    if path == "":
         return bool(files)
     return any(f == path or f.startswith(path + "/") for f in files)
+
+
+def automated(spec):
+    """Argo CD syncs by itself when syncPolicy.automated is set, also as `{}`, unless it says `enabled: false`."""
+    auto = (spec.get("syncPolicy") or {}).get("automated")
+    return isinstance(auto, dict) and auto.get("enabled", True) is not False
 
 
 def applications(repo, files):
@@ -110,15 +122,20 @@ def applications(repo, files):
     found = []
     for app in items:
         spec, status = app.get("spec") or {}, app.get("status") or {}
+        multi = bool(spec.get("sources"))
         sources = spec.get("sources") or [spec.get("source") or {}]
-        if not any(repo_of_url(s.get("repoURL")) == repo.lower() and under(s.get("path"), files) for s in sources):
+        hits = [i for i, s in enumerate(sources) if repo_of_url(s.get("repoURL")) == repo.lower() and under(s.get("path"), files)]
+        if not hits:
             continue
         meta, sync = app.get("metadata") or {}, status.get("sync") or {}
+        # A multi-source app has one revision per source, in the same order: take the one of the matching source.
+        revisions = sync.get("revisions") or []
+        revision = (revisions[hits[0]] if hits[0] < len(revisions) else None) if multi else sync.get("revision")
         found.append({
             "name": meta.get("name"), "namespace": meta.get("namespace"),
             "health": (status.get("health") or {}).get("status") or "Unknown",
-            "sync": sync.get("status") or "Unknown", "revision": sync.get("revision") or (sync.get("revisions") or [None])[0],
-            "automated": bool((spec.get("syncPolicy") or {}).get("automated")),
+            "sync": sync.get("status") or "Unknown", "revision": revision,
+            "automated": automated(spec),
             "needs_prune": [f"{r.get('kind')}/{r.get('namespace') or '-'}/{r.get('name')}" for r in status.get("resources") or []
                             if r.get("status") == "OutOfSync" and r.get("requiresPruning")],
         })
@@ -129,7 +146,7 @@ class Merge:
     def __init__(self, repo, number, dry_run=False):
         self.repo, self.number, self.dry_run = repo, number, dry_run
         self.checks, self.sha, self.baseline, self.merged, self.merge_commit = [], None, [], False, None
-        self.gate = None
+        self.gate, self.repos = None, {}
 
     def check(self, name, problems, good="ok"):
         problems = [problems] if isinstance(problems, str) else problems
@@ -139,19 +156,23 @@ class Merge:
         return any(not c["ok"] for c in self.checks)
 
     def decide(self):
-        # 1. The switch, before anything else: while it is off nothing else matters.
-        g = self.gate = merge_gate(self.repo, self.number)
-        if g["error"] and g["mode"] == "off" and not g["checks"]:
-            raise MergeError(f"merge-gate: {g['error']}")
+        # 1. The switch, before anything else: while it is off, nothing else is asked.
+        listing = gate.Gate(self.repo, self.number)
+        self.repos = listing.repositories()
+        entry = next((e for n, e in self.repos.items() if n.lower() == self.repo.lower()), None)
+        mode = entry["mode"] if entry else "off"
         bad = []
-        if not g["merging"]:
+        if not listing.merging:
             bad.append("merging is off in repositories.yaml")
-        if g["mode"] != "merge":
-            bad.append(f"the repository's mode is {g['mode']}, not merge")
+        if mode != "merge":
+            bad.append(f"the repository's mode is {mode}, not merge")
         self.check("switch", bad, "merging on, mode merge")
         if bad:
             return
-        # 2. The gate, a second time, in this pod.
+        # 2. The gate, a second time, in this pod. It reads the list again: a switch turned off meanwhile counts.
+        g = self.gate = merge_gate(self.repo, self.number)
+        if not g["error"] and (not g["merging"] or g["mode"] != "merge"):
+            raise MergeError("repositories.yaml changed while merge-pr ran: run it again")
         if g["error"]:
             raise MergeError(f"merge-gate: {g['error']}")
         self.sha = g["commit"]
@@ -212,12 +233,24 @@ class Merge:
 
     def recovery_prs(self, plan):
         """(repo#number, body) of each recovery PR of the plan, open or merged, by agent-rosie, without the owner's Resume.
-        Open ones are listed per repository, since search lags behind a PR that was just opened; merged ones are searched."""
-        repos = sorted(gate.Gate(self.repo, self.number).repositories())
+        GitHub's search lags: it may miss a PR that was just opened, and still index one that was just merged as open. So per
+        repository of the list, the open PRs and the PRs closed in the last RECENT days are listed; only merged PRs older
+        than that come from the search, long after it indexed them."""
+        repos = sorted(self.repos)
         found = {}
+        since = (datetime.now(timezone.utc) - RECENT).strftime("%Y-%m-%dT%H:%M:%SZ")
         for r in repos:
             for p in pages(f"repos/{r}/pulls?state=open"):
                 found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
+            page = 1
+            while True:
+                got = gh(f"repos/{r}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}")
+                for p in got:
+                    if p.get("merged_at") and (p.get("updated_at") or "") >= since:
+                        found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
+                if len(got) < 100 or (got[-1].get("updated_at") or "") < since:
+                    break
+                page += 1
         q = " ".join(["is:pr", "is:merged", f"author:{gate.AUTHOR}", '"Revert-of"', "in:body"] + [f"repo:{r}" for r in repos])
         page = 1
         while True:

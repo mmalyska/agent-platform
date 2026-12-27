@@ -23,7 +23,7 @@ It merges only when all of them hold, and names every one that does not.
 
 | Check | Passes when |
 |---|---|
-| switch | `merging: on` in repositories.yaml, and the repository's mode is `merge`. When this fails nothing else is asked |
+| switch | `merging: on` in repositories.yaml, and the repository's mode is `merge`. merge-pr reads only the list for this: when it fails, nothing else is asked, not even the gate |
 | gate | [merge-gate](merge-gate.md), run once more in this pod, says `may-approve`. That covers CI: every check of the head commit ended with success, skipped or neutral, and the required ones are there |
 | approval | rudi-the-brain's latest review (not pending) is `APPROVED` on exactly the head commit |
 | owner's paths | No changed file is only `mmalyska`'s in `CODEOWNERS` on the default branch, whoever approved: those PRs are the owner's to merge. GitHub's ruleset is a second fence |
@@ -34,15 +34,18 @@ It merges only when all of them hold, and names every one that does not.
 | Argo CD | No affected Application is `Degraded` or `Missing` ("app already unhealthy: the owner decides") |
 
 **A recovery PR** is one by `agent-rosie` with a line `Revert-of: <owner/repo>#<n>` and the same `Plan:` line as the PR. merge-watch
-opens it. The pause starts the moment it is open: open pull requests are listed per repository of repositories.yaml (search lags
-behind a new PR), merged ones are found by GitHub's search.
+opens it. The pause starts the moment it is open. GitHub's search lags: it may miss a PR that was just opened, and still index one
+that was just merged as open. So per repository of repositories.yaml merge-pr **lists** the open pull requests and the closed ones
+updated in the last 7 days (newest first, until an older one); only merged pull requests older than that come from the search, long
+after it indexed them.
 
 **`Resume`** is a comment by `mmalyska` on the recovery PR whose first line is the word `Resume`, in any case, with or without a full
 stop (`Resume.` then a reason on the next lines is fine; `Resume later` is not). The same comment by anyone else does not count.
 
 **Affected Applications** are found the way merge-watch finds them: every `applications.argoproj.io` in the cluster with a source
-(`spec.source`, or one of `spec.sources`) whose `repoURL` is this repository (https or ssh, with or without `.git`, any case) and whose
-`path` holds a changed file (an empty path or `.` holds all). A repository nothing deploys from has none and passes.
+(`spec.source`, or one of `spec.sources`) whose `repoURL` is this repository on `github.com` (https or ssh, with or without `.git`, host
+and name in any case) and whose `path` holds a changed file. The path is normalized first (`./deploy/web/`, `deploy//web` and
+`deploy/x/../web` are `deploy/web`); an empty path or `.` holds all. A repository nothing deploys from has none and passes.
 
 ## The merge and the baseline
 
@@ -58,7 +61,11 @@ The state of the affected Applications before the merge is the baseline for merg
                    "automated": true, "needs_prune": ["ConfigMap/web/old"]}]}
 ```
 
-An app that is `OutOfSync` only through resources waiting for pruning merges; they are listed as `needs_prune`, the owner's step.
+- `revision`: `status.sync.revision`; for a multi-source app the entry of `status.sync.revisions` at the place of the matching source
+  (with a chart first and the Git source second, the second one).
+- `automated`: as Argo CD reads `spec.syncPolicy.automated`: set, also as `{}`, is on; `enabled: false` in it, `null` or no key is off.
+- `needs_prune`: resources `OutOfSync` with `requiresPruning`. An app that is `OutOfSync` only through them merges; pruning is the
+  owner's step.
 If GitHub gives no merge commit right after the merge, it still counts as merged (exit 0); the file has `"merge_commit": null` and
 the error line says so.
 

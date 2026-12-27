@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 from urllib.parse import unquote
 
@@ -50,6 +51,15 @@ def recovery(number, body=None, login="agent-rosie", repo="mmalyska/app"):
     """A recovery PR as the pulls list gives it."""
     return {"number": number, "user": {"login": login}, "base": {"repo": {"full_name": repo}},
             "body": body if body is not None else f"Revert.\n\n{PLAN_LINE}Revert-of: {repo}#5\n"}
+
+
+def ago(**kw):
+    return (datetime.now(timezone.utc) - timedelta(**kw)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def closed(pr, merged=True, **kw):
+    """The PR as the list of closed PRs gives it, updated (and merged) some time ago."""
+    return dict(pr, merged_at=ago(**kw) if merged else None, updated_at=ago(**kw))
 
 
 def found(pr):
@@ -92,6 +102,7 @@ class MergePrTest(unittest.TestCase):
         self.issues = []                   # open issues of agent-platform
         self.open_prs = {}                 # repository -> open pull requests
         self.merged_prs = []               # what the search for merged recovery PRs finds
+        self.closed_prs = {}               # repository -> closed pull requests, newest update first
         self.comments = {}                 # "repo#n" -> comments
         self.apps = []
         self.kubectl_fails = False
@@ -122,6 +133,9 @@ class MergePrTest(unittest.TestCase):
             return copy.deepcopy(self.pr)
         if rest == "pulls" and params.get("state") == "open":
             return self.open_prs.get(repo, [])[part]
+        if rest == "pulls" and params.get("state") == "closed":
+            self.assertEqual((params.get("sort"), params.get("direction")), ("updated", "desc"))
+            return self.closed_prs.get(repo, [])[part]
         if rest.startswith("issues/") and rest.endswith("/comments"):
             return self.comments.get(f"{repo}#{rest.split('/')[1]}", [])[part]
         if repo == "mmalyska/agent-platform" and rest == "issues":
@@ -202,7 +216,8 @@ class MergePrTest(unittest.TestCase):
         for text in (LIST.replace("merging: on", "merging: off"), LIST.replace("merging: on\n", "")):
             self.files[key] = text
             self.calls = []
-            result = self.assert_refused("switch", "merging is off")
+            with mock.patch.object(mp, "merge_gate", side_effect=AssertionError("the gate ran")):
+                result = self.assert_refused("switch", "merging is off")
             self.assertEqual(len(result["checks"]), 1, "nothing else is asked while the switch is off")
 
     def test_mode_not_merge(self):
@@ -322,6 +337,24 @@ class MergePrTest(unittest.TestCase):
         for word in ('"Revert-of"', "is:merged", "author:agent-rosie", "repo:mmalyska/app", "repo:mmalyska/agent-platform"):
             self.assertIn(word, self.search)
 
+    def test_paused_by_a_just_merged_recovery_pr_missing_from_search(self):
+        """It left the open list, and the search still sees it as open: the list of closed PRs finds it."""
+        self.closed_prs = {"mmalyska/app": [closed(recovery(9), minutes=1)]}
+        self.assert_refused("pause", "mmalyska/app#9")
+        self.comments = {"mmalyska/app#9": [comment("Resume")]}
+        self.assert_merged()
+
+    def test_closed_list_stops_at_old_updates(self):
+        """Older closed PRs come from the search; a closed recovery PR that was not merged does not pause."""
+        self.closed_prs = {"mmalyska/app": [closed(recovery(8), merged=False, minutes=5)]
+                           + [closed(recovery(100 + i, body="x"), hours=i) for i in range(99)]
+                           + [closed(recovery(9), days=30)]}
+        self.assert_merged()
+        self.merged_prs = [recovery(9)]
+        self.calls = []
+        self.pr.update({"state": "open", "merged": False})
+        self.assert_refused("pause", "mmalyska/app#9")
+
     def test_resume_by_the_owner(self):
         self.merged_prs = [recovery(9)]
         for text in ("Resume", "resume.\n\nRead the report.", "  RESUME  "):
@@ -368,6 +401,39 @@ class MergePrTest(unittest.TestCase):
                  "automated": True, "needs_prune": ["ConfigMap/web/old"]}]
         self.assertEqual(result["baseline"], want)
         self.assertEqual(json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"], want)
+
+    def test_degraded_app_with_odd_path_or_host(self):
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        for kw in ({"path": "./deploy/web"}, {"path": "deploy//web/"}, {"path": "deploy/x/../web"},
+                   {"repo": "https://GitHub.com/MMalyska/app.git"}, {"repo": "ssh://git@GITHUB.COM/mmalyska/app"}):
+            with self.subTest(kw):
+                self.apps = [app(health="Degraded", **kw)]
+                self.assert_refused("Argo CD", "argocd/web is Degraded")
+
+    def test_baseline_of_a_multi_source_app(self):
+        """The chart comes first, the matching Git source second: the revision is the Git source's."""
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        a = app(sources=[{"repoURL": "https://charts.example/x", "chart": "x", "targetRevision": "1.2.3"},
+                         {"repoURL": "https://github.com/mmalyska/app", "path": "deploy/web"}])
+        a["status"]["sync"] = {"status": "Synced", "revisions": ["1.2.3", "git5678"]}
+        self.apps = [a]
+        result = self.assert_merged()
+        saved = json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"]
+        self.assertEqual([(x["revision"], x["automated"]) for x in saved], [("git5678", True)])
+
+    def test_baseline_of_automated_sync(self):
+        self.changed = [{"filename": "deploy/web/values.yaml"}]
+        cases = (("empty", {"automated": {}}, True), ("prune", {"automated": {"prune": True}}, True),
+                 ("enabled", {"automated": {"enabled": True}}, True), ("disabled", {"automated": {"enabled": False}}, False),
+                 ("null", {"automated": None}, False), ("none", {}, False))
+        self.apps = []
+        for name, policy, _ in cases:
+            a = app(name)
+            a["spec"]["syncPolicy"] = policy
+            self.apps.append(a)
+        result = self.assert_merged()
+        saved = json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"]
+        self.assertEqual({x["name"]: x["automated"] for x in saved}, {name: want for name, _, want in cases})
 
     def test_only_apps_of_this_repository_and_path(self):
         self.changed = [{"filename": "deploy/web/values.yaml"}]

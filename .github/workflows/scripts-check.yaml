@@ -21,7 +21,14 @@ jobs:
         with:
           persist-credentials: false
       - run: shellcheck scripts/review-watch scripts/agent-ntfy scripts/paseo-start scripts/*.sh
-      - run: python3 scripts/test-merge-gate.py
-      - run: python3 scripts/test-merge-pr.py
-      - run: bash scripts/test-review-watch.sh
-      - run: bash scripts/test-agent-ntfy.sh
+      # Every test there is, so that a new one runs without a change here. Each runs; the step fails if one did.
+      - name: Tests
+        run: |
+          failed=0
+          for t in scripts/test-*.py scripts/test-*.sh; do
+            [ -e "$t" ] || continue
+            echo "::group::$t"
+            case "$t" in *.py) python3 "$t" ;; *) bash "$t" ;; esac || { echo "::error::$t failed"; failed=1; }
+            echo "::endgroup::"
+          done
+          exit "$failed"
