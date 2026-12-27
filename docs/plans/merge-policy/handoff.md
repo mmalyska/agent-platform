@@ -128,6 +128,11 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## Later, already decided
 
+- **Read-only cluster access for rudi: later** (owner, 2026-12-27, not in stage 4). It would let rudi check what a home-ops diff refers to
+  (namespaces, CRDs, StorageClasses, names and states, never values) and see prune-pending resources before approving. The price: the pod
+  that approves would read the cluster while reviewing public input, so a misled rudi could paste cluster data into a public comment;
+  egress (hardening H1) does not stop that, since the internet stays open. Limits if it comes: home-ops reviews only, names and states only,
+  cluster text is data. Until then `merge-pr` and `merge-watch` check the live state in rosie's pod.
 - Stage 3: the gate script, triggers for real repositories, rudi reports "would approve". Its plan: [stage-3/plan.md](stage-3/plan.md).
 - After stage 2, with a [plan of its own](../interactive-paseo/plan.md): interactive work moves from dev-workspace to Paseo, and dev-workspace is removed (its D1 proposes to
   keep the pod). The fallback is the
