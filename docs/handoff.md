@@ -10,7 +10,7 @@ one folder per piece of work.
 
 ## Where we are
 
-Phase: **stage 2 of the merge policy is complete, and stage 3 is approved and in progress** ([plan](plans/merge-policy/stage-3/plan.md), [handoff](plans/merge-policy/handoff.md), 2026-12-21). Stage 1, the trial of Paseo Hub, is done and Hub stays ([results](research/hub-trial.md)). Our own Paseo plugin for auto resume and continuity
+Phase: **stage 3 of the merge policy is complete (all tests G1 to G9 have a result), and the plan for stage 4, merging, is in review** ([plan](plans/merge-policy/stage-4/plan.md), [stage 3 results](plans/merge-policy/stage-3/tasks.md), [handoff](plans/merge-policy/handoff.md), 2026-12-21). Stage 1, the trial of Paseo Hub, is done and Hub stays ([results](research/hub-trial.md)). Our own Paseo plugin for auto resume and continuity
 (`plugins/platform-resume/`) is complete in v1 ([plans/resume-plugin/](plans/resume-plugin/)) and runs in the trial pod from
 the image. The [spec of the governance and merge policy](plans/merge-policy/spec.md) is accepted: the
 owner approves specs and plans; an orchestrator as `agent-rosie` carries them out and merges what `rudi-the-brain` approved.
@@ -86,7 +86,7 @@ Session 6 (2026-12-17) took the plugin from spec to a working trial, in one sess
 
 ## Waiting on the owner
 
-- **The merge policy, stage 3:** see "Next" in its [handoff](plans/merge-policy/handoff.md).
+- **The merge policy, stage 4:** see "Next" in its [handoff](plans/merge-policy/handoff.md). The [hardening plan](plans/hardening/plan.md) is approved and waits for the owner's go; home-ops merging waits for its T01 to T08.
 - **Optional:** a read-only HCP Terraform token for the agents' pod, so agents can read plan logs themselves.
 - **Rulesets:** nine older repositories still call theirs `hermes-protection`. Rename to `default-branch-protection` and turn on
   signed commits and squash-only on the website. The unused GitHub App `rudi-the-brain` can be deleted.
