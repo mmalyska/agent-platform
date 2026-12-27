@@ -1,10 +1,18 @@
 # The repositories rudi-the-brain reviews, and how far it may go in each. The owner's path.
-# merge-gate reads this file from the default branch at every run, so a merge here counts at once.
+# merge-gate and merge-pr read this file from the default branch at every run, so a merge here counts at once.
+#
+# merging: the switch for merges by agents, in every repository. on: the orchestrator merges with merge-pr in the repositories
+#          in mode merge. off (or no line): no agent merges anywhere, from the next run of merge-pr on.
 #
 # mode:   off      no review
 #         report   comments only: "Would approve" or "Would request changes". The owner approves and merges
-#         approve  real approvals and requests for changes
+#         approve  real approvals and requests for changes. The owner merges
+#         merge    real approvals, as approve. The orchestrator merges with merge-pr while merging is on
 # checks: names of checks that the latest commit must have. Every other check it has must pass as well.
+# merge_paths: if set, merge-pr merges only a PR whose every changed file matches one of them; the owner merges the rest
+# hold_paths:  merge-pr never merges a PR that changes a file matching one of them; the owner does
+#              (`*` stays inside one folder, `**` crosses folders, as in a plan's scope)
+merging: off
 repositories:
   mmalyska/agent-platform-scratch:
     mode: approve
@@ -16,3 +24,5 @@ repositories:
   mmalyska/home-ops:
     mode: report
     checks: ["Lint", "Helm Lint", "No Claude attribution"]
+    # Merges that restart a workspace stay with the owner (merge policy, stage 4, D7).
+    hold_paths: ["cluster/apps/ai/agent-workspaces/**", "cluster/apps/system/dev-workspace/**"]

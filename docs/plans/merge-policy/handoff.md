@@ -43,6 +43,11 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 
 ## What to know before starting
 
+**Stage 4 T02, context rules** (owner, 2026-12-27): `merge-watch` reads Applications first as a narrow projection (name, `repoURL`,
+`path`: about 6 KB for 79 apps, where the full JSON is 1.7 MB), matches the changed files in code, and fetches full status only for the
+matching ones. It prints a short verdict, one line per affected app, capped; `--json` gives detail on request. The orchestrator acts on
+the exit code and the verdict and never puts raw cluster JSON into the chat.
+
 **Accounts and access**
 
 - dev-workspace acts as `agent-rosie`. It cannot change repository settings, and cannot push to `talos-jetson-orin`.
@@ -124,6 +129,14 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 | How a daemon connects, retries and gives up | `getpaseo/paseo`, `packages/server/src/server/hub/relationship-controller.ts` and `relationship-remote.ts` |
 | Why Hub refuses a daemon | `getpaseo/hub`, `src/daemons/registry.ts` |
 | Sub-agents, worktrees, heartbeats | `getpaseo/paseo`, `public-docs/orchestration*.md`, `mcp.md` |
+
+## Observed, to weigh in the stage 4 results
+
+- **The limit of three review rounds hits changes that need more grooming** (owner, 2026-12-27, second time): #65 (the stage 4 plan, four
+  rounds, each finding real) and #67 (T02 `merge-watch`, stopped after three rounds with three real gaps in error handling). The owner chose a
+  fix round without a fourth review on #67. Possible answers for later: settle the hard design points in the plan before the task (as the
+  owner's rule "scripts know no repository" did), a higher limit for strong-grade tasks, or a different stop than a fixed number.
+  Hub still starts rudi on every push, so a "review 4 of 3" arrives anyway and only informs.
 
 ## Later, already decided
 

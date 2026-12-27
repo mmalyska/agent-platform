@@ -16,7 +16,7 @@ merge-gate <owner/name> <number> [--json]
 
 | Check | Passes when |
 |---|---|
-| repository | It is in [repositories.yaml](../agent-rules/repositories.yaml) and not `off` |
+| repository | It is in [repositories.yaml](../agent-rules/repositories.yaml) and not `off` (`report`, `approve` or `merge`) |
 | pull request | Open, not a draft, into the default branch, by `agent-rosie`, without the label `do-not-merge` |
 | plan | The description has one line `Plan: <owner>/<repository>:<path of plan.md>` and one line `Task: T03`. The plan is on the default branch of a listed repository, on a path that is only the owner's in `CODEOWNERS`, not closed, and its `tasks.md` has the task |
 | scope | Every changed file, and the old name of a renamed one, matches the plan's scope for this repository |
@@ -25,6 +25,11 @@ merge-gate <owner/name> <number> [--json]
 | ruleset | The default branch asks for a code owner's approval and for approval of the last push, and drops old approvals |
 
 A file on the owner's path is a note, not a failure: GitHub then asks for the owner's approval as well.
+
+**What keeps a PR from a merge by an agent** (stage 4) is a note too, since rudi may still approve it and the owner merges: a file on
+the owner's path, one that matches the repository's `hold_paths`, one outside its `merge_paths` (when set). The gate also reads the
+switch, `merging: on|off` at the top of the list (no line is `off`; any other value is an error). `--json` gives them to
+[merge-pr](merge-pr.md): `"merging": true|false` and `"merge": {"owner_files": [...], "held": [...], "outside_merge_paths": [...]}`.
 
 **The PR that archives its own plan** (home-ops: `git mv .plans/<slug> .archive/.plans/<slug>`) names the plan where it is on the
 default branch, not its archive path. When it moves that `plan.md` to `.archive/` + the same path, the gate also counts as in scope: the
