@@ -33,6 +33,7 @@ FIND_MINUTES = 15        # to find a break, from the merge
 RECOVER_MINUTES = 30     # for the whole recovery, from the original merge
 EMPTY_MINUTES = 3        # an empty list of runs is an answer only after this
 POLL = 20                # seconds between looks
+LATE_LOOK = 120          # seconds a late start may take for its one look
 CAP = 10                 # lines per kind in the short verdict
 # Health, from good to bad. An app fails only when it got worse than its baseline; Progressing and Unknown are waited for.
 RANK = {"Healthy": 0, "Suspended": 0, "Progressing": 1, "Unknown": 1, "": 1, "Degraded": 2, "Missing": 3}
@@ -42,6 +43,7 @@ PROJECTION = ('{range .items[*]}{.metadata.namespace}{"\\t"}{.metadata.name}{"\\
 
 now = time.time
 sleep = time.sleep
+LIMIT = None             # while set, no call runs past this time (the 30 minutes); the stop issue runs without it
 
 
 class WatchError(Exception):
@@ -49,6 +51,16 @@ class WatchError(Exception):
 
 
 def run(args, data=None, cwd=None, timeout=120):
+    """Every call of git, gh, kubectl and merge-pr goes through here, so none outlasts LIMIT."""
+    if LIMIT is not None:
+        left = LIMIT - now()
+        if left <= 0:
+            raise WatchError(f"{args[0]}: no time left")
+        timeout = min(timeout, left)
+    return _exec(args, data, cwd, timeout)
+
+
+def _exec(args, data, cwd, timeout):
     try:
         p = subprocess.run(args, input=data, capture_output=True, text=True, timeout=timeout, cwd=cwd)
     except (OSError, subprocess.TimeoutExpired) as e:
@@ -57,7 +69,7 @@ def run(args, data=None, cwd=None, timeout=120):
 
 
 def gh(path, missing_ok=False):
-    code, out, err = run(["gh", "api", path])
+    code, out, err = run(["gh", "api", path], timeout=60)
     if code != 0:
         if missing_ok and "HTTP 404" in err:
             return None
@@ -69,7 +81,7 @@ def gh(path, missing_ok=False):
 
 
 def gh_post(path, payload):
-    code, out, err = run(["gh", "api", "-X", "POST", path, "--input", "-"], json.dumps(payload))
+    code, out, err = run(["gh", "api", "-X", "POST", path, "--input", "-"], json.dumps(payload), timeout=60)
     if code != 0:
         raise WatchError(f"GitHub, POST {path}: {err.strip()[:200]}")
     return json.loads(out)
@@ -87,7 +99,7 @@ def pages(path, key=None):
 
 
 def kubectl(args):
-    code, out, err = run(["kubectl", *args])
+    code, out, err = run(["kubectl", *args], timeout=60)
     if code != 0:
         raise WatchError(f"kubectl {' '.join(args[:3])}: {err.strip()[:200]}")
     return out
@@ -111,7 +123,8 @@ def notify(title, text, priority="high", link=None):
     if link:
         headers["Click"] = link
     try:
-        urllib.request.urlopen(urllib.request.Request(url, data=text[:1000].encode(), headers=headers), timeout=10)
+        timeout = 10 if LIMIT is None else max(0.5, min(10, LIMIT - now()))
+        urllib.request.urlopen(urllib.request.Request(url, data=text[:1000].encode(), headers=headers), timeout=timeout)
     except OSError as e:
         print(f"merge-watch: push failed: {e}", file=sys.stderr)
         return "failed"
@@ -207,10 +220,10 @@ def load_baseline(path, repo, number):
 
 
 class Watch:
-    def __init__(self, repo, cfg, baseline=None):
-        self.repo, self.cfg, self.base = repo, cfg, f"repos/{repo}"
+    def __init__(self, repo, cfg, default, baseline=None):
+        self.repo, self.cfg, self.base, self.default = repo, cfg, f"repos/{repo}", default
         self.baseline, self.later_cache = dict(baseline or {}), {}
-        self.default, self.apps = None, None
+        self.apps = None
 
     def is_later(self, merge, rev):
         """Is rev the merge commit or a commit after it?"""
@@ -223,18 +236,30 @@ class Watch:
 
     # The first check: every workflow run, check suite, check run and status on the default branch for the merge commit.
     def ci(self, sha, merged_at):
-        if self.default is None:
-            self.default = gh(self.base)["default_branch"]
-        ignore = self.cfg["ignore"]
-        runs = [r for r in pages(f"{self.base}/actions/runs?head_sha={sha}", "workflow_runs") if r.get("head_branch") == self.default]
+        """Returns (state, detail, errors). Each list is read on its own: a failure in one counts even when another cannot
+        be read (state fail); only without a failure does an unreadable list make the state unknown."""
+        ignore, errors = self.cfg["ignore"], []
+
+        def read(what, fn):
+            try:
+                return fn()
+            except (WatchError, KeyError, TypeError) as e:
+                errors.append(f"{what}: {e}")
+                return None
+
+        runs = read("workflow runs", lambda: [r for r in pages(f"{self.base}/actions/runs?head_sha={sha}", "workflow_runs")
+                                              if r.get("head_branch") == self.default])
         # An ignored workflow takes its check suite along. A suite of another branch (the same commit pushed elsewhere) does not count.
-        skip = {r.get("check_suite_id") for r in runs if r.get("name") in ignore}
-        runs = [r for r in runs if r.get("name") not in ignore]
-        suites = {s["id"]: s for s in pages(f"{self.base}/commits/{sha}/check-suites", "check_suites")
-                  if s.get("head_branch") in (self.default, None) and s["id"] not in skip
-                  and (s.get("app") or {}).get("slug") not in ignore}
+        skip = {r.get("check_suite_id") for r in runs or [] if r.get("name") in ignore}
+        runs = [r for r in runs or [] if r.get("name") not in ignore] if runs is not None else None
+        suites = read("check suites", lambda: {
+            s["id"]: s for s in pages(f"{self.base}/commits/{sha}/check-suites", "check_suites")
+            if s.get("head_branch") in (self.default, None) and s["id"] not in skip and (s.get("app") or {}).get("slug") not in ignore})
+        # Without the suites a check run cannot be told apart from one of another branch, so the check runs wait for them.
+        check_runs = read("check runs", lambda: pages(f"{self.base}/commits/{sha}/check-runs", "check_runs")) if suites is not None else None
+        statuses = read("statuses", lambda: [s for s in gh(f"{self.base}/commits/{sha}/status")["statuses"] if s["context"] not in ignore])
         checks, seen = {}, set()
-        for c in pages(f"{self.base}/commits/{sha}/check-runs", "check_runs"):
+        for c in check_runs or []:
             suite = (c.get("check_suite") or {}).get("id")
             if suite not in suites or c["name"] in ignore:
                 continue
@@ -242,26 +267,28 @@ class Watch:
             key = ((c.get("app") or {}).get("slug"), c["name"])
             if key not in checks or c["id"] > checks[key]["id"]:
                 checks[key] = c
-        statuses = [s for s in gh(f"{self.base}/commits/{sha}/status")["statuses"] if s["context"] not in ignore]
-        run_suites = {r.get("check_suite_id") for r in runs}
-        items = [(f"workflow {r['name']}", r["status"], r.get("conclusion")) for r in runs]
+        run_suites = {r.get("check_suite_id") for r in runs or []}
+        items = [(f"workflow {r['name']}", r["status"], r.get("conclusion")) for r in runs or []]
         items += [(f"check {c['name']}", c["status"], c.get("conclusion")) for c in checks.values()]
-        # A suite without check runs yet: registered, so something is coming.
-        items += [(f"suite {(s.get('app') or {}).get('slug')}", s.get("status"), s.get("conclusion")) for i, s in suites.items()
-                  if i not in seen and i not in run_suites]
+        # A suite without check runs yet: registered, so something is coming. Unknown while the check runs cannot be read.
+        if check_runs is not None:
+            items += [(f"suite {(s.get('app') or {}).get('slug')}", s.get("status"), s.get("conclusion"))
+                      for i, s in suites.items() if i not in seen and i not in run_suites]
         items += [(f"status {s['context']}", "completed" if s["state"] != "pending" else "pending",
-                   "success" if s["state"] == "success" else s["state"]) for s in statuses]
+                   "success" if s["state"] == "success" else s["state"]) for s in statuses or []]
         bad = [f"{n}: {c}" for n, st, c in items if st == "completed" and c not in GOOD]
         if bad:
-            return "fail", "; ".join(bad)
+            return "fail", "; ".join(bad), errors
+        if errors:
+            return "unknown", "GitHub could not be read in full", errors
         waiting = [n for n, st, _ in items if st != "completed"]
         if waiting:
-            return "wait", "still running: " + ", ".join(waiting)
+            return "wait", "still running: " + ", ".join(waiting), errors
         if not items:
             if now() < merged_at + EMPTY_MINUTES * 60:
-                return "wait", "nothing registered yet"
-            return "ok", "nothing runs on the default branch"
-        return "ok", f"{len(items)} runs and checks passed"
+                return "wait", "nothing registered yet", errors
+            return "ok", "nothing runs on the default branch", errors
+        return "ok", f"{len(items)} runs and checks passed", errors
 
     # The second check: the Argo CD Applications that deploy from a changed path.
     def app(self, key, merge):
@@ -299,13 +326,9 @@ class Watch:
 
     def look(self, sha, files, merged_at):
         """One look at every check. Each is read on its own, so one that cannot be read does not hide another's failure."""
-        checks, errors = [], []
-        try:
-            state, detail = self.ci(sha, merged_at)
-            checks.append({"check": "workflows", "state": state, "detail": detail})
-        except WatchError as e:
-            errors.append(f"workflows: {e}")
-            checks.append({"check": "workflows", "state": "unknown", "detail": "GitHub could not be read"})
+        state, detail, errors = self.ci(sha, merged_at)
+        errors = [f"workflows, {e}" for e in errors]
+        checks = [{"check": "workflows", "state": state, "detail": detail}]
         if not self.cfg["argocd"]:
             return checks, errors
         try:
@@ -327,30 +350,40 @@ class Watch:
 
     def watch(self, sha, files, merged_at, deadline):
         """Look until a check failed, every check passed, or the window ended. Returns (state, checks, notes, errors);
-        state is ok, fail or error (could not tell, and nothing failed)."""
+        state is ok, fail or error (could not tell, and nothing failed). No look starts after the deadline."""
         end = min(merged_at + self.cfg["minutes"] * 60, deadline)
+        if now() >= deadline:
+            return "error", [{"check": "workflows", "state": "unknown", "detail": "no time left to look"}], [], ["no time left"]
         while True:
             checks, errors = self.look(sha, files, merged_at)
             notes = [f"{c['check']}: {n}" for c in checks for n in c.pop("notes", [])]
             states = {c["state"] for c in checks}
             if "fail" in states:
-                return "fail", checks, notes, errors
+                return self.done("fail", checks, notes, errors)
             if states <= {"ok"}:
-                return "ok", checks, notes, errors
-            if now() >= end:
-                if errors:
-                    return "error", checks, notes, errors
-                for c in checks:
-                    if c["state"] == "wait" and c.pop("soft", False):
-                        c["state"] = "ok"
-                        notes.append(f"{c['check']}: still {c['detail'].split('; ')[-1]} after {self.cfg['minutes']} minutes, "
-                                     "as before the merge")
-                    elif c["state"] == "wait":
-                        c["state"], c["detail"] = "fail", f"not done within {self.cfg['minutes']} minutes: {c['detail']}"
-                return ("fail" if any(c["state"] == "fail" for c in checks) else "ok"), checks, notes, errors
+                return self.done("ok", checks, notes, errors)
+            if now() < end:
+                sleep(max(0.01, min(POLL, end - now())))
+                if now() < deadline:
+                    continue
+            # The window is over, or no time is left for another look: this look is the last. What still waits has
+            # expired, and is judged before "cannot tell", so an unreadable check does not hide another that never got done.
             for c in checks:
-                c.pop("soft", None)
-            sleep(max(1, min(POLL, end - now())))
+                if c["state"] == "wait" and c.get("soft"):
+                    c["state"] = "ok"
+                    notes.append(f"{c['check']}: still {c['detail'].split('; ')[-1]} after {self.cfg['minutes']} minutes, "
+                                 "as before the merge")
+                elif c["state"] == "wait":
+                    c["state"], c["detail"] = "fail", f"not done within {self.cfg['minutes']} minutes: {c['detail']}"
+            if any(c["state"] == "fail" for c in checks):
+                return self.done("fail", checks, notes, errors)
+            return self.done("error" if errors else "ok", checks, notes, errors)
+
+    @staticmethod
+    def done(state, checks, notes, errors):
+        for c in checks:
+            c.pop("soft", None)
+        return state, checks, notes, errors
 
 
 class MergeWatch:
@@ -379,8 +412,12 @@ class MergeWatch:
         sha, merged_at = pr["merge_commit_sha"], stamp(pr["merged_at"])
         self.result["commit"] = sha
         deadline = merged_at + RECOVER_MINUTES * 60
-        self.watcher = Watch(self.repo, cfg, self.baseline)
-        state, checks, notes, errors = self.watcher.watch(sha, files, merged_at, deadline)
+        # Started late (after the 30 minutes, or close to them), the first watch still gets one look.
+        late = max(deadline, now() + LATE_LOOK)
+        set_limit(late)
+        self.watcher = Watch(self.repo, cfg, pr["base"]["ref"], self.baseline)
+        state, checks, notes, errors = self.watcher.watch(sha, files, merged_at, late)
+        set_limit(deadline)
         self.result.update(checks=checks)
         self.result["notes"] += notes
         for e in errors:
@@ -390,6 +427,8 @@ class MergeWatch:
             return
         if state == "error":
             self.result["error"] = "could not tell: some checks could not be read (see diagnostics)"
+            if self.watch_only:
+                return
             self.result["push"] = notify(f"{self.repo}#{self.number}: merge-watch cannot tell",
                                          "Some checks could not be read; nothing failed that it could see. Nothing was reverted.",
                                          "high", pr["html_url"])
@@ -400,6 +439,10 @@ class MergeWatch:
             return
         if re.search(r"^\s*Revert-of:\s*\S+\s*$", pr.get("body") or "", re.M):
             self.stop(pr, failed, "a recovery PR broke as well; a revert is never reverted")
+            return
+        if now() >= deadline:
+            self.stop(pr, failed, f"the break was found only {RECOVER_MINUTES} minutes or more after the merge; "
+                                  "no time is left for a recovery")
             return
         self.recover(pr, failed, cfg, deadline)
 
@@ -449,19 +492,19 @@ class MergeWatch:
             if left <= 0:
                 return f"the recovery {url} was not merged within {RECOVER_MINUTES} minutes of the merge"
             try:
-                code, out, err = run([merge_pr, self.repo, str(number)], timeout=max(1, min(300, left)))
+                code, out, err = run([merge_pr, self.repo, str(number)], timeout=min(300, left))
                 if code == 0:
                     continue  # read the PR again: merged, or not after all
                 self.diag(f"merge-pr refused: {(out.strip() or err.strip())[-400:]}")
             except WatchError as e:
                 self.diag(f"merge-pr could not run: {e}")  # timed out or missing: the PR is read again
-            sleep(max(1, min(POLL, deadline - now())))
+            sleep(max(0.01, min(POLL, deadline - now())))
         if stamp(state["merged_at"]) > deadline:
             return f"the recovery {url} merged only after {RECOVER_MINUTES} minutes"
         rpr, rfiles = self.merged(number)
         rec.update(merged=True, commit=rpr["merge_commit_sha"])
         # The revert is judged against the health before the original merge, not against the broken state.
-        watcher = Watch(self.repo, cfg, self.watcher.baseline)
+        watcher = Watch(self.repo, cfg, rpr["base"]["ref"], self.watcher.baseline)
         state, checks, notes, errors = watcher.watch(rpr["merge_commit_sha"], rfiles, stamp(rpr["merged_at"]), deadline)
         rec["checks"] = checks
         self.result["notes"] += [f"recovery: {n}" for n in notes]
@@ -500,6 +543,7 @@ class MergeWatch:
     def stop(self, pr, failed, why):
         """The agents' emergency brake: one open stop issue in agent-platform, and an urgent push. `why` and `failed` are
         safe to publish; raw output went to diag()."""
+        set_limit(None)  # the brake must go out also after the 30 minutes
         body = "\n".join([f"merge-watch stopped every agent merge: {why}.", "",
                           f"The broken merge: {pr['html_url']} ({pr['merge_commit_sha'][:7]}).", "", "What failed:", ""]
                          + [f"- {f}" for f in failed[:CAP]]
@@ -523,11 +567,16 @@ class MergeWatch:
         self.result["push"] = notify(f"STOP: agent merges ({self.repo}#{self.number})", text[:500], "urgent", url or pr["html_url"])
 
 
+def set_limit(when):
+    global LIMIT
+    LIMIT = when
+
+
 def make_revert(repo, sha, default, branch, deadline):
     """`git revert` of the merge commit on top of the default branch, signed as git is set up, pushed as a new branch."""
     with tempfile.TemporaryDirectory(prefix="merge-watch-") as tmp:
         def git(*args):
-            code, out, err = run(["git", *args], cwd=tmp, timeout=max(1, min(600, deadline - now())))
+            code, out, err = run(["git", *args], cwd=tmp, timeout=min(600, max(0.001, deadline - now())))
             if code != 0:
                 raise WatchError(f"git {args[0]}: {(err or out).strip()[:300]}")
             return out
@@ -581,6 +630,7 @@ def main():
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repository):
         parser.error("the repository is owner/name")
     mw = MergeWatch(args.repository, args.number, watch_only=args.watch_only)
+    set_limit(None)
     try:
         path = args.baseline or baseline_path(args.repository, args.number)
         if args.baseline or pathlib.Path(path).exists():
@@ -594,6 +644,8 @@ def main():
         mw.result["error"] = str(e)
     except (KeyError, TypeError, AttributeError) as e:
         mw.result["error"] = f"unexpected answer: {type(e).__name__} {e}"
+    finally:
+        set_limit(None)
     print(json.dumps(mw.result) if args.json else short(mw.result))
     return {"healthy": 0, "broken": 1, "reverted": 1, "stopped": 3, "stop-failed": 4}.get(mw.result["verdict"], 2)
 

@@ -76,6 +76,9 @@ class World:
         self.merge_pr_error = None
         self.merge_pr_timeouts = []
         self.merge_pr_output = ""
+        self.stall = {}           # predicate on a GitHub path -> minutes each such read hangs
+        self.calls = []
+        self.stopped_at = None
         self.apps = []
         self.later = {}           # (base, head) -> compare status
         self.issues = []
@@ -149,6 +152,7 @@ class World:
             self.files[8] = copy.deepcopy(self.files[7])
             return copy.deepcopy(pr)
         if p == "repos/mmalyska/agent-platform/issues":
+            self.stopped_at = self.minutes()
             issue = {"number": 99, "title": payload["title"], "body": payload["body"], "state": "open",
                      "user": {"login": "agent-rosie"}, "html_url": "https://github.com/mmalyska/agent-platform/issues/99"}
             self.issues.append(issue)
@@ -167,8 +171,6 @@ class World:
                 lines.append(f"{meta['namespace']}\t{meta['name']}\t{src.get('repoURL', '')}\t{src.get('path', '')}\t{multi}")
             return "\n".join(lines) + "\n"
         if args[0] == "-n" and args[2:4] == ["get", "applications.argoproj.io"] and args[5:] == ["-o", "json"]:
-            if (self.prs.get(8) or {}).get("merged_at"):
-                self.t += self.kubectl_cost * MIN
             self.full.append(f"{args[1]}/{args[4]}")
             return json.dumps(next(a for a in self.value(self.apps)
                                    if (a["metadata"]["namespace"], a["metadata"]["name"]) == (args[1], args[4])))
@@ -179,7 +181,10 @@ class World:
             self.merge_pr_calls += 1
             self.test.assertEqual(args[1:], [self.repo, "8"])
             self.merge_pr_timeouts.append((timeout, T0 + 30 * MIN - self.t))
-            self.t += self.merge_pr_cost * MIN
+            cost = min(self.merge_pr_cost * MIN, timeout)
+            self.t += cost
+            if cost < self.merge_pr_cost * MIN:
+                raise mw.WatchError("fake-merge-pr: timed out")
             if self.merge_pr_error:
                 raise mw.WatchError(self.merge_pr_error)
             if self.approve_at is not None and self.minutes() >= self.approve_at:
@@ -190,7 +195,30 @@ class World:
                     self.apps = self.recovery["apps"]
                 return 0, "merge-pr: merged\n", ""
             return 1, "merge-pr: refused\n- FAIL approval: no review by rudi-the-brain yet\n" + self.merge_pr_output, ""
-        return real_run(args, data, cwd, timeout)
+        return real_exec(args, data, cwd, timeout)
+
+    def exec(self, args, data=None, cwd=None, timeout=120):
+        """The one fake below merge-watch's run(): gh, kubectl and merge-pr. Checks that no call may outlast the 30 minutes."""
+        if mw.LIMIT is not None:
+            self.test.assertLessEqual(timeout, mw.LIMIT - self.t + 1e-6, f"{args[:3]} may run past the 30 minutes")
+        self.calls.append((args[0], self.minutes()))
+        if args[:2] == ["gh", "api"] and args[2] == "-X":
+            return 0, json.dumps(self.gh_post(args[4], json.loads(data))), ""
+        if args[:2] == ["gh", "api"]:
+            for key, minutes in self.stall.items():
+                if key(args[2]):
+                    self.t += min(minutes * MIN, timeout)
+                    if minutes * MIN > timeout:
+                        raise mw.WatchError("gh: timed out")
+            got = self.gh(args[2], missing_ok=True)
+            return (1, "", "HTTP 404") if got is None else (0, json.dumps(got), "")
+        if args[0] == "kubectl":
+            if self.kubectl_cost and "-o" in args and args[-1] == "json" and (self.prs.get(8) or {}).get("merged_at"):
+                self.t += min(self.kubectl_cost * MIN, timeout)
+                if self.kubectl_cost * MIN > timeout:
+                    raise mw.WatchError("kubectl: timed out")
+            return 0, self.kubectl(args[1:]), ""
+        return self.run(args, data, cwd, timeout)
 
     def make_revert(self, repo, sha, default, branch, deadline):
         self.test.assertEqual(deadline, T0 + 30 * MIN)
@@ -205,7 +233,7 @@ class World:
         self.t += s
 
 
-real_run = mw.run
+real_exec = mw._exec
 
 
 class MergeWatchTest(unittest.TestCase):
@@ -217,8 +245,7 @@ class MergeWatchTest(unittest.TestCase):
 
     def go(self, *extra, repo="mmalyska/app", number=7):
         w, out = self.w, io.StringIO()
-        with mock.patch.object(mw, "gh", w.gh), mock.patch.object(mw, "gh_post", w.gh_post), \
-                mock.patch.object(mw, "kubectl", w.kubectl), mock.patch.object(mw, "run", w.run), \
+        with mock.patch.object(mw, "_exec", lambda *a, **kw: w.exec(*a, **kw)), \
                 mock.patch.object(mw, "make_revert", w.make_revert), mock.patch.object(mw, "notify", w.notify), \
                 mock.patch.object(mw, "now", lambda: w.t), mock.patch.object(mw, "sleep", w.sleep), \
                 mock.patch.dict(os.environ, {"MERGE_PR": "fake-merge-pr", "MERGE_PR_STATE": self.state}), \
@@ -544,7 +571,8 @@ class MergeWatchTest(unittest.TestCase):
         self.w.merge_pr_cost = 1   # each call takes a minute: the one that merges starts before minute 30 and ends after it
         result = self.go()
         self.assertEqual(result["verdict"], "stopped", result)
-        self.assertIn("merged only after 30 minutes", self.w.issues[0]["body"])
+        self.assertIn("was not merged within 30 minutes", self.w.issues[0]["body"])
+        self.assertLessEqual(self.w.stopped_at, 30 + 1 / 60, "no call runs past the 30 minutes")
         self.assertEqual(self.w.pushes[-1][2], "urgent")
         for timeout, left in self.w.merge_pr_timeouts:
             self.assertLessEqual(timeout, max(1, left), "merge-pr is bounded by the time left")
@@ -559,14 +587,67 @@ class MergeWatchTest(unittest.TestCase):
         self.assertIn("merged but is not healthy", self.w.issues[0]["body"])
         self.assertAlmostEqual(self.w.minutes(), 30, delta=0.1)
 
-    def test_recovery_seen_healthy_only_after_thirty_minutes(self):
+    def test_stalled_cluster_read_in_the_last_watch_stops_on_time(self):
         self.w.apps = [app("web", op_phase="Failed")]
         self.w.approve_at = 29.5
         self.w.recovery["apps"] = [app("web", sync_rev="r1", op_rev="r1")]
-        self.w.kubectl_cost = 1    # the look that finds it healthy ends after minute 30
+        self.w.kubectl_cost = 5    # each read of the app hangs for five minutes
         result = self.go()
         self.assertEqual(result["verdict"], "stopped", result)
-        self.assertIn("was healthy only after 30 minutes", self.w.issues[0]["body"])
+        self.assertIn("merged, but its health could not be read", self.w.issues[0]["body"])
+        self.assertLessEqual(self.w.stopped_at, 30 + 1 / 60)
+
+    def test_stalled_pr_read_stops_on_time(self):
+        self.break_it()
+        self.w.stall[lambda p: p.endswith("/pulls/8")] = 5   # every read of the recovery PR hangs
+        result = self.go()
+        self.assertEqual(result["verdict"], "stopped", result)
+        self.assertLessEqual(self.w.stopped_at, 30 + 1 / 60)
+        self.assertGreater(self.w.stopped_at, 29)
+
+    def test_no_look_starts_after_the_deadline(self):
+        self.break_it()
+        self.w.approve_at = 20
+        self.w.recovery["runs"] = [run_("Lint", status="in_progress")]
+        self.go()
+        self.assertEqual([m for _, m in self.w.calls if m > 30 + 1 / 60], [])
+        self.assertIn("not done within 15 minutes", self.w.issues[0]["body"])
+
+    def test_late_start_still_looks(self):
+        self.w.t = T0 + 40 * MIN
+        result = self.assert_healthy()
+        self.assertEqual(self.check(result, "workflows")["detail"], "2 runs and checks passed")
+
+    def test_late_start_that_finds_a_break_stops_without_a_revert(self):
+        self.w.t = T0 + 40 * MIN
+        self.break_it()
+        result = self.go()
+        self.assertEqual(result["verdict"], "stopped")
+        self.assertEqual(self.w.reverts, [])
+        self.assertIn("no time is left for a recovery", self.w.issues[0]["body"])
+
+    def test_watch_only_sends_no_push(self):
+        self.w.apps = lambda m: (_ for _ in ()).throw(mw.WatchError("kubectl get: forbidden"))
+        self.assertEqual(self.go("--watch-only")["verdict"], "error")
+        self.assertEqual(self.w.pushes, [])
+
+    def test_failed_workflow_kept_when_statuses_cannot_be_read(self):
+        self.break_it()
+        real = self.w.gh
+        self.w.gh = lambda p, missing_ok=False: (_ for _ in ()).throw(mw.WatchError("HTTP 502")) if p.endswith("/status") else real(p, missing_ok)
+        result = self.go("--watch-only")
+        self.assertEqual(result["verdict"], "broken")
+        self.assertIn("workflow Image: Rebuild: failure", self.check(result, "workflows")["detail"])
+
+    def test_unreadable_app_does_not_hide_one_never_applied(self):
+        self.w.apps = [app("api", path="deploy"), app("web", sync_rev="old", op_rev="old")]
+        self.w.later[("m1", "old")] = "behind"
+        kube = self.w.kubectl
+        self.w.kubectl = lambda args: (_ for _ in ()).throw(mw.WatchError("kubectl: forbidden")) if "api" in args else kube(args)
+        result = self.go("--watch-only")
+        self.assertEqual(result["verdict"], "broken", result)
+        self.assertEqual(self.check(result, "app argocd/api")["state"], "unknown")
+        self.assertIn("not done within 15 minutes", self.check(result, "app argocd/web")["detail"])
 
     def test_merge_pr_missing_ends_in_the_stop(self):
         self.break_it()
@@ -583,7 +664,7 @@ class MergeWatchTest(unittest.TestCase):
         def merged_then_timeout(*a, **kw):
             World.run(self.w, *a, **kw)
             raise mw.WatchError("fake-merge-pr: timed out")
-        self.w.run = lambda args, *a, **kw: merged_then_timeout(args, *a, **kw) if args[0] == "fake-merge-pr" else real_run(args, *a, **kw)
+        self.w.run = lambda args, *a, **kw: merged_then_timeout(args, *a, **kw) if args[0] == "fake-merge-pr" else real_exec(args, *a, **kw)
         self.assertEqual(self.go()["verdict"], "reverted")
 
     def test_pending_suite_without_runs_is_waited_for(self):

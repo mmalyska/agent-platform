@@ -14,7 +14,7 @@ It can run for up to 30 minutes: **start it in the background** and wait for it 
 |---|---|---|
 | 0 | `healthy` | Every check passed. Go on with the next task |
 | 1 | `reverted` | It broke; the revert is merged and healthy. The plan is paused until the owner writes `Resume` on the recovery PR |
-| 1 | `broken` | Only with `--watch-only`: it broke, and nothing was done |
+| 1 | `broken` | Only with `--watch-only`: it broke, and nothing was done (`--watch-only` sends no push either) |
 | 2 | `error` | It could not tell, and saw nothing fail (GitHub or the cluster did not answer, the PR is not merged, merge-pr's record is of another PR). Nothing was reverted. Ask the owner |
 | 3 | `stopped` | It broke, and the revert did not go through in time, or broke as well. **The stop issue is open** (its link is in the verdict) |
 | 4 | `stop-failed` | As 3, but **the stop issue could not be opened**: agent merges are not stopped. Tell the owner at once and open the issue by hand |
@@ -34,8 +34,10 @@ For the merge commit of the pull request, for **at most 15 minutes after the mer
 | workflows | Every workflow run on the default branch, every check suite of the default branch and its check runs, and every status of the merge commit ended with success, skipped or neutral. A suite without check runs yet counts as running. Suites and runs of another branch (the same commit pushed elsewhere) do not count. An empty list is an answer only 3 minutes after the merge ("nothing runs on the default branch"); a run that appears later is waited for |
 | app `<namespace>/<name>` | One line per Argo CD Application, in any namespace, whose `spec.source.repoURL` (or one of `spec.sources`) is this repository and whose `path` holds a changed file. Passes when the merge was applied and the app's health is not worse than before |
 
-**Each check is read on its own.** One that fails counts at once, even when another could not be read (the line says `unknown`).
-"Could not tell" (exit 2) is only for a look in which nothing failed and something could not be read until the end.
+**Each check is read on its own,** and so is each list GitHub gives for the first one (workflow runs, check suites, check runs,
+statuses). A failure counts at once, even when another check or list could not be read (that line says `unknown`). At the end of
+the window, whatever still waits has expired and fails first (an app that never applied, a run still going); "could not tell"
+(exit 2) is only for a last look in which nothing failed or expired and something could not be read.
 
 **Applied** means a sync operation for the merge commit, or a later commit, ended `Succeeded`; or Argo CD reconciled the merge commit
 or a later one (`status.sync.revision`) and no resource is `OutOfSync` apart from those waiting for pruning (a change that renders to
@@ -63,9 +65,14 @@ apps), matches the changed files itself, and reads the full Application only for
    lines `Plan:` and `Task:` of the original PR and `Revert-of: <owner/name>#<number>`. It pushes "broke, reverting". If a
    recovery PR for the merge is already open, it uses that one. From this moment merge-pr refuses every other PR of the plan.
 2. Until 30 minutes after the original merge, it runs `merge-pr <owner/name> <recovery PR>` every 20 seconds, so the revert merges
-   as soon as rudi approved it and its checks passed. Each call may take only the time left. A call that fails, times out or
-   cannot start is followed by a fresh look at the PR, so a merge that went through anyway counts. Then it checks the revert's
-   merge commit as above, against the health before the original merge, within the same 30 minutes.
+   as soon as rudi approved it and its checks passed. A call that fails, times out or cannot start is followed by a fresh look at
+   the PR, so a merge that went through anyway counts. Then it checks the revert's merge commit as above, against the health
+   before the original merge, within the same 30 minutes.
+
+   **No call outlasts the 30 minutes:** every call of GitHub, kubectl, git and merge-pr, and the push, may take only the time
+   left, none starts when it is spent, and no new look starts then; the last look is judged instead. Only the stop issue and
+   its push go out after that. Started late (the orchestrator ran it after the 30 minutes), it still takes one look, of at most
+   two minutes; a break found then goes straight to the stop issue, without a revert.
 3. **"Reverted"** (exit 1, a push) only when the revert is merged and seen healthy, both within the 30 minutes.
 4. Otherwise it opens the **stop issue** in agent-platform, `STOP: agent merges`, by `agent-rosie` (or comments on the open one),
    and sends an urgent push: at the latest 30 minutes after the original merge, at once when the revert cannot be made (a
