@@ -56,8 +56,9 @@ The state lives on the branch `docs/merge-policy-state`.
   The two checks of plan.md are the same for every repository: workflow runs and checks on the default branch for the merge commit, and
   the Argo CD Applications found by `spec.source.repoURL` and `spec.source.path`. No repository name in the script; an optional `watch:`
   key in `repositories.yaml` for exceptions.
-- Checks: tests: healthy, a failed workflow on the default branch (for example an image build), no workflow on the default branch; for
-  Argo CD: a sync of the merge commit that `Succeeded`, one that failed, one that never came within 15 minutes, an app `OutOfSync` only
+- Checks: tests: healthy, a failed workflow on the default branch (for example an image build), no workflow on the default branch (empty for
+  the whole 3 minutes), an empty first look followed by a run that fails; for Argo CD: a sync of the merge commit that `Succeeded`, the merge
+  commit reconciled without a new operation because the manifests did not change (passes), a revision Argo CD has not observed yet (waits), one that failed, one that never came within 15 minutes, an app `OutOfSync` only
   through a resource waiting for pruning (passes, reported), an app that was `Degraded` before and still is (passes, reported), one that
   went from `Healthy` to `Degraded` (fails), one without automated sync (reported), an Application of another repository or path that is
   ignored, no Application at all; the recovery PR's lines and

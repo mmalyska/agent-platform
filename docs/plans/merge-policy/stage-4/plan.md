@@ -112,13 +112,18 @@ only the finding. Right after a merge, the orchestrator runs `merge-watch` for t
 two checks, the same for every repository:
 
 1. **Every workflow run and check on the default branch for the merge commit** ends with success, skipped or neutral. That includes
-   what a repository runs after a merge, for example the image build of containers (`Image: Rebuild` runs on a push to `main`). A
-   repository that runs nothing on `main` passes at once.
+   what a repository runs after a merge, for example the image build of containers (`Image: Rebuild` runs on a push to `main`).
+   GitHub registers push workflows a little after the merge, so **an empty list is not yet an answer:** `merge-watch` keeps looking
+   for 3 minutes, and only an empty list of runs and check suites for the commit after that time means "nothing runs on `main`". A run
+   that appears later in the 15 minutes is still waited for.
 2. **Every Argo CD Application that deploys from this repository and from a changed path** (its `spec.source.repoURL` is the repository,
    a changed file lies under its `spec.source.path`), read through the role the agent pods have. A repository nothing deploys from has no
    such Application and passes at once. For each one, only what the merge changed counts:
-   - **the sync happened:** its last sync operation is for the merge commit or a later one and ended `Succeeded`. `Synced` alone is not
-     asked for, since an app can show `OutOfSync` for reasons outside the merge (controller drift, resources waiting for pruning);
+   - **the merge was applied**, in one of two ways: a sync operation for the merge commit (or a later one) ended `Succeeded`; or Argo CD
+     has reconciled the merge commit (`status.sync.revision` is it or a later one) and no resource is `OutOfSync` apart from those
+     waiting for pruning. The second covers a change that renders to the same manifests (a comment, a whitespace change), for which
+     Argo CD runs no new operation. A revision Argo CD has not yet observed is waited for. A plain `Synced` for the app is not asked for,
+     since an app can show `OutOfSync` for reasons outside the merge (controller drift, resources waiting for pruning);
    - **resources waiting for pruning are not a failure.** Prune is off for most apps in home-ops, so a merge that removes a resource
      leaves it running with `requiresPruning`. `merge-watch` lists them as "needs prune, the owner's step": deleting live objects is the
      owner's;
