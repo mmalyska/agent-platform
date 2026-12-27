@@ -1,6 +1,6 @@
 # Handoff: governance and merge policy
 
-Updated 2026-12-26, session 15. Replace outdated text here instead of adding to it.
+Updated 2026-12-27, session 15. Replace outdated text here instead of adding to it.
 
 ## Where it stands
 
@@ -10,7 +10,7 @@ Updated 2026-12-26, session 15. Replace outdated text here instead of adding to 
 - **Stage 2 is approved** (PR #40, D1–D7 as recommended). [Plan](stage-2/plan.md), [tasks](stage-2/tasks.md).
 - **Stage 2 is complete** (2026-12-21): the owner's paths in all 11 repositories, the rules and `review-watch` in the image and the pods, S1 to S8 with a
   result. One gap: S6 was tried only for a PR of the owner.
-- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T07, T09 and H01 to H03 are complete; T08 is next.
+- **Stage 3 is approved** (PR #44, 2026-12-21, D1–D8 as recommended): [plan](stage-3/plan.md), [tasks](stage-3/tasks.md). T01 to T07, T09, T10 and H01 to H03 are complete; every test G1 to G9 has a result. T08 is in review: the plan for stage 4 ([stage-4/plan.md](stage-4/plan.md)), whose merge approves stage 4 (D1 to D8).
   H03 (2026-12-26): the orchestrator carried out home-ops `.plans/alerts-ntfy` to the end; G8 PASS with gaps (see tasks.md).
 - **Fixes the real plan turned out to need:** a reply without a commit got no review (home-ops #6852), fixed by agent-platform #56 and live
   since 2026-12-22 (containers #868, home-ops #6859). `merge-gate` refused every archive PR (home-ops #6882): fixed in T01 by the PR
@@ -34,9 +34,8 @@ Updated 2026-12-26, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Merge #59 (split renames in the archive move; T06 and G7 state) | Owner path: `scripts/` |
-| Agent | T08: results and the plan for stage 4 | Waits for G9, a week of reviews (Codex usage, time per review, rudi pod memory, wrong or useless findings); not started |
-| Agent | T08: note the **third** deploy and restart of the agent pods (containers #868, home-ops #6859). The scope allows two; the owner approved the third on #6859 (2026-12-22, review and comment), without a change of plan.md | rudi asked for a plan amendment on #6859; the owner decided instead |
+| Owner | Merge the T08 PR (stage 3 results, the plan for stage 4); its merge approves stage 4 | Then H04 of stage 3 is done, and stage 4 T01 to T03 start |
+| Agent | After the merge: stage 4 T01 to T03 (`merge-pr`, `merge-watch`, `merge-report`), then T04, T05 | home-ops merging waits for the hardening plan's T01 to T08, which waits for the owner's go |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.

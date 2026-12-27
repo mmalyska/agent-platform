@@ -189,7 +189,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T08 — Results, and the plan for stage 4
 
-- Status: planned. Grade: strong. Dependencies: T06, H03, and a week of reviews for G9.
+- Status: review (2026-12-27): G1 to G9 have a result; the plan for stage 4 is open as a PR from `docs/merge-policy-stage-4` (`../stage-4/plan.md`, D1 to D8). Deploys of the stage: four images, not two: T04 and T09 as planned, the third (containers #868, home-ops #6859) approved by the owner on #6859 on 2026-12-22, the fourth (T10) after agent-platform #61 lifted the limit. Grade: strong. Dependencies: T06, H03, and a week of reviews for G9.
 - Files: this file, `../handoff.md`, `../stage-4/plan.md`, `docs/handoff.md`.
 - Done: G1 to G9 have a result; the plan for stage 4 is open as a PR: merging per repository, the watch after a merge, the revert, reports, and D2 again.
 
