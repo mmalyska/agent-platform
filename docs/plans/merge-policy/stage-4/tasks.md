@@ -67,7 +67,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T03 — `merge-report`
 
-- Status: review (2026-12-27): PR #68 from `feat/merge-policy-t03`, opened 20:23 UTC; checks passed; review 1 (20:24 UTC): would request changes (3 findings, 2 remarks), fixed in 3ee2130; review 2 (20:27 UTC): one finding (an empty selection of `merge` repositories must exit 0), passed to a strong sub-agent. The schedule is Paseo's (a daemon, no file): the owner's steps are in `merge-report.md`. Grade: standard. Dependencies: none.
+- Status: review, would merge (2026-12-27): PR #68 from `feat/merge-policy-t03`, opened 20:23 UTC; checks passed; review 1 (20:24 UTC): would request changes (3 findings, 2 remarks), fixed in 3ee2130; review 2 (20:27 UTC): one finding (an empty selection of `merge` repositories must exit 0), fixed by a strong sub-agent in ac154d6; review 3 (20:30 UTC): would approve, all checks passed: **would merge #68**, waits for the owner. Remark for later: `merge-report.md` should say "makes no PR queries" (it still reads `repositories.yaml` from GitHub). The schedule is Paseo's (a daemon, no file): the owner's steps are in `merge-report.md`. Grade: standard. Dependencies: none.
 - Files: agent-platform `scripts/merge-report`, `scripts/merge-report.md`, a test, `.paseo/` (the schedule, if Paseo keeps it in a file;
   otherwise the steps for the owner in `merge-report.md`).
 - Checks: tests: a day with merges, a day without.
