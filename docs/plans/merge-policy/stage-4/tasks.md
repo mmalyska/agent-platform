@@ -33,7 +33,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T01 — `merge-pr` and the switch
 
-- Status: planned. Grade: strong. Dependencies: none.
+- Status: in_progress (2026-12-27): sub-agent started on `feat/merge-policy-t01`. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
   `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
   expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
@@ -49,7 +49,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T02 — `merge-watch` and the revert
 
-- Status: planned. Grade: strong. Dependencies: none.
+- Status: in_progress (2026-12-27): sub-agent started on `feat/merge-policy-t02`. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`.
 - Change: as in plan.md, "`merge-watch` and the revert": 15 minutes to find a break, the recovery within 30 minutes of the original
   merge, "reverted" only when the revert is merged and healthy, the stop issue and an urgent push otherwise, never a revert of a revert.
