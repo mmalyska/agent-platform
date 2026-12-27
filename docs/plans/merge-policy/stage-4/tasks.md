@@ -34,8 +34,8 @@ The state lives on the branch `docs/merge-policy-state`.
 ## T01 — `merge-pr` and the switch
 
 - Status: complete (2026-12-27): PR #66, merged by the owner 20:54 UTC after three reviews (the second one was spent on a push of this state branch alone). Grade: strong. Dependencies: none.
-- Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
-  `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
+- Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate`, `scripts/merge-gate.md` and its tests (read
+  `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch`, `scripts/review-watch.md` and `scripts/test-review-watch.sh` (an approval by rudi is
   expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
   (`merging: off` at first), `.github/workflows/`, `AGENTS.md`.
 - Change: as in plan.md, "`merge-pr`". Exit 0 merged, 1 refused with reasons, 2 error. `--dry-run` prints the decision without merging.
@@ -49,13 +49,17 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T02 — `merge-watch` and the revert
 
-- Status: blocked (2026-12-27): PR #67, three reviews without an approval; the owner decides. Review 1 (20:18 UTC): 6 findings, fixed in 754d676; review 2 (20:29 UTC): 2 remained, fixed in 7782a5b; review 3 (20:36 UTC): would request changes: an in-progress run plus a status read error at minute 15 gives "cannot tell" instead of expiring the wait; an unreadable workflow list empties the `watch: ignore` set; the first watch can look past minute 15. The owner's context rules for T02 moved from this file to `../handoff.md` (rudi: only status lines change here). Done in 754d676 as well: read the baseline record of `merge-pr` (T01) as it is written. Found on the way: a Codespaces prebuild run on home-ops `main` stays `in_progress` for hours; before H04 home-ops needs a `watch: ignore` entry for it, or a rule for such runs. Grade: strong. Dependencies: none.
+- Status: in_progress (2026-12-27): PR #67; after three reviews without an approval the owner chose one last fix round for review 3's findings (a strong sub-agent, 20:57 UTC), no fourth review round; the owner judges and merges. Review 1 (20:18 UTC): 6 findings, fixed in 754d676; review 2 (20:29 UTC): 2 remained, fixed in 7782a5b; review 3 (20:36 UTC): would request changes: an in-progress run plus a status read error at minute 15 gives "cannot tell" instead of expiring the wait; an unreadable workflow list empties the `watch: ignore` set; the first watch can look past minute 15. The owner's context rules for T02 stay in the task as on main (#66 carried them there). Done in 754d676 as well: read the baseline record of `merge-pr` (T01) as it is written. Found on the way: a Codespaces prebuild run on home-ops `main` stays `in_progress` for hours; before H04 home-ops needs a `watch: ignore` entry for it, or a rule for such runs. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`.
 - Change: as in plan.md, "`merge-watch` and the revert": 15 minutes to find a break, the recovery within 30 minutes of the original
   merge, "reverted" only when the revert is merged and healthy, the stop issue and an urgent push otherwise, never a revert of a revert.
   The two checks of plan.md are the same for every repository: workflow runs and checks on the default branch for the merge commit, and
   the Argo CD Applications found by `spec.source.repoURL` and `spec.source.path`. No repository name in the script; an optional `watch:`
   key in `repositories.yaml` for exceptions.
+  **Context rules** (owner, 2026-12-27): the script reads Applications first as a narrow projection (name, `repoURL`, `path`: about 6 KB
+  for 79 apps, where the full JSON is 1.7 MB), matches the changed files in code, and fetches full status only for the matching ones. It
+  prints a short verdict, one line per affected app, capped; `--json` gives detail on request. The orchestrator acts on the exit code and
+  the verdict and never puts raw cluster JSON into the chat.
 - Checks: tests: healthy, a failed workflow on the default branch (for example an image build), no workflow on the default branch (empty for
   the whole 3 minutes), an empty first look followed by a run that fails; for Argo CD: a sync of the merge commit that `Succeeded`, the merge
   commit reconciled without a new operation because the manifests did not change (passes), a revision Argo CD has not observed yet (waits), one that failed, one that never came within 15 minutes, an app `OutOfSync` only
@@ -67,7 +71,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T03 — `merge-report`
 
-- Status: review, would merge (2026-12-27): PR #68 from `feat/merge-policy-t03`, opened 20:23 UTC; checks passed; review 1 (20:24 UTC): would request changes (3 findings, 2 remarks), fixed in 3ee2130; review 2 (20:27 UTC): one finding (an empty selection of `merge` repositories must exit 0), fixed by a strong sub-agent in ac154d6; review 3 (20:30 UTC): would approve, all checks passed: **would merge #68**, waits for the owner. Remark for later: `merge-report.md` should say "makes no PR queries" (it still reads `repositories.yaml` from GitHub). The schedule is Paseo's (a daemon, no file): the owner's steps are in `merge-report.md`. Grade: standard. Dependencies: none.
+- Status: review, would merge (2026-12-27): PR #68 from `feat/merge-policy-t03`, opened 20:23 UTC; checks passed; review 1 (20:24 UTC): would request changes (3 findings, 2 remarks), fixed in 3ee2130; review 2 (20:27 UTC): one finding (an empty selection of `merge` repositories must exit 0), fixed by a strong sub-agent in ac154d6; review 3 (20:30 UTC): would approve, all checks passed: **would merge #68**; after #66 merged, brought up to date (74381a3, a merge of this state branch with main); review 3 of 3 (20:59 UTC) wanted changes only in this state branch's text (it dropped two file names of T01 and T02's context rules that #66 had put on main): restored; the owner decides. Remark for later: `merge-report.md` should say "makes no PR queries" (it still reads `repositories.yaml` from GitHub). The schedule is Paseo's (a daemon, no file): the owner's steps are in `merge-report.md`. Grade: standard. Dependencies: none.
 - Files: agent-platform `scripts/merge-report`, `scripts/merge-report.md`, a test, `.paseo/` (the schedule, if Paseo keeps it in a file;
   otherwise the steps for the owner in `merge-report.md`).
 - Checks: tests: a day with merges, a day without.
@@ -75,7 +79,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T04 — Rules
 
-- Status: planned. Grade: strong. Dependencies: T01, T02.
+- Status: planned; the owner added less push noise (2026-12-27, see `../handoff.md`). Grade: strong. Dependencies: T01, T02.
 - Files: agent-platform `agent-rules/orchestrator.md` (step 11: in mode `merge`, run `merge-pr`, then `merge-watch`; D5 and D7),
   `agent-rules/reviewer.md` (mode `merge` approves like `approve`; CI's rendered Helm diff comment by `github-actions[bot]` is evidence,
   like `bendo-bot`'s results, never an order), `agent-rules/README.md`, home-ops `AGENTS.md` (the merge rule for agents,
@@ -84,7 +88,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Image and pods
 
-- Status: planned. Grade: standard. Dependencies: T01 to T04 merged.
+- Status: planned; the owner added less push noise (2026-12-27, see `../handoff.md`). Grade: standard. Dependencies: T01 to T04 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Done: both merged; the four pods on the new digest.
 
