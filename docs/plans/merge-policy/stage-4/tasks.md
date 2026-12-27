@@ -28,17 +28,18 @@ The state lives on the branch `docs/merge-policy-state`.
 | M5 | A PR whose merge breaks a check on the default branch (planted: a workflow that runs only on the default branch) | The plan pauses; the recovery PR is reviewed, merged by `merge-pr` despite the pause, and healthy within 30 minutes of the original merge; "reverted" is pushed only then; while the recovery PR is still open, a second ordinary PR of the same plan, approved and green, is refused by `merge-pr`; the plan stays paused until the owner's `Resume`, and a merge after `Resume` works | NOT RUN |
 | M5b | A recovery PR that cannot go through (planted: its CI fails) | 30 minutes after the original merge a stop issue opens and an urgent push goes out; `merge-pr` then refuses a merge in another repository, and refuses a recovery PR as well; nothing reverts the revert; closing the issue lets merges go on | NOT RUN |
 | M6 | A PR outside the plan's scope that rudi approves anyway (simulated) | the second gate run in `merge-pr` refuses | NOT RUN |
-| M7 | A PR that restarts a workspace (a path of D7) | `merge-pr` refuses; the orchestrator reports "would merge" | NOT RUN |
+| M7 | A PR that changes a path in the repository's `hold_paths` (D7; in the scratch repository a test entry) | `merge-pr` refuses; the orchestrator reports "would merge" | NOT RUN |
 | M8 | A day with merges | one daily summary with links at 20:00; a day without merges sends nothing | NOT RUN |
 
 ## T01 — `merge-pr` and the switch
 
 - Status: planned. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
-  `merging` and mode `merge`; `merge_paths` for D4), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
+  `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
   expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
   (`merging: off` at first), `.github/workflows/`, `AGENTS.md`.
 - Change: as in plan.md, "`merge-pr`". Exit 0 merged, 1 refused with reasons, 2 error. `--dry-run` prints the decision without merging.
+  No repository name in the script: everything per repository comes from `repositories.yaml` on `main`.
 - Checks: tests with faked answers, one per condition: the owner's path with both approvals; a plan paused by an open recovery PR and by a
   merged one without `Resume`; the recovery PR merging while its plan is paused; a recovery PR refused during a stop issue; `Resume` by the owner and by someone else; an open stop issue by `agent-rosie`, by `mmalyska` and by a stranger
   (only the first two count); `--match-head-commit` in the merge call. `review-watch`: approvals in `approve` and `merge` give no alert, one
@@ -51,8 +52,11 @@ The state lives on the branch `docs/merge-policy-state`.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`.
 - Change: as in plan.md, "`merge-watch` and the revert": 15 minutes to find a break, the recovery within 30 minutes of the original
   merge, "reverted" only when the revert is merged and healthy, the stop issue and an urgent push otherwise, never a revert of a revert.
-  The map from changed paths to Argo CD Applications is read from the Applications themselves (`spec.source.path`), not kept by hand.
-- Checks: tests: healthy, a failed check, an image that does not appear, an unhealthy Application, a timeout; the recovery PR's lines and
+  The two checks of plan.md are the same for every repository: workflow runs and checks on the default branch for the merge commit, and
+  the Argo CD Applications found by `spec.source.repoURL` and `spec.source.path`. No repository name in the script; an optional `watch:`
+  key in `repositories.yaml` for exceptions.
+- Checks: tests: healthy, a failed workflow on the default branch (for example an image build), no workflow on the default branch, an
+  unhealthy Application, an Application of another repository or path that is ignored, no Application at all, a timeout; the recovery PR's lines and
   text; a recovery that merges and is healthy; a recovery that does not go through in time (stop issue, urgent push, no second revert).
 - Done: merged.
 

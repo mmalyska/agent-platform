@@ -50,6 +50,10 @@ rollback: set merging to off in agent-rules/repositories.yaml (one line, takes e
 
 ## How a merge runs
 
+**The scripts know no repository by name** (owner, 2026-12-27). What differs between repositories is either discovered (workflow runs,
+Argo CD Applications) or set in `agent-rules/repositories.yaml` (the mode, `merge_paths`, `hold_paths`, required checks). A new
+repository needs a line there, never a change of a script.
+
 ```text
 sub-agent opens PR ─> CI ─> rudi: gate, review, APPROVE (mode merge) ─> orchestrator: merge-pr ─> merge-watch ─┬─> fine: next task
                                                                                                          └─> broken: revert PR, stop the plan, push
@@ -83,7 +87,7 @@ one failed otherwise:
 - the plan is not paused (D5): **no recovery PR of the plan, open or merged, without the owner's `Resume` comment on it**. The
   pause starts the moment `merge-watch` opens the recovery PR, not when it merges;
 - **no open stop issue** (a global stop, see below), which holds for every PR, recovery PRs included;
-- the PR is not one that restarts a workspace (D7).
+- no changed file matches the repository's `hold_paths` in `repositories.yaml` (D7): those merges stay with the owner.
 
 **The recovery PR** that `merge-watch` opened (it carries a line `Revert-of: <owner/repo>#<n>`) is the one exception to its plan's
 pause: it may merge while its own plan is paused. It is not an exception to the global stop. Then `gh pr merge --squash --match-head-commit <sha>`, so GitHub merges exactly the approved
@@ -93,13 +97,17 @@ commit.
 
 The spec asks that **a broken merge is found and reverted within 30 minutes**, so the 30 minutes cover the whole recovery, not
 only the finding. Right after a merge, the orchestrator runs `merge-watch` for the merge commit. It waits **at most 15 minutes**
-for:
+two checks, the same for every repository:
 
-| Repository | Healthy when |
-|---|---|
-| any | every check on the default branch for the merge commit ended well |
-| containers | the image workflow for the changed apps ended well and the image is published |
-| home-ops | each Argo CD Application whose path the PR changed is `Synced` and `Healthy` (read-only, through the role the agent pods have) |
+1. **Every workflow run and check on the default branch for the merge commit** ends with success, skipped or neutral. That includes
+   what a repository runs after a merge, for example the image build of containers (`Image: Rebuild` runs on a push to `main`). A
+   repository that runs nothing on `main` passes at once.
+2. **Every Argo CD Application that deploys from this repository and from a changed path** (its `spec.source.repoURL` is the repository,
+   a changed file lies under its `spec.source.path`) reaches `Synced` at the merge commit and then `Healthy`, read through the role the
+   agent pods have. A repository nothing deploys from has no such Application and passes at once.
+
+An optional `watch:` key in `repositories.yaml` holds an exception if a repository ever needs one (a longer timeout, a workflow to
+ignore); none needs one today.
 
 If something fails:
 
@@ -140,8 +148,9 @@ Merging this plan accepts the recommended option of each. To change one, comment
   to find the break, the rest to review, merge and check the revert. The plan pauses until you write `Resume` on the recovery PR. A
   revert that does not go through in time opens a stop issue that halts every agent merge, and you get an urgent push.
 - **D6. Reports** as above: three kinds of push, one daily summary at 20:00.
-- **D7. A merge that restarts a workspace stays with you in this stage** (`cluster/apps/ai/agent-workspaces/`,
-  `cluster/apps/system/dev-workspace/`, the `dev-workstation` image digest). The orchestrator reports "would merge" for it, as in stage 3.
+- **D7. A merge that restarts a workspace stays with you in this stage.** Set as `hold_paths` of home-ops in `repositories.yaml`, not
+  in a script: `cluster/apps/ai/agent-workspaces/**` (it also holds the `dev-workstation` digest) and `cluster/apps/system/dev-workspace/**`.
+  `merge-pr` refuses a PR that changes one; the orchestrator reports "would merge" for it, as in stage 3.
   The spec wanted home-ops to start with the workspaces; but a restart cuts off the reviewer, Hermes and the orchestrator itself, and
   nothing yet tells the orchestrator that the other pods are idle. Weighed again for stage 5.
 - **D8. Hermes keeps Renovate until stage 5.** Its Codex use (about 13 % of a weekly limit in G9) goes away then.
