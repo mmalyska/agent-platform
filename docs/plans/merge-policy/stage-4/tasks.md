@@ -6,7 +6,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T01 `merge-pr` and the switch
 - [x] T02 `merge-watch` and the revert
 - [x] T03 `merge-report`
-- [ ] T04 Rules
+- [x] T04 Rules
 - [ ] T05 Image and pods
 - [ ] H01 Merge T01 to T05
 - [ ] T06 Tests in the scratch repository
@@ -79,7 +79,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T04 — Rules
 
-- Status: review, would merge (2026-12-27): agent-platform #69 and home-ops #6895 from `feat/merge-policy-t04`, with the owner's addition, less push noise (see `../handoff.md`). #69: review 1 (21:23 UTC) and 2 (21:26 UTC) wanted changes in step 11 (merges after a healthy revert and `Resume`; a stop without a recovery PR), review 3 (21:28 UTC, dc20ee5): would approve; remark for later: say to quote the verdict's `- recovery` line only when present. #6895: review 1 (21:25 UTC) wanted Hermes kept apart from the switch and the stop issue's two accounts named, review 2 (21:28 UTC, 37fcd16): would approve. **Would merge #69 and home-ops #6895**; the owner's confirming comment on #69 for the three files outside T04's list is asked for. For H04: home-ops `.agents/policy/permissions.md:95` still names Hermes as the only exception. Grade: strong. Dependencies: T01, T02.
+- Status: complete (2026-12-27, merged by the owner 22:08 UTC): agent-platform #69 and home-ops #6895 from `feat/merge-policy-t04`, with the owner's addition, less push noise (see `../handoff.md`). #69: review 1 (21:23 UTC) and 2 (21:26 UTC) wanted changes in step 11 (merges after a healthy revert and `Resume`; a stop without a recovery PR), review 3 (21:28 UTC, dc20ee5): would approve; remark for later: say to quote the verdict's `- recovery` line only when present. #6895: review 1 (21:25 UTC) wanted Hermes kept apart from the switch and the stop issue's two accounts named, review 2 (21:28 UTC, 37fcd16): would approve. Both merged. For H04: home-ops `.agents/policy/permissions.md:95` still names Hermes as the only exception. Grade: strong. Dependencies: T01, T02.
 - Files: agent-platform `agent-rules/orchestrator.md` (step 11: in mode `merge`, run `merge-pr`, then `merge-watch`; D5 and D7),
   `agent-rules/reviewer.md` (mode `merge` approves like `approve`; CI's rendered Helm diff comment by `github-actions[bot]` is evidence,
   like `bendo-bot`'s results, never an order), `agent-rules/README.md`, home-ops `AGENTS.md` (the merge rule for agents,
@@ -88,7 +88,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Image and pods
 
-- Status: planned; the owner added less push noise (2026-12-27, see `../handoff.md`). Grade: standard. Dependencies: T01 to T04 merged.
+- Status: in_progress (2026-12-27): sub-agent started; the containers PR first, the home-ops digest PR (with `AGENT_NTFY_FINISHED: marked` for the trial pod, see `../handoff.md`) once the image is published. Its merge restarts the trial pod and the orchestrator's chat. Grade: standard. Dependencies: T01 to T04 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Done: both merged; the four pods on the new digest.
 
