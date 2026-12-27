@@ -44,7 +44,7 @@ restarts: the four agent pods with each new image
 access_changed: the orchestrator (agent-rosie) merges pull requests of approved plans in repositories whose mode is merge; rudi approves for real there
 public: rudi's approvals become visible in the repositories switched to merge
 merges_by_agents: the orchestrator, in repositories set to mode merge, while the switch is on; never on the owner's paths (GitHub enforces it)
-checks: the tests M1-M8 in tasks.md, then 30 days of the spec's success criteria
+checks: the tests M1-M8 and M5b in tasks.md, then 30 days of the spec's success criteria
 rollback: set merging to off in agent-rules/repositories.yaml (one line, takes effect at the next run); then revert the PRs
 ```
 
@@ -78,15 +78,20 @@ one failed otherwise:
 - rudi's latest review is `APPROVE` on exactly the head commit;
 - `merge-gate` says `may-approve` now (the gate runs a second time, in rosie's pod, so a wrong approval by rudi does not merge);
 - every check of the head commit ended with success, skipped or neutral;
-- no open revert PR of the same plan (a broken merge stops the plan, D5);
+- **no file on the owner's paths** (owned only by `mmalyska` in `CODEOWNERS` on the default branch), whoever approved: those PRs
+  are the owner's to merge. GitHub's ruleset is a second fence, not the only one, since the owner's own approval would satisfy it;
+- the plan is not paused (D5): no merged revert of the plan without the owner's `Resume` comment on it, and no open stop issue;
 - the PR is not one that restarts a workspace (D7).
 
-Then `gh pr merge --squash --match-head-commit <sha>`, so GitHub merges exactly the approved commit. GitHub's ruleset still applies:
-on the owner's paths rudi's approval does not count and the merge is refused.
+**The recovery PR** that `merge-watch` opened (it carries a line `Revert-of: <owner/repo>#<n>`) is the one exception to the pause:
+it may merge while its plan is paused. Then `gh pr merge --squash --match-head-commit <sha>`, so GitHub merges exactly the approved
+commit.
 
 ### `merge-watch` and the revert (D5)
 
-Right after a merge, the orchestrator runs `merge-watch` for the merge commit. It waits at most 30 minutes for:
+The spec asks that **a broken merge is found and reverted within 30 minutes**, so the 30 minutes cover the whole recovery, not
+only the finding. Right after a merge, the orchestrator runs `merge-watch` for the merge commit. It waits **at most 15 minutes**
+for:
 
 | Repository | Healthy when |
 |---|---|
@@ -94,10 +99,21 @@ Right after a merge, the orchestrator runs `merge-watch` for the merge commit. I
 | containers | the image workflow for the changed apps ended well and the image is published |
 | home-ops | each Argo CD Application whose path the PR changed is `Synced` and `Healthy` (read-only, through the role the agent pods have) |
 
-If something fails, `merge-watch` opens a revert PR (`git revert` of the merge commit, the same `Plan:` and `Task:` lines, the
-failure in its text), sends "broke and reverted" through ntfy, and ends with an error. The orchestrator then lets the revert go
-through review and `merge-pr` like any PR, and starts no other merge of that plan until the owner has read the report. A revert
-changes exactly the files of the merged PR, so it is inside the plan's scope.
+If something fails:
+
+1. **The plan pauses at once.** `merge-watch` opens the recovery PR: `git revert` of the merge commit, the same `Plan:` and `Task:`
+   lines, `Revert-of:`, and the failure in its text. It sends "broke, reverting" through ntfy.
+2. **The recovery goes through within the rest of the 30 minutes:** rudi reviews it (G9: a median under two minutes), `merge-pr`
+   merges it (the exception above), and `merge-watch` checks the revert's own merge commit the same way.
+3. **"Reverted" is reported only when the revert is merged and healthy.** The plan stays paused until the owner writes `Resume` on
+   the recovery PR, after reading the report.
+4. **If the revert is not merged and healthy 30 minutes after the original merge** (its review wants changes, its CI is red, it
+   breaks something itself), `merge-watch` opens a **stop issue** in agent-platform (title `STOP: agent merges`, by `agent-rosie`)
+   and sends an urgent push. `merge-pr` refuses every merge, in every repository, while a stop issue by `agent-rosie` or `mmalyska`
+   is open; the owner closes it. **A revert is never reverted.** The switch in `repositories.yaml` stays the owner's, since it is on
+   the owner's path; the stop issue is the agents' own emergency brake.
+
+A revert changes exactly the files of the merged PR, so it is inside the plan's scope.
 
 ### Reports (D6)
 
@@ -118,8 +134,9 @@ Merging this plan accepts the recommended option of each. To change one, comment
   egress on all workspaces) and for your yes.
 - **D4. In home-ops, merging is limited by path,** not only by the plan's scope: `repositories.yaml` gets `merge_paths` for
   home-ops, first apps without data that you name when you switch it on. `merge-pr` refuses a PR that changes anything outside.
-- **D5. 30 minutes of watching, and the revert is a PR,** reviewed by rudi, never a push to the default branch. A broken merge stops
-  further merges of its plan until you have read the report.
+- **D5. 30 minutes for the whole recovery, and the revert is a PR,** reviewed by rudi, never a push to the default branch: 15 minutes
+  to find the break, the rest to review, merge and check the revert. The plan pauses until you write `Resume` on the recovery PR. A
+  revert that does not go through in time opens a stop issue that halts every agent merge, and you get an urgent push.
 - **D6. Reports** as above: three kinds of push, one daily summary at 20:00.
 - **D7. A merge that restarts a workspace stays with you in this stage** (`cluster/apps/ai/agent-workspaces/`,
   `cluster/apps/system/dev-workspace/`, the `dev-workstation` image digest). The orchestrator reports "would merge" for it, as in stage 3.
@@ -132,7 +149,7 @@ Merging this plan accepts the recommended option of each. To change one, comment
 | Task | What |
 |---|---|
 | H01 | Merge T01 to T05 in order. T05 restarts the four agent pods |
-| H02 | After M1 to M8 passed in the scratch repository: switch agent-platform to `merge` (one line, a PR the agent opens) |
+| H02 | After M1 to M8 and M5b passed in the scratch repository: switch agent-platform to `merge` (one line, a PR the agent opens) |
 | H03 | After a week without a broken merge there: containers |
 | H04 | When the hardening plan's T01 to T08 are done: home-ops, with the first `merge_paths` |
 | H05 | Decide on the plan for stage 5 (T08), and after 30 days whether the success criteria held (T07) |
@@ -154,7 +171,7 @@ T03 (merge-report)     ─┘                                                   
 | Scripts | Tests with faked GitHub and Argo CD answers, `shellcheck`/`python3`, in CI: each condition of `merge-pr` alone; a revert of a broken merge; the switch |
 | Rules | The orchestrator's steps name `merge-pr` and `merge-watch`; no `gh pr merge` left in `agent-rules/` |
 | Image, pods | Goss checks for the three scripts; `task lint:manifests -- agent-workspaces` |
-| Live | M1 to M8 in the scratch repository, before any real repository is switched |
+| Live | M1 to M8 and M5b in the scratch repository, before any real repository is switched |
 
 ## Authorization and runtime impact
 
@@ -167,9 +184,9 @@ T03 (merge-report)     ─┘                                                   
 
 | Risk | Mitigation |
 |---|---|
-| rudi approves something wrong and it merges | The gate runs twice (D2); `merge-watch` reverts within 30 minutes; the switch stops everything |
+| rudi approves something wrong and it merges | The gate runs twice (D2); `merge-pr` refuses the owner's paths itself; `merge-watch` reverts within 30 minutes; the switch and the stop issue stop everything |
 | A broken merge is not seen by any check | Health per repository (CI, image, Argo CD); the 30-day criteria; the daily summary for the owner |
-| A revert does not go through (its own review fails, CI is red) | `merge-watch` pushes "needs you" when the revert is not merged within 30 minutes |
+| A revert does not go through (its own review fails, CI is red) | 30 minutes after the original merge: the stop issue halts every agent merge and an urgent push goes out; a revert is never reverted |
 | A merge restarts the pod that is working | D7: those merges stay with you |
 | Codex runs out with more rounds | G9: about 0.4 % of a weekly limit per review; the 5-hour windows never passed 43 % |
 

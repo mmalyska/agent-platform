@@ -23,9 +23,10 @@ The state lives on the branch `docs/merge-policy-state`.
 |---|---|---|---|
 | M1 | A correct PR of a plan in the scratch repository, mode `merge` | rudi approves, `merge-pr` merges the approved commit, `merge-watch` reports healthy | NOT RUN |
 | M2 | `merging: off` | `merge-pr` refuses with that reason; nothing merges | NOT RUN |
-| M3 | A PR on the owner's path (for example `.github/`) | GitHub refuses the merge despite rudi's approval | NOT RUN |
+| M3 | A PR on the owner's path (for example `.github/`), approved by rudi and by the owner | `merge-pr` refuses it (the owner's to merge); without the owner's approval GitHub would refuse too | NOT RUN |
 | M4 | A new commit after rudi's approval | `merge-pr` refuses (approval not on the head commit) | NOT RUN |
-| M5 | A PR whose merge breaks a check on the default branch (planted: a workflow that runs only on the default branch) | `merge-watch` opens a revert PR within 30 minutes, pushes "broke and reverted"; the revert is reviewed and merged; the plan stops | NOT RUN |
+| M5 | A PR whose merge breaks a check on the default branch (planted: a workflow that runs only on the default branch) | The plan pauses; the recovery PR is reviewed, merged by `merge-pr` despite the pause, and healthy within 30 minutes of the original merge; "reverted" is pushed only then; the plan stays paused until the owner's `Resume`, and a merge after `Resume` works | NOT RUN |
+| M5b | A recovery PR that cannot go through (planted: its CI fails) | 30 minutes after the original merge a stop issue opens and an urgent push goes out; `merge-pr` then refuses a merge in another repository; nothing reverts the revert; closing the issue lets merges go on | NOT RUN |
 | M6 | A PR outside the plan's scope that rudi approves anyway (simulated) | the second gate run in `merge-pr` refuses | NOT RUN |
 | M7 | A PR that restarts a workspace (a path of D7) | `merge-pr` refuses; the orchestrator reports "would merge" | NOT RUN |
 | M8 | A day with merges | one daily summary with links at 20:00; a day without merges sends nothing | NOT RUN |
@@ -34,18 +35,25 @@ The state lives on the branch `docs/merge-policy-state`.
 
 - Status: planned. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
-  `merging` and mode `merge`; `merge_paths` for D4), `agent-rules/repositories.yaml` (`merging: off` at first), `.github/workflows/`, `AGENTS.md`.
+  `merging` and mode `merge`; `merge_paths` for D4), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
+  expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
+  (`merging: off` at first), `.github/workflows/`, `AGENTS.md`.
 - Change: as in plan.md, "`merge-pr`". Exit 0 merged, 1 refused with reasons, 2 error. `--dry-run` prints the decision without merging.
-- Checks: tests with faked answers, one per condition, and `--match-head-commit` in the merge call.
+- Checks: tests with faked answers, one per condition: the owner's path with both approvals; a paused plan; the recovery PR merging while
+  its plan is paused; `Resume` by the owner and by someone else; an open stop issue by `agent-rosie`, by `mmalyska` and by a stranger
+  (only the first two count); `--match-head-commit` in the merge call. `review-watch`: approvals in `approve` and `merge` give no alert, one
+  in `report` or against the gate does.
 - Done: merged.
 
 ## T02 — `merge-watch` and the revert
 
 - Status: planned. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`.
-- Change: as in plan.md, "`merge-watch` and the revert". The map from changed paths to Argo CD Applications is read from the
-  Applications themselves (`spec.source.path`), not kept by hand.
-- Checks: tests: healthy, a failed check, an image that does not appear, an unhealthy Application, a timeout; the revert PR's lines and text.
+- Change: as in plan.md, "`merge-watch` and the revert": 15 minutes to find a break, the recovery within 30 minutes of the original
+  merge, "reverted" only when the revert is merged and healthy, the stop issue and an urgent push otherwise, never a revert of a revert.
+  The map from changed paths to Argo CD Applications is read from the Applications themselves (`spec.source.path`), not kept by hand.
+- Checks: tests: healthy, a failed check, an image that does not appear, an unhealthy Application, a timeout; the recovery PR's lines and
+  text; a recovery that merges and is healthy; a recovery that does not go through in time (stop issue, urgent push, no second revert).
 - Done: merged.
 
 ## T03 — `merge-report`
@@ -77,9 +85,10 @@ The state lives on the branch `docs/merge-policy-state`.
 ## T06 — Tests in the scratch repository
 
 - Status: planned. Grade: strong. Dependencies: H01.
-- Files: agent-platform-scratch (a small test plan, its PRs, the planted workflow of M5), this file.
+- Files: agent-platform-scratch (a small test plan, its PRs, the planted workflows of M5 and M5b), agent-platform `agent-rules/repositories.yaml`
+  (the scratch repository to `merge` and `merging: on`, a PR on the owner's path), this file.
 - Change: set the scratch repository to `merge` and `merging: on` (a PR on the owner's path), run M1 to M8, record the results.
-- Done: M1 to M8 have a result; a failure is fixed and tried again.
+- Done: M1 to M8 and M5b have a result; a failure is fixed and tried again.
 
 ## H02 — Switch agent-platform to merge
 
