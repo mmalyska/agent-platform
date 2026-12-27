@@ -10,9 +10,16 @@ The agent image installs [agent-ntfy](agent-ntfy) and these hooks system-wide, s
 Both are root-owned and add to the hooks in the home directory. Codex runs hooks from `/etc/codex` without asking for
 trust. Without `NTFY_URL` and `NTFY_TOKEN` in the environment, `agent-ntfy` does nothing.
 
-`AGENT_NTFY_FINISHED=off` turns off the push for a finished turn and keeps the one for a permission prompt. The triggers of
+`AGENT_NTFY_FINISHED` has three values. `off` turns off the push for a finished turn and keeps the one for a permission prompt. The triggers of
 Paseo Hub set it (`run.env`) for the reviews they start: each review is a finished turn, and what needs the owner comes from
 [review-watch](review-watch.md). It is not set for the pod, so a chat that a person starts there still says when it ends or asks something.
+
+`AGENT_NTFY_FINISHED=marked` is for a pod where agents carry out plans: there every finished turn of every agent, sub-agents and
+heartbeat turns included, would push. With `marked` a finished turn pushes only when its last message starts with one of the
+markers of [orchestrator.md](../agent-rules/orchestrator.md) ("Messages to the owner"): `QUESTION:`, `DECISION:` or `DONE:`.
+Blank lines and Markdown emphasis before the marker are allowed (`**DECISION:** would merge #5`); the marker is upper case and
+ends with a colon. Notifications and permission prompts push as before. Any other value, or none, means `on`: every finished turn
+pushes.
 
 Paseo runs hidden turns to name a new workspace and to write commit and PR texts. `agent-ntfy` recognises their JSON reply
 and sends no push for them. After raising Paseo, check that the fields are still the same.
