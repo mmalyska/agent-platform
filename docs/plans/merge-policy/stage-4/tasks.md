@@ -49,17 +49,13 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T02 — `merge-watch` and the revert
 
-- Status: review (2026-12-27): PR #67 from `feat/merge-policy-t02`, opened 20:17 UTC; checks passed; review 1 (20:18 UTC): would request changes (6 findings), passed to the sub-agent with one more: read the baseline record of `merge-pr` (T01) as it is written. Found on the way: a Codespaces prebuild run on home-ops `main` stays `in_progress` for hours; before H04 home-ops needs a `watch: ignore` entry for it, or a rule for such runs. Grade: strong. Dependencies: none.
+- Status: review (2026-12-27): PR #67 from `feat/merge-policy-t02`, opened 20:17 UTC; review 1 (20:18 UTC): would request changes (6 findings), fixed in 754d676; review 2 (20:29 UTC): 2 findings remain, passed to the sub-agent for the last round; the owner's context rules for T02 moved from this file to `../handoff.md` (rudi: only status lines change here). Done in 754d676 as well: read the baseline record of `merge-pr` (T01) as it is written. Found on the way: a Codespaces prebuild run on home-ops `main` stays `in_progress` for hours; before H04 home-ops needs a `watch: ignore` entry for it, or a rule for such runs. Grade: strong. Dependencies: none.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`.
 - Change: as in plan.md, "`merge-watch` and the revert": 15 minutes to find a break, the recovery within 30 minutes of the original
   merge, "reverted" only when the revert is merged and healthy, the stop issue and an urgent push otherwise, never a revert of a revert.
   The two checks of plan.md are the same for every repository: workflow runs and checks on the default branch for the merge commit, and
   the Argo CD Applications found by `spec.source.repoURL` and `spec.source.path`. No repository name in the script; an optional `watch:`
   key in `repositories.yaml` for exceptions.
-  **Context rules** (owner, 2026-12-27): the script reads Applications first as a narrow projection (name, `repoURL`, `path`: about 6 KB
-  for 79 apps, where the full JSON is 1.7 MB), matches the changed files in code, and fetches full status only for the matching ones. It
-  prints a short verdict, one line per affected app, capped; `--json` gives detail on request. The orchestrator acts on the exit code and
-  the verdict and never puts raw cluster JSON into the chat.
 - Checks: tests: healthy, a failed workflow on the default branch (for example an image build), no workflow on the default branch (empty for
   the whole 3 minutes), an empty first look followed by a run that fails; for Argo CD: a sync of the merge commit that `Succeeded`, the merge
   commit reconciled without a new operation because the manifests did not change (passes), a revision Argo CD has not observed yet (waits), one that failed, one that never came within 15 minutes, an app `OutOfSync` only
