@@ -71,7 +71,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T03 — `merge-report`
 
-- Status: review (2026-12-27): PR #68 from `feat/merge-policy-t03`, opened 20:23 UTC; checks running, review 1 pending. The schedule is Paseo's (a daemon, no file): the owner's steps are in `merge-report.md`. Grade: standard. Dependencies: none.
+- Status: review (2026-12-27): PR #68 from `feat/merge-policy-t03`, opened 20:23 UTC; checks passed; review 1 (20:24 UTC): would request changes (3 findings, 2 remarks), passed to the sub-agent. The schedule is Paseo's (a daemon, no file): the owner's steps are in `merge-report.md`. Grade: standard. Dependencies: none.
 - Files: agent-platform `scripts/merge-report`, `scripts/merge-report.md`, a test, `.paseo/` (the schedule, if Paseo keeps it in a file;
   otherwise the steps for the owner in `merge-report.md`).
 - Checks: tests: a day with merges, a day without.
