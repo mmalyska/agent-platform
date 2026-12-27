@@ -34,7 +34,7 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Agent | Stage 4 T01 to T03 (`merge-pr`, `merge-watch`, `merge-report`), then T04, T05 | Approved with #65 (2026-12-27). home-ops merging waits for the hardening plan's T01 to T08, which waits for the owner's go |
+| Agent | Stage 4: T01 merged (#66); T03 would merge (#68); T02 one last fix round (#67, the owner merges); then T04, T05 | Approved with #65 (2026-12-27). home-ops merging waits for the hardening plan's T01 to T08, which waits for the owner's go |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -42,6 +42,17 @@ the rudi pod 20 seconds later. A restart before the review starts only delays it
 PRs of the approved plan are opened without asking. Every merge is the owner's. Solo, in dev-workspace (D6).
 
 ## What to know before starting
+
+**Stage 4 T04 and T05, less push noise** (owner, 2026-12-27, after 22 pushes from the trial pod in one run: `agent-ntfy` pushes every
+finished turn of every agent, sub-agents and heartbeat turns included):
+- T04: `scripts/agent-ntfy` gets the value `marked` for `AGENT_NTFY_FINISHED`: a `Stop` event pushes only when the last assistant message
+  starts with `QUESTION:`, `DECISION:` or `DONE:`; notifications and permission requests stay as they are. Tests in `scripts/test-agent-ntfy.sh`,
+  documented in `scripts/hooks.md`. `agent-rules/orchestrator.md` makes the three markers a rule: the last message of a turn that stops for
+  the owner starts with one of them.
+- T05: `AGENT_NTFY_FINISHED: marked` for the trial pod in home-ops `cluster/apps/ai/agent-workspaces/values.yaml`, with the new digest;
+  dev-workspace keeps `on`.
+- These files go beyond T04's list in tasks.md (inside the plan's scope): each PR names the owner's decision and asks for the owner's
+  confirming comment.
 
 **Accounts and access**
 
@@ -124,6 +135,14 @@ PRs of the approved plan are opened without asking. Every merge is the owner's. 
 | How a daemon connects, retries and gives up | `getpaseo/paseo`, `packages/server/src/server/hub/relationship-controller.ts` and `relationship-remote.ts` |
 | Why Hub refuses a daemon | `getpaseo/hub`, `src/daemons/registry.ts` |
 | Sub-agents, worktrees, heartbeats | `getpaseo/paseo`, `public-docs/orchestration*.md`, `mcp.md` |
+
+## Observed, to weigh in the stage 4 results
+
+- **The limit of three review rounds hits changes that need more grooming** (owner, 2026-12-27, second time): #65 (the stage 4 plan, four
+  rounds, each finding real) and #67 (T02 `merge-watch`, stopped after three rounds with three real gaps in error handling). The owner chose a
+  fix round without a fourth review on #67. Possible answers for later: settle the hard design points in the plan before the task (as the
+  owner's rule "scripts know no repository" did), a higher limit for strong-grade tasks, or a different stop than a fixed number.
+  Hub still starts rudi on every push, so a "review 4 of 3" arrives anyway and only informs.
 
 ## Later, already decided
 
