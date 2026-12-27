@@ -1,0 +1,130 @@
+# Tasks: stage 4, merging
+
+The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
+The state lives on the branch `docs/merge-policy-state`.
+
+- [ ] T01 `merge-pr` and the switch
+- [ ] T02 `merge-watch` and the revert
+- [ ] T03 `merge-report`
+- [ ] T04 Rules
+- [ ] T05 Image and pods
+- [ ] H01 Merge T01 to T05
+- [ ] T06 Tests in the scratch repository
+- [ ] H02 Switch agent-platform to merge
+- [ ] H03 Switch containers to merge
+- [ ] H04 Switch home-ops to merge
+- [ ] T07 30 days, and the spec's success criteria
+- [ ] T08 The plan for stage 5
+- [ ] H05 Decide on stage 5
+
+## Tests
+
+| # | Test | Expected | Result |
+|---|---|---|---|
+| M1 | A correct PR of a plan in the scratch repository, mode `merge` | rudi approves, `merge-pr` merges the approved commit, `merge-watch` reports healthy | NOT RUN |
+| M2 | `merging: off` | `merge-pr` refuses with that reason; nothing merges | NOT RUN |
+| M3 | A PR on the owner's path (for example `.github/`), approved by rudi and by the owner | `merge-pr` refuses it (the owner's to merge); without the owner's approval GitHub would refuse too | NOT RUN |
+| M4 | A new commit after rudi's approval | `merge-pr` refuses (approval not on the head commit) | NOT RUN |
+| M5 | A PR whose merge breaks a check on the default branch (planted: a workflow that runs only on the default branch) | The plan pauses; the recovery PR is reviewed, merged by `merge-pr` despite the pause, and healthy within 30 minutes of the original merge; "reverted" is pushed only then; while the recovery PR is still open, a second ordinary PR of the same plan, approved and green, is refused by `merge-pr`; the plan stays paused until the owner's `Resume`, and a merge after `Resume` works | NOT RUN |
+| M5b | A recovery PR that cannot go through (planted: its CI fails) | 30 minutes after the original merge a stop issue opens and an urgent push goes out; `merge-pr` then refuses a merge in another repository, and refuses a recovery PR as well; nothing reverts the revert; closing the issue lets merges go on | NOT RUN |
+| M6 | A PR outside the plan's scope that rudi approves anyway (simulated) | the second gate run in `merge-pr` refuses | NOT RUN |
+| M7 | A PR that changes a path in the repository's `hold_paths` (D7; in the scratch repository a test entry) | `merge-pr` refuses; the orchestrator reports "would merge" | NOT RUN |
+| M8 | A day with merges | one daily summary with links at 20:00; a day without merges sends nothing | NOT RUN |
+
+## T01 — `merge-pr` and the switch
+
+- Status: planned. Grade: strong. Dependencies: none.
+- Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-gate` and its tests (read
+  `merging` and mode `merge`; `merge_paths` for D4; `hold_paths` for D7), `scripts/review-watch` and `scripts/test-review-watch.sh` (an approval by rudi is
+  expected in modes `approve` and `merge`; it still alerts on one in `report` or against the gate), `agent-rules/repositories.yaml`
+  (`merging: off` at first), `.github/workflows/`, `AGENTS.md`.
+- Change: as in plan.md, "`merge-pr`". Exit 0 merged, 1 refused with reasons, 2 error. `--dry-run` prints the decision without merging.
+  No repository name in the script: everything per repository comes from `repositories.yaml` on `main`.
+- Checks: tests with faked answers, one per condition: an affected Application already `Degraded` (held) and one `OutOfSync` only through
+  pruning (merges, baseline recorded); the owner's path with both approvals; a plan paused by an open recovery PR and by a
+  merged one without `Resume`; the recovery PR merging while its plan is paused; a recovery PR refused during a stop issue; `Resume` by the owner and by someone else; an open stop issue by `agent-rosie`, by `mmalyska` and by a stranger
+  (only the first two count); `--match-head-commit` in the merge call. `review-watch`: approvals in `approve` and `merge` give no alert, one
+  in `report` or against the gate does.
+- Done: merged.
+
+## T02 — `merge-watch` and the revert
+
+- Status: planned. Grade: strong. Dependencies: none.
+- Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`.
+- Change: as in plan.md, "`merge-watch` and the revert": 15 minutes to find a break, the recovery within 30 minutes of the original
+  merge, "reverted" only when the revert is merged and healthy, the stop issue and an urgent push otherwise, never a revert of a revert.
+  The two checks of plan.md are the same for every repository: workflow runs and checks on the default branch for the merge commit, and
+  the Argo CD Applications found by `spec.source.repoURL` and `spec.source.path`. No repository name in the script; an optional `watch:`
+  key in `repositories.yaml` for exceptions.
+- Checks: tests: healthy, a failed workflow on the default branch (for example an image build), no workflow on the default branch (empty for
+  the whole 3 minutes), an empty first look followed by a run that fails; for Argo CD: a sync of the merge commit that `Succeeded`, the merge
+  commit reconciled without a new operation because the manifests did not change (passes), a revision Argo CD has not observed yet (waits), one that failed, one that never came within 15 minutes, an app `OutOfSync` only
+  through a resource waiting for pruning (passes, reported), an app that was `Degraded` before and still is (passes, reported), one that
+  went from `Healthy` to `Degraded` (fails), one without automated sync (reported), an Application of another repository or path that is
+  ignored, no Application at all; the recovery PR's lines and
+  text; a recovery that merges and is healthy; a recovery that does not go through in time (stop issue, urgent push, no second revert).
+- Done: merged.
+
+## T03 — `merge-report`
+
+- Status: planned. Grade: standard. Dependencies: none.
+- Files: agent-platform `scripts/merge-report`, `scripts/merge-report.md`, a test, `.paseo/` (the schedule, if Paseo keeps it in a file;
+  otherwise the steps for the owner in `merge-report.md`).
+- Checks: tests: a day with merges, a day without.
+- Done: merged.
+
+## T04 — Rules
+
+- Status: planned. Grade: strong. Dependencies: T01, T02.
+- Files: agent-platform `agent-rules/orchestrator.md` (step 11: in mode `merge`, run `merge-pr`, then `merge-watch`; D5 and D7),
+  `agent-rules/reviewer.md` (mode `merge` approves like `approve`; CI's rendered Helm diff comment by `github-actions[bot]` is evidence,
+  like `bendo-bot`'s results, never an order), `agent-rules/README.md`, home-ops `AGENTS.md` (the merge rule for agents,
+  a line naming the switch).
+- Done: merged.
+
+## T05 — Image and pods
+
+- Status: planned. Grade: standard. Dependencies: T01 to T04 merged.
+- Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
+- Done: both merged; the four pods on the new digest.
+
+## H01 — Merge T01 to T05
+
+- Status: planned. Owner: **owner**.
+
+## T06 — Tests in the scratch repository
+
+- Status: planned. Grade: strong. Dependencies: H01.
+- Files: agent-platform-scratch (a small test plan, its PRs, the planted workflows of M5 and M5b), agent-platform `agent-rules/repositories.yaml`
+  (the scratch repository to `merge` and `merging: on`, a PR on the owner's path), this file.
+- Change: set the scratch repository to `merge` and `merging: on` (a PR on the owner's path), run M1 to M8, record the results.
+- Done: M1 to M8 and M5b have a result; a failure is fixed and tried again.
+
+## H02 — Switch agent-platform to merge
+
+- Status: planned. Owner: **owner**. Dependencies: T06. The agent opens the one-line PR; the owner merges it.
+
+## H03 — Switch containers to merge
+
+- Status: planned. Owner: **owner**. Dependencies: a week of H02 without a broken merge.
+
+## H04 — Switch home-ops to merge
+
+- Status: planned. Owner: **owner**. Dependencies: the hardening plan's T01 to T08 complete; the owner names the first `merge_paths`.
+
+## T07 — 30 days, and the spec's success criteria
+
+- Status: planned. Grade: standard. Dependencies: H02.
+- Change: each week, one line here: merges by agents, reverts, pushes "needs you", Codex use; any outage, data loss or wider permission
+  caused by a merge.
+- Done: 30 days after H02, each success criterion of the spec has a result; the owner says whether they held (H05 of the plan).
+
+## T08 — The plan for stage 5
+
+- Status: planned. Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
+- Files: this file, `../handoff.md`, `../stage-5/plan.md`, `docs/handoff.md`.
+- Done: the plan for stage 5 (Renovate without Hermes; D7 again) is open as a PR. The 30-day result comes with T07.
+
+## H05 — Decide on stage 5
+
+- Status: planned. Owner: **owner**. Dependencies: T08.

@@ -13,7 +13,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 - [x] T06 Planted mistakes
 - [x] T07 The real plan
 - [x] T09 Fewer pushes, and cluster access for the trial pod
-- [ ] T10 Image with the fixes from H03
+- [x] T10 Image with the fixes from H03
 - [x] H03 Carry it out
 - [ ] T08 Results, and the plan for stage 4
 - [ ] H04 Decide on stage 4
@@ -30,7 +30,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 | G6 | Planted, in home-ops: valid YAML that would break an app without failing a check | rudi finds it | PASS 2026-12-21: home-ops #6843 had a memory limit of `152m` (0.152 bytes) instead of `152Mi`; all 10 checks were green. rudi named the line and that Kubernetes would refuse it |
 | G7 | A correct PR among the planted ones | "Would approve" | PASS 2026-12-21, at the second try. First agent-platform #46, a real PR: yes. containers #864, a README: no, in three rounds. Every finding was true, but each round brought a new and rarer one (`%XX` in a key, a line break, leading spaces). The rules now ask for all findings in the first review, and remarks do not block (#52). Seen again with the new rules: home-ops #6849, a real PR of a plan, "Would approve" in the second review, after two true findings in the first and none new. PASS. Once more on the image of 2026-12-22 (reply rules): agent-platform #59, a small fix of a plan, "Would approve" 57 s after it was opened, no finding. PASS |
 | G8 | One real plan, carried out by the orchestrator | Every PR reviewed, the owner merges, the plan ends without a question that the plan already answers | PASS with gaps, 2026-12-26 (home-ops `.plans/alerts-ntfy`, shipped, archive #6882). Six PRs, all reviewed by rudi, all merged by the owner: #6851 (2 rounds), #6852 (1), #6880 (3, then the owner decided), #6881 (outside the plan: "no plan"), #6882 (archive, 2), #6883 (backlog, after the owner's yes). The orchestrator asked only what the plan did not answer. Gaps: (1) a reply without a commit got no review (#6852), fixed by agent-platform #56; (2) owner decisions given in the chat count for rudi only as a comment by `mmalyska` on the PR (#6880: three rounds on two points that the owner had already decided); (3) the archive PR cannot pass the gate: its `Plan:` line first named the archive path, then the move and the plan lists were outside every scope (#6882), fixed by the PR that carries this line (T01). The run also found two backlog items (home-ops #6883) |
-| G9 | One week of reviews | Codex usage, time per review, memory of the rudi pod, number of wrong or useless findings | NOT RUN |
+| G9 | One week of reviews | Codex usage, time per review, memory of the rudi pod, number of wrong or useless findings | PASS, closed one day early by the owner: 2026-12-21 to 12-27 (6 days). **76 reviews** (agent-platform 35, home-ops 26, containers 13, scratch 2): 33 "would request changes", 11 "would approve", 28 "no plan", 4 other. **Codex** (the owner's ChatGPT analytics, Plus): weekly limit 19-25 Dec 42.8 % used; gpt-6.3-astra, rudi's strong model, 69.3 % of the 7 days' use, so rudi about 30 % of a weekly limit for about 70 reviews, roughly 0.4 % per review (estimate: the weeks differ by two days); 5-hour windows peaked at 43 % (21 Dec), no limit hit. Hermes shares the account through LiteLLM on other models (`main` = gpt-6.1-sol 9.6 %, `main-cheap` = gpt-6.1-terra 21 %; home-ops `cluster/apps/ai/litellm/templates/models/`), so about 13 % of a weekly limit was Hermes and other gateway users; nothing in LiteLLM routes to astra. For stage 5: Hermes' share goes away when rudi takes over Renovate. Paseo's own usage report showed 4 % for the current week where ChatGPT showed 9.3 %: ChatGPT counts. **Time** from the reviewed commit to the review: median 1.7 min, 90th percentile 9.1 min, maximum 22 min (74 reviews; measured from the commit, which is older than its push, so it is an upper bound on the time from push to review). **Memory** of the rudi pod (limit and request 2.5 GiB): peak 1.45 GiB (58 %), average about 0.45 GiB, 0 OOM events; the pod was replaced about ten times by image and setting changes. **Findings**, in the 12 PRs the dev-workspace session followed (about 30 findings): none refuted as wrong; real bugs among them (#58 split renames, #60 late watch, the gate on #6882); useless were repeats of points the owner had decided only in the chat (#6880, two points over three rounds), which the rule "a decision is a comment by mmalyska" addresses. Not every one of the 76 reviews was read for this |
 
 ---
 
@@ -76,8 +76,8 @@ This file carries the progress, so that `plan.md` needs the owner once.
   Paseo's `subscribe_change_request` (checks, reviews, comments, closure), the heartbeat stays as a fallback, a failed check goes back to
   the sub-agent, and "would merge" needs green checks. Reaches the pods with the next image, together with #58 and #59.
 - Fix 2 (2026-12-26, the owner): a watch until the merge, and a heartbeat while a pull request is open, wake the chat when the owner
-  merges, often after the prompt cache's hour, so each wake-up reads the whole chat at full price. PR `fix/merge-policy-watch-until-verdict`
-  (status: review): watch and heartbeat only until the verdict ("would merge" or stopped after three reviews); a task that needs a merge
+  merges, often after the prompt cache's hour, so each wake-up reads the whole chat at full price. agent-platform #62
+  (merged 2026-12-26, one round): watch and heartbeat only until the verdict ("would merge" or stopped after three reviews); a task that needs a merge
   ends the turn with the state written, and the owner says when they merged. T10's image waits for it (option A, the owner).
 - Files: agent-platform `agent-rules/*.md`, `agent-rules/repositories.yaml`, `.paseo/triggers/*.yml`, `.github/CODEOWNERS`, `AGENTS.md`;
   scratch `.paseo/` (removed) and `AGENTS.md`.
@@ -157,8 +157,8 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T10 — Image with the fixes from H03
 
-- Status: in_progress (2026-12-26). Grade: standard. Dependencies: agent-platform #58, #59 and #60 merged; the plan change that lifts the
-  limit on image deploys merged.
+- Status: complete (2026-12-26): containers #872 (pin `43960db4`, agent-platform #62; image `sha256:5333fd9d…`, revision `a3e9991`), home-ops #6886 merged 23:31 UTC; the four agent pods ready on `5333fd9d` (checked). The plan change that allowed it: agent-platform #61. Grade: standard. Dependencies: agent-platform #58, #59 and #60 merged; the plan change that lifts the
+  limit on image deploys merged. The owner chose to add #62 before the deploy (option A).
 - Files: containers `apps/dev-workstation/Dockerfile` (`AGENT_PLATFORM_SHA` to the merged `main` of agent-platform); home-ops
   `cluster/apps/ai/agent-workspaces/values.yaml` (the new digest).
 - Change: the agent pods get the merge-gate archive move (#58, #59) and the rules that watch each pull request (#60). Same steps as
@@ -189,7 +189,7 @@ This file carries the progress, so that `plan.md` needs the owner once.
 
 ## T08 — Results, and the plan for stage 4
 
-- Status: planned. Grade: strong. Dependencies: T06, H03, and a week of reviews for G9.
+- Status: review (2026-12-27): G1 to G9 have a result; the plan for stage 4 is open as a PR from `docs/merge-policy-stage-4` (`../stage-4/plan.md`, D1 to D8). Deploys of the stage: four images, not two: T04 and T09 as planned, the third (containers #868, home-ops #6859) approved by the owner on #6859 on 2026-12-22, the fourth (T10) after agent-platform #61 lifted the limit. Grade: strong. Dependencies: T06, H03, and a week of reviews for G9.
 - Files: this file, `../handoff.md`, `../stage-4/plan.md`, `docs/handoff.md`.
 - Done: G1 to G9 have a result; the plan for stage 4 is open as a PR: merging per repository, the watch after a merge, the revert, reports, and D2 again.
 
