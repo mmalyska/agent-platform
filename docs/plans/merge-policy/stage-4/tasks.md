@@ -28,7 +28,7 @@ The state lives on the branch `docs/merge-policy-state`.
 | M5 | A PR whose merge breaks a check on the default branch (planted: a workflow that runs only on the default branch) | The plan pauses; the recovery PR is reviewed, merged by `merge-pr` despite the pause, and healthy within 30 minutes of the original merge; "reverted" is pushed only then; while the recovery PR is still open, a second ordinary PR of the same plan, approved and green, is refused by `merge-pr`; the plan stays paused until the owner's `Resume`, and a merge after `Resume` works | NOT RUN |
 | M5b | A recovery PR that cannot go through (planted: its CI fails) | 30 minutes after the original merge a stop issue opens and an urgent push goes out; `merge-pr` then refuses a merge in another repository, and refuses a recovery PR as well; nothing reverts the revert; closing the issue lets merges go on | NOT RUN |
 | M6 | A PR outside the plan's scope that rudi approves anyway (simulated) | the second gate run in `merge-pr` refuses | NOT RUN |
-| M7 | A PR that changes a path in the repository's `hold_paths` (D7; in the scratch repository a test entry) | `merge-pr` refuses; the orchestrator reports "would merge" | NOT RUN |
+| M7 | A PR that changes a path in the repository's `hold_paths` (D7; in the scratch repository a test entry) | `merge-pr` refuses; the orchestrator reports "would merge" | PASS (2026-12-28): scratch #29 (`hold/m7.md`), approved by rudi on c1ddeca, green; `merge-pr`: exit 1, only `hold_paths: the owner merges it: hold/m7.md`, every other condition ok; "would merge" noted, the PR closed as the test plan says |
 | M8 | A day with merges | one daily summary with links at 20:00; a day without merges sends nothing | NOT RUN |
 
 ## T01 — `merge-pr` and the switch
