@@ -139,6 +139,9 @@ finished turn of every agent, sub-agents and heartbeat turns included):
     (containers) made a dry run in the scratch repository end with exit 2. Retry a read once, or limit the check to the plan's repositories.
   - `scripts/merge-watch` (T06 run): its verdict prints the intermediate `merge-pr` refusals with their first line cut off
     ("merge-pr refused:  mode merge", "t 3caf6ba)").
+  - `scripts/merge-report.md` (T06 run, M8): its suggested schedule prompt "Run `merge-report` and end. Change nothing." made a Haiku
+    agent run `--dry-run` (it took the push for a change). Suggest the prompt of schedule df02201f instead: the plain command with
+    `echo "exit=$?"`, the push wanted, no file or repository touched.
 - **TODO, process gaps of the orchestrator** (seen in stage 4 T01 to T05, 2026-12-27; for `agent-rules/orchestrator.md`):
   - A merge of the state branch pushed on its own to an open PR costs one of rudi's three rounds (#66 lost round 2 to it). Rule: merge
     the state branch into the task's branch before the sub-agent starts, or as a local commit that goes out with the next fix push.
