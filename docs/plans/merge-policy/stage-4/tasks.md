@@ -88,7 +88,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Image and pods
 
-- Status: review (2026-12-27): containers #874 (agent-platform at 9570114, the three new scripts, Goss) opened; build and Goss on amd64 and arm64 passed, rudi (review 1): would approve: **would merge containers #874**; the containers PR first, the home-ops digest PR (with `AGENT_NTFY_FINISHED: marked` for the trial pod, see `../handoff.md`) once the image is published. Its merge restarts the trial pod and the orchestrator's chat. Grade: standard. Dependencies: T01 to T04 merged.
+- Status: review (2026-12-27): containers #874 (agent-platform at 9570114, the three new scripts, Goss) opened; build and Goss on amd64 and arm64 passed, rudi (review 1): would approve: containers #874 merged by the owner 2026-12-28 07:05 UTC, image build running; the containers PR first, the home-ops digest PR (with `AGENT_NTFY_FINISHED: marked` for the trial pod, see `../handoff.md`) once the image is published. Its merge restarts the trial pod and the orchestrator's chat. Grade: standard. Dependencies: T01 to T04 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Done: both merged; the four pods on the new digest.
 
