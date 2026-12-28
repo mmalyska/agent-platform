@@ -34,8 +34,8 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Stage 4 T06 setup: write the decision on the refusal probes as a comment on scratch #25 (decided in the chat 2026-12-28: the T06 sub-agent, `--dry-run`), then merge scratch #25 first and agent-platform #70 second; the Paseo schedule for `merge-report` (steps in `scripts/merge-report.md`), needed for M8 | The go for T06 was given 2026-12-28. Until #70 merges, merging is off everywhere; after it, the scratch repository is in mode `merge` with `merging: on` |
-| Agent | Stage 4 T06: after both setup PRs, the run of M1 to M8 and M5b (merges only by the orchestrator through `merge-pr`) | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
+| Owner | Stage 4 T06 run: the steps in the scratch test plan's checklist (`docs/plans/merge-tests/plan.md`): `Resume` in M5, closing the stop issue in M5b, "go on" after each; the Paseo schedule for `merge-report` before M8 | Setup merged 2026-12-28 (scratch #25, agent-platform #70): the scratch repository is in mode `merge`, `merging: on`; the owner's decision on the dry-run probes: scratch #25's comment |
+| Agent | Stage 4 T06: the run of M1 to M8 and M5b (merges only by the orchestrator through `merge-pr`; dry-run probes by the T06 sub-agent) | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -134,6 +134,12 @@ finished turn of every agent, sub-agents and heartbeat turns included):
   - `agent-rules/orchestrator.md` step 11 (#69): quote the verdict's `- recovery` line only when it is there; when the deadline had
     passed, `merge-watch` prints none, so say that no recovery PR was opened.
   - `.github/workflows/scripts-check.yaml`: its `shellcheck` line names scripts one by one and misses `scripts/merge-report` (the tests run).
+  - `scripts/merge-pr` (T06 run, 2026-12-28): the owner's `` `Resume` `` in backticks (Markdown code) does not count; `resumed()` strips
+    spaces and a trailing `.` or `!` only. Accept the word in backticks too, or say in the rules to write it plain.
+  - `scripts/merge-pr` (T06 run): the pause check lists the closed PRs of every repository in `repositories.yaml`; one reset GitHub read
+    (containers) made a dry run in the scratch repository end with exit 2. Retry a read once, or limit the check to the plan's repositories.
+  - `scripts/merge-watch` (T06 run): its verdict prints the intermediate `merge-pr` refusals with their first line cut off
+    ("merge-pr refused:  mode merge", "t 3caf6ba)").
 - **TODO, process gaps of the orchestrator** (seen in stage 4 T01 to T05, 2026-12-27; for `agent-rules/orchestrator.md`):
   - A merge of the state branch pushed on its own to an open PR costs one of rudi's three rounds (#66 lost round 2 to it). Rule: merge
     the state branch into the task's branch before the sub-agent starts, or as a local commit that goes out with the next fix push.
