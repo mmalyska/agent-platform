@@ -34,7 +34,6 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Stage 4 T06, M8: create the Paseo schedule of `merge-report` in the trial pod (`scripts/merge-report.md`) | M1 to M7 and M5b PASS on 2026-12-28; `merging: off` again (#72, test M2). M8 reads the push at 20:00 Europe/Warsaw of the run day and checks the next day sends nothing; without the schedule by 20:00, M8 moves to a later day with merges, which needs the switch on |
 | Agent | Stage 4 T06: read M8 (the push at 20:00 Warsaw, nothing the next day, `merge-report --dry-run --date`), then T06 complete; then T07, T08, H02 | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
