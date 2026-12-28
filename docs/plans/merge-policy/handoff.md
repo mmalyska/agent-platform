@@ -34,7 +34,7 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Stage 4 T06 setup: decide who runs the `merge-pr` refusal probes (asked 2026-12-28), then merge scratch #25 first and agent-platform #70 second; the Paseo schedule for `merge-report` (steps in `scripts/merge-report.md`), needed for M8 | The go for T06 was given 2026-12-28. Until #70 merges, merging is off everywhere; after it, the scratch repository is in mode `merge` with `merging: on` |
+| Owner | Stage 4 T06 setup: write the decision on the refusal probes as a comment on scratch #25 (decided in the chat 2026-12-28: the T06 sub-agent, `--dry-run`), then merge scratch #25 first and agent-platform #70 second; the Paseo schedule for `merge-report` (steps in `scripts/merge-report.md`), needed for M8 | The go for T06 was given 2026-12-28. Until #70 merges, merging is off everywhere; after it, the scratch repository is in mode `merge` with `merging: on` |
 | Agent | Stage 4 T06: after both setup PRs, the run of M1 to M8 and M5b (merges only by the orchestrator through `merge-pr`) | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
