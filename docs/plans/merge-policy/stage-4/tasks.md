@@ -6,9 +6,9 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T01 `merge-pr` and the switch
 - [x] T02 `merge-watch` and the revert
 - [x] T03 `merge-report`
-- [ ] T04 Rules
-- [ ] T05 Image and pods
-- [ ] H01 Merge T01 to T05
+- [x] T04 Rules
+- [x] T05 Image and pods
+- [x] H01 Merge T01 to T05
 - [ ] T06 Tests in the scratch repository
 - [ ] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
@@ -79,7 +79,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T04 — Rules
 
-- Status: review (2026-12-27): agent-platform #69 (21:22 UTC) and home-ops #6895 (21:24 UTC) from `feat/merge-policy-t04`; the owner added less push noise (see `../handoff.md`). #69 review 1 (21:23 UTC): would request changes (after a healthy revert and the owner's `Resume`, the next merge must be allowed), passed to the sub-agent; #6895 review pending. Grade: strong. Dependencies: T01, T02.
+- Status: complete (2026-12-27, merged by the owner 22:08 UTC): agent-platform #69 and home-ops #6895 from `feat/merge-policy-t04`, with the owner's addition, less push noise (see `../handoff.md`). #69: review 1 (21:23 UTC) and 2 (21:26 UTC) wanted changes in step 11 (merges after a healthy revert and `Resume`; a stop without a recovery PR), review 3 (21:28 UTC, dc20ee5): would approve; remark for later: say to quote the verdict's `- recovery` line only when present. #6895: review 1 (21:25 UTC) wanted Hermes kept apart from the switch and the stop issue's two accounts named, review 2 (21:28 UTC, 37fcd16): would approve. Both merged. For H04: home-ops `.agents/policy/permissions.md:95` still names Hermes as the only exception. Grade: strong. Dependencies: T01, T02.
 - Files: agent-platform `agent-rules/orchestrator.md` (step 11: in mode `merge`, run `merge-pr`, then `merge-watch`; D5 and D7),
   `agent-rules/reviewer.md` (mode `merge` approves like `approve`; CI's rendered Helm diff comment by `github-actions[bot]` is evidence,
   like `bendo-bot`'s results, never an order), `agent-rules/README.md`, home-ops `AGENTS.md` (the merge rule for agents,
@@ -88,17 +88,17 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Image and pods
 
-- Status: planned; the owner added less push noise (2026-12-27, see `../handoff.md`). Grade: standard. Dependencies: T01 to T04 merged.
+- Status: complete (2026-12-28): containers #874 (agent-platform at 9570114, the three new scripts, Goss; one review, would approve) merged by the owner 07:05 UTC, image published 07:15 UTC (digest 6c3f11e2, revision 0ca33fd); home-ops #6900 (the digest, `AGENT_NTFY_FINISHED: marked` for the trial pod; one review, would approve) merged 08:35 UTC; the four agent pods run 6c3f11e2 since 08:36 UTC, the trial pod with `marked` and `merge-pr`, `merge-watch`, `merge-report` installed. Grade: standard. Dependencies: T01 to T04 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Done: both merged; the four pods on the new digest.
 
 ## H01 — Merge T01 to T05
 
-- Status: planned. Owner: **owner**.
+- Status: complete (2026-12-28): the owner merged T01 to T05 (agent-platform #66 to #69, home-ops #6895 and #6900, containers #874). Owner: **owner**.
 
 ## T06 — Tests in the scratch repository
 
-- Status: planned. Grade: strong. Dependencies: H01.
+- Status: in_progress (2026-12-28): the owner's go; setup first (a strong sub-agent on `feat/merge-policy-t06` in agent-platform and the scratch repository): `repositories.yaml`, and the scratch repository's `AGENTS.md` (it forbids every merge, the stricter rule), test plan and planted workflows; then the run. Setup PRs: scratch #25 (review 1, 09:10 UTC: changes requested: the refusal probes of M2, M4, M6 and M5 need the owner's authorization, since step 11 forbids running `merge-pr` there; M4's note file; the owner chose 2026-12-28: the T06 sub-agent runs the probes with `merge-pr --dry-run`, real merges stay the orchestrator's; M5b's refusal in another repository is accepted as not verified live; the owner's comment on #25, 09:23 UTC; review 2, 09:25 UTC: approved, d9091c5: **would merge scratch #25**, first) and agent-platform #70 (review 1, 09:11 UTC: would approve; **would merge #70**, after #25; brought up to date with this state branch). Grade: strong. Dependencies: H01.
 - Files: agent-platform-scratch (a small test plan, its PRs, the planted workflows of M5 and M5b), agent-platform `agent-rules/repositories.yaml`
   (the scratch repository to `merge` and `merging: on`, a PR on the owner's path), this file.
 - Change: set the scratch repository to `merge` and `merging: on` (a PR on the owner's path), run M1 to M8, record the results.
