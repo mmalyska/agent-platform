@@ -34,7 +34,8 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Agent | Stage 4: T01 merged (#66); T03 would merge (#68); T02 one last fix round (#67, the owner merges); then T04, T05 | Approved with #65 (2026-12-27). home-ops merging waits for the hardening plan's T01 to T08, which waits for the owner's go |
+| Owner | Stage 4 T05: merge home-ops #6900 (new digest, `AGENT_NTFY_FINISHED: marked` for the trial pod); confirm the marked pushes in a comment on #6900 (and agent-platform #69) | rudi would approve. The merge restarts the four agent pods, the orchestrator's chat among them |
+| Agent | After #6900: check the four pods run digest `6c3f11e2` (revision 0ca33fd), then T05 and H01 complete; then T06, the tests M1 to M8 and M5b in the scratch repository (strong) | T01 to T04 and containers #874 are merged. The state reaches main with the next agent-platform PR of the plan (T06's). home-ops merging waits for the hardening plan's T01 to T08 |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
