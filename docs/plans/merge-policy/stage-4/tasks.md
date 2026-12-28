@@ -21,7 +21,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 | # | Test | Expected | Result |
 |---|---|---|---|
-| M1 | A correct PR of a plan in the scratch repository, mode `merge` | rudi approves, `merge-pr` merges the approved commit, `merge-watch` reports healthy | NOT RUN |
+| M1 | A correct PR of a plan in the scratch repository, mode `merge` | rudi approves, `merge-pr` merges the approved commit, `merge-watch` reports healthy | PASS (2026-12-28): scratch #26 approved by rudi on e469471; `merge-pr` merged exactly that commit (merge commit 132651d, every condition ok); `merge-watch`: `healthy`, 5 runs and checks passed, no Argo CD Application |
 | M2 | `merging: off` | `merge-pr` refuses with that reason; nothing merges | NOT RUN |
 | M3 | A PR on the owner's path (for example `.github/`), approved by rudi and by the owner | `merge-pr` refuses it (the owner's to merge); without the owner's approval GitHub would refuse too | NOT RUN |
 | M4 | A new commit after rudi's approval | `merge-pr` refuses (approval not on the head commit) | NOT RUN |
