@@ -7,8 +7,8 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T02 `merge-watch` and the revert
 - [x] T03 `merge-report`
 - [x] T04 Rules
-- [ ] T05 Image and pods
-- [ ] H01 Merge T01 to T05
+- [x] T05 Image and pods
+- [x] H01 Merge T01 to T05
 - [ ] T06 Tests in the scratch repository
 - [ ] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
@@ -88,13 +88,13 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Image and pods
 
-- Status: review, would merge (2026-12-28): containers #874 (agent-platform at 9570114, the three new scripts, Goss) opened; build and Goss on amd64 and arm64 passed, rudi (review 1): would approve: containers #874 merged by the owner 2026-12-28 07:05 UTC, image published 07:15 UTC (digest 6c3f11e2, revision 0ca33fd); home-ops #6900 (digest, `AGENT_NTFY_FINISHED: marked` for the trial pod): all checks passed, the rendered diff shows the digest in the four pods and `marked` only in the trial pod's two containers, rudi (07:23 UTC): would approve: **would merge home-ops #6900**; its merge restarts the four agent pods, this orchestrator's chat among them; the containers PR first, the home-ops digest PR (with `AGENT_NTFY_FINISHED: marked` for the trial pod, see `../handoff.md`) once the image is published. Its merge restarts the trial pod and the orchestrator's chat. Grade: standard. Dependencies: T01 to T04 merged.
+- Status: complete (2026-12-28): containers #874 (agent-platform at 9570114, the three new scripts, Goss; one review, would approve) merged by the owner 07:05 UTC, image published 07:15 UTC (digest 6c3f11e2, revision 0ca33fd); home-ops #6900 (the digest, `AGENT_NTFY_FINISHED: marked` for the trial pod; one review, would approve) merged 08:35 UTC; the four agent pods run 6c3f11e2 since 08:36 UTC, the trial pod with `marked` and `merge-pr`, `merge-watch`, `merge-report` installed. Grade: standard. Dependencies: T01 to T04 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Done: both merged; the four pods on the new digest.
 
 ## H01 — Merge T01 to T05
 
-- Status: planned. Owner: **owner**.
+- Status: complete (2026-12-28): the owner merged T01 to T05 (agent-platform #66 to #69, home-ops #6895 and #6900, containers #874). Owner: **owner**.
 
 ## T06 — Tests in the scratch repository
 

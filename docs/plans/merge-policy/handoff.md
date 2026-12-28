@@ -34,8 +34,8 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Stage 4 T05: merge home-ops #6900 (new digest, `AGENT_NTFY_FINISHED: marked` for the trial pod); confirm the marked pushes in a comment on #6900 (and agent-platform #69) | rudi would approve. The merge restarts the four agent pods, the orchestrator's chat among them |
-| Agent | After #6900: check the four pods run digest `6c3f11e2` (revision 0ca33fd), then T05 and H01 complete; then T06, the tests M1 to M8 and M5b in the scratch repository (strong) | T01 to T04 and containers #874 are merged. The state reaches main with the next agent-platform PR of the plan (T06's). home-ops merging waits for the hardening plan's T01 to T08 |
+| Owner | Stage 4: the go for T06, which switches the scratch repository to `merge` and `merging: on` (a PR on the owner's path); the Paseo schedule for `merge-report` at 20:00 Europe/Warsaw (steps in `scripts/merge-report.md`), needed for M8 | T01 to T05 and H01 are complete (2026-12-28); merging is off in every repository |
+| Agent | After the go: stage 4 T06, the tests M1 to M8 and M5b in the scratch repository (strong); its agent-platform PR carries this state to main | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
