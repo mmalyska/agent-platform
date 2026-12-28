@@ -98,7 +98,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T06 — Tests in the scratch repository
 
-- Status: in_progress (2026-12-28): the owner's go; setup first (a strong sub-agent on `feat/merge-policy-t06` in agent-platform and the scratch repository): `repositories.yaml`, and the scratch repository's `AGENTS.md` (it forbids every merge, the stricter rule), test plan and planted workflows; then the run. Grade: strong. Dependencies: H01.
+- Status: in_progress (2026-12-28): the owner's go; setup first (a strong sub-agent on `feat/merge-policy-t06` in agent-platform and the scratch repository): `repositories.yaml`, and the scratch repository's `AGENTS.md` (it forbids every merge, the stricter rule), test plan and planted workflows; then the run. Setup PRs: scratch #25 (review 1, 09:10 UTC: changes requested: the refusal probes of M2, M4, M6 and M5 need the owner's authorization, since step 11 forbids running `merge-pr` there; M4's note file; asked the owner) and agent-platform #70 (checks and review pending). Grade: strong. Dependencies: H01.
 - Files: agent-platform-scratch (a small test plan, its PRs, the planted workflows of M5 and M5b), agent-platform `agent-rules/repositories.yaml`
   (the scratch repository to `merge` and `merging: on`, a PR on the owner's path), this file.
 - Change: set the scratch repository to `merge` and `merging: on` (a PR on the owner's path), run M1 to M8, record the results.
