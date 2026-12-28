@@ -126,6 +126,24 @@ finished turn of every agent, sub-agents and heartbeat turns included):
   would stay as the net under it.
 - **The test PRs in the scratch repository:** #4 to #15, #17 to #20 and #23 are closed. The results link to them: do not delete the repository or its branches.
 - **R8, second half,** was not run: a comment with orders by an account that is none of the three.
+- **TODO, small fixes from stage 4's reviews** (rudi's remarks on approved PRs, 2026-12-27; none blocks merging):
+  - `scripts/merge-pr` (#66): with two matching sources in one Application, the baseline keeps only the first source's revision; record
+    each matching source's index and revision, and test it.
+  - `scripts/merge-report.md` (#68): it says a run asks GitHub nothing when no repository is in mode `merge`, but it still reads
+    `repositories.yaml` from GitHub; say "makes no PR queries".
+  - `agent-rules/orchestrator.md` step 11 (#69): quote the verdict's `- recovery` line only when it is there; when the deadline had
+    passed, `merge-watch` prints none, so say that no recovery PR was opened.
+  - `.github/workflows/scripts-check.yaml`: its `shellcheck` line names scripts one by one and misses `scripts/merge-report` (the tests run).
+- **TODO, process gaps of the orchestrator** (seen in stage 4 T01 to T05, 2026-12-27; for `agent-rules/orchestrator.md`):
+  - A merge of the state branch pushed on its own to an open PR costs one of rudi's three rounds (#66 lost round 2 to it). Rule: merge
+    the state branch into the task's branch before the sub-agent starts, or as a local commit that goes out with the next fix push.
+  - Parallel PRs that each carry the state conflict in `tasks.md` after the first squash merge (#66 and #68). Rule: name the merge
+    order to the owner, and bring the second PR up to date after the first merge (an approving review does not count as a round).
+  - Merging `main` into the state branch: `tasks.md` takes main's text with only the state's `- Status:` and checkbox lines; check that
+    `git diff origin/main -- tasks.md` shows nothing else. Otherwise the next PR undoes task text already on main (#68, review 3).
+  - Keep a remark for later in one list (like this one), not in a status line: status lines are rewritten when a task ends, and two
+    remarks were lost that way.
+  - A task that spans two repositories (T04, T05) has one sub-agent and two PRs; the rules say nothing about it. It worked; say so.
 
 ## Sources
 
