@@ -11,7 +11,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] H01 Merge T01 to T05
 - [x] T06 Tests in the scratch repository
 - [x] T09 Fixes from stage 4's reviews and tests
-- [ ] T10 The orchestrator's rules from stage 4
+- [x] T10 The orchestrator's rules from stage 4
 - [ ] T11 Image with T09 and T10
 - [ ] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
@@ -131,7 +131,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T10 — The orchestrator's rules from stage 4
 
-- Status: review (2026-12-29): PR #74 opened 19:39 UTC, in parallel with T09; T09 merges first. Review 1 (19:40): two findings (the `- recovery not opened` line; a moved state without a fix to push); fixed in 87494e9, review 2 (19:43): would approve, CI green. Would merge #74 after T09's #75. Grade: standard. Dependencies: T06.
+- Status: complete (2026-12-29): PR #74, two reviews (review 1: the `- recovery not opened` line, and a moved state without a fix to push; fixed in 87494e9, review 2 would approve), merged by the owner 20:05 UTC (032a26d). Grade: standard. Dependencies: T06.
 - Files: agent-platform `agent-rules/orchestrator.md`.
 - Change, the process gaps seen in T01 to T06 (kept in `../handoff.md` until now):
   - Step 11: quote the verdict's `- recovery` line only when it is there; when the deadline had passed `merge-watch` opens none, so
@@ -150,7 +150,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T11 — Image with T09 and T10
 
-- Status: planned. Grade: standard. Dependencies: T09 and T10 merged.
+- Status: in_progress (2026-12-29): the image takes agent-platform at 032a26d (T09 and T10); a standard sub-agent started. Grade: standard. Dependencies: T09 and T10 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Change: as T05: the image takes agent-platform at the commit with T09 and T10 (the scripts and `/opt/agent-rules` come from it),
   then the four agent pods take the new digest.
