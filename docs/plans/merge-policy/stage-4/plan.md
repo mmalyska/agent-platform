@@ -215,7 +215,7 @@ T03 (merge-report)     ─┘                                                   
 - **With the approval,** the orchestrator may merge in repositories set to `merge`, while `merging: on`. Switching a repository is a PR
   on your path, so each one is your decision.
 - **Still yours:** your paths (GitHub enforces it), merges that restart a workspace (D7), the switch, the order of repositories.
-- **Restarts:** the four agent pods with T05.
+- **Restarts:** the four agent pods with T05, and again with T11.
 
 ## Risks
 
@@ -229,5 +229,6 @@ T03 (merge-report)     ─┘                                                   
 
 ## Rollback
 
-`merging: off` in `agent-rules/repositories.yaml` stops every merge at the next run. Then revert the PRs of this stage; the pods go back
-to the old image with a revert of T05.
+`merging: off` in `agent-rules/repositories.yaml` stops every merge at the next run. Then revert the PRs of this stage, the newest
+first. The pods go back to the image tested in T06 with a revert of T11's digest change in home-ops, and to the image before stage 4
+with a revert of T05's after that; reverting T05's first would conflict with T11's and skip the tested image.
