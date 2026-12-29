@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck scripts/review-watch scripts/agent-ntfy scripts/paseo-start scripts/*.sh
+      - run: shellcheck scripts/review-watch scripts/agent-ntfy scripts/paseo-start scripts/merge-report scripts/*.sh
       # Every test there is, so that a new one runs without a change here. Each runs; the step fails if one did.
       - name: Tests
         run: |
