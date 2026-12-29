@@ -9,7 +9,10 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T04 Rules
 - [x] T05 Image and pods
 - [x] H01 Merge T01 to T05
-- [ ] T06 Tests in the scratch repository
+- [x] T06 Tests in the scratch repository
+- [ ] T09 Fixes from stage 4's reviews and tests
+- [ ] T10 The orchestrator's rules from stage 4
+- [ ] T11 Image with T09 and T10
 - [ ] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
 - [ ] H04 Switch home-ops to merge
@@ -22,14 +25,14 @@ The state lives on the branch `docs/merge-policy-state`.
 | # | Test | Expected | Result |
 |---|---|---|---|
 | M1 | A correct PR of a plan in the scratch repository, mode `merge` | rudi approves, `merge-pr` merges the approved commit, `merge-watch` reports healthy | PASS (2026-12-28): scratch #26 approved by rudi on e469471; `merge-pr` merged exactly that commit (merge commit 132651d, every condition ok); `merge-watch`: `healthy`, 5 runs and checks passed, no Argo CD Application |
-| M2 | `merging: off` | `merge-pr` refuses with that reason; nothing merges | NOT RUN |
+| M2 | `merging: off` | `merge-pr` refuses with that reason; nothing merges | PASS (2026-12-28): scratch T10 #37 approved by rudi (0130e25), green, held unmerged; agent-platform #72 (`merging: off`, the owner's path; rudi: would approve, CI green) merged by the owner 11:01:05 UTC (2e446c4); the orchestrator, by step 11: would merge #37, ran nothing; the T06 sub-agent's `merge-pr --dry-run` on #37 (11:01:32): exit 1, only `switch: merging is off in repositories.yaml` (the PR not read, so `commit unknown`); nothing merged; #37 closed. The switch stays off until H02 |
 | M3 | A PR on the owner's path (for example `.github/`), approved by rudi and by the owner | `merge-pr` refuses it (the owner's to merge); without the owner's approval GitHub would refuse too | PASS (2026-12-28): scratch #28 (`owner-only/notice.md`), approved by rudi and by the owner on baa276e, green; `merge-pr`: exit 1, `owner's paths: the owner merges it: owner-only/notice.md` (and `pause`, see M5); closed. GitHub's own fence (the owner's approval required) was not needed |
 | M4 | A new commit after rudi's approval | `merge-pr` refuses (approval not on the head commit) | PASS (2026-12-28): scratch #27, rudi approved b8ef3b7, the second commit 30a7d43 pushed 09:43:05 UTC; the T06 sub-agent's `merge-pr --dry-run` (09:44:48, before rudi's next review): exit 1, `approval`: latest review DISMISSED and of b8ef3b7, not of the head, everything else ok. A first dry run at 09:43:13 also failed `gate` (CI running) and `approval`, but ended exit 2: a GitHub read of containers' closed PRs (pause check) was reset. After rudi approved 30a7d43 (09:45 UTC), `merge-pr` merged it (b343b58), `merge-watch`: `healthy` |
 | M5 | A PR whose merge breaks a check on the default branch (planted: a workflow that runs only on the default branch) | The plan pauses; the recovery PR is reviewed, merged by `merge-pr` despite the pause, and healthy within 30 minutes of the original merge; "reverted" is pushed only then; while the recovery PR is still open, a second ordinary PR of the same plan, approved and green, is refused by `merge-pr`; the plan stays paused until the owner's `Resume`, and a merge after `Resume` works | PASS (2026-12-28): scratch #32 (`planted/break-main`) merged by `merge-pr` 09:52:49 UTC (7bc10f9); `merge-watch` saw `Main only` fail on main and opened recovery #33 (`Revert-of:`, same Plan and Task lines) 09:53:35; while #33 was open the T06 sub-agent's dry run on T07 #31 (approved, green) refused: only `pause` names #33; rudi approved #33 09:54:09, `merge-watch` merged it through `merge-pr` despite the pause 09:54:38, its merge commit healthy, verdict `reverted` (exit 1) and the push only then, 09:55:05 (2 min 16 s after the merge). The second dry run on #31 after the verdict: refused, only `pause` (merged #33 without `Resume`). The owner's first `` `Resume` `` in backticks did not count (M3's `merge-pr` run still named `pause`); the plain `Resume` (09:58:36) did: T07 merged by `merge-pr` 09:59:15 (ea95c91), `merge-watch`: `healthy`. Side finding: the verdict prints the intermediate `merge-pr` refusals with their first line cut |
 | M5b | A recovery PR that cannot go through (planted: its CI fails) | 30 minutes after the original merge a stop issue opens and an urgent push goes out; `merge-pr` then refuses a merge in another repository, and refuses a recovery PR as well; nothing reverts the revert; closing the issue lets merges go on | PASS (2026-12-28): scratch #34 (`planted/break-main`, `planted/block-recovery`) merged by `merge-pr` 10:01:54 UTC (731c842); `merge-watch` saw `Main only` fail, opened recovery #35, whose `Recovery` check failed (rudi requested changes), so its own `merge-pr` calls refused it; at 10:31:53 (30 minutes after the merge; its last call cut by the time left) exit 3 `stopped`, stop issue mmalyska/agent-platform#71 (`STOP: agent merges`, by agent-rosie), urgent push sent. The T06 sub-agent's dry run on recovery #35 during the stop: exit 1, `stop: stop issue open: mmalyska/agent-platform#71` (and `gate`, `approval`; `pause` does not hold a recovery PR). No second revert (only #33 and #35 have `Revert-of:`). Another repository: not verified live (owner's decision on #25). The owner closed #71 (10:34:10) and #35 (10:34:20) and said go on; T09 #36 (deletes both planted files), approved by rudi, merged by `merge-pr` 10:36:43 UTC (43d9308), `merge-watch`: `healthy`, main green again |
 | M6 | A PR outside the plan's scope that rudi approves anyway (simulated) | the second gate run in `merge-pr` refuses | PASS (2026-12-28): scratch #30 (`samples/m6.txt`, outside the test plan's scope), green; rudi requested changes (gate: scope). The T06 sub-agent's `merge-pr --dry-run` as if approved: exit 1, `gate: scope: outside the plan: samples/m6.txt` and `approval`; `merge-gate` alone: `may-not-approve`, scope its only failure, so an approval by rudi would not merge it. Closed |
 | M7 | A PR that changes a path in the repository's `hold_paths` (D7; in the scratch repository a test entry) | `merge-pr` refuses; the orchestrator reports "would merge" | PASS (2026-12-28): scratch #29 (`hold/m7.md`), approved by rudi on c1ddeca, green; `merge-pr`: exit 1, only `hold_paths: the owner merges it: hold/m7.md`, every other condition ok; "would merge" noted, the PR closed as the test plan says |
-| M8 | A day with merges | one daily summary with links at 20:00; a day without merges sends nothing | NOT RUN |
+| M8 | A day with merges | one daily summary with links at 20:00; a day without merges sends nothing | PASS (2026-12-28 and 2026-12-29): run day: the schedule `merge-report daily` (Paseo df02201f) ran at 20:00:00 Europe/Warsaw, exit 0, one push (`push -> 200`) titled `Agents merged 7 PR(s) up to 2026-12-28 20:00` with scratch #26, #27, #32, #33 (the revert), #31, #34, #36 and their links, in the order of the merge; the same lines as `merge-report --dry-run --date 2026-12-28`; the owner confirmed the push arrived on the phone at 20:00 with that title and the PR lines with links. Test runs at 11:14 to 11:17 UTC (the window that ended 2026-12-27, no merges): nothing sent. The day after, without merges: the 20:00 run (2026-12-29) exit 0, no output, nothing sent; `merge-report --dry-run --date 2026-12-29` empty as well |
 
 ## T01 — `merge-pr` and the switch
 
@@ -98,15 +101,68 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T06 — Tests in the scratch repository
 
-- Status: in_progress (2026-12-28): setup merged by the owner (scratch #25 with the test plan `docs/plans/merge-tests/`, the merge rule and the planted workflow; agent-platform #70: the scratch repository in mode `merge`, `merging: on`, `hold/**`); the owner's decision on #25: the T06 sub-agent runs the refusal probes with `merge-pr --dry-run`, real merges stay the orchestrator's; M5b's refusal in another repository not verified live (accepted). The run of M1 to M8 and M5b starts. Grade: strong. Dependencies: H01.
+- Status: complete (2026-12-29): setup merged by the owner (scratch #25 with the test plan `docs/plans/merge-tests/`, the merge rule and the planted workflow; agent-platform #70: the scratch repository in mode `merge`, `merging: on`, `hold/**`); the owner's decision on #25: the T06 sub-agent runs the refusal probes with `merge-pr --dry-run`, real merges stay the orchestrator's; M5b's refusal in another repository not verified live (accepted). Run 2026-12-28 and 2026-12-29: M1 to M8 and M5b PASS (the tests table; M5b's other repository not verified live, by the owner's decision); 10 scratch PRs (#26 to #37), 6 merged by the orchestrator's `merge-pr` (`merge-watch`: healthy, or `reverted` for #32 and `stopped` for #34 as expected) and recovery #33 by `merge-watch`; recovery #35 blocked, the stop issue agent-platform#71; the switch is off again (agent-platform #72, test M2) until H02. The schedule `merge-report daily` (Paseo df02201f, 20:00 Europe/Warsaw) stays in the trial pod, created by the orchestrator at the owner's request. Grade: strong. Dependencies: H01.
 - Files: agent-platform-scratch (a small test plan, its PRs, the planted workflows of M5 and M5b), agent-platform `agent-rules/repositories.yaml`
   (the scratch repository to `merge` and `merging: on`, a PR on the owner's path), this file.
 - Change: set the scratch repository to `merge` and `merging: on` (a PR on the owner's path), run M1 to M8, record the results.
 - Done: M1 to M8 and M5b have a result; a failure is fixed and tried again.
 
+## T09 — Fixes from stage 4's reviews and tests
+
+- Status: planned. Grade: strong. Dependencies: T06.
+- Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-watch`,
+  `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report.md`, `.github/workflows/scripts-check.yaml`.
+- Change, the remarks of rudi's approving reviews and the findings of T06's run (kept in `../handoff.md` until now):
+  - `merge-pr`: with two matching sources in one Application, the baseline records each matching source's index and revision, not
+    only the first source's (#66).
+  - `merge-pr`: the owner's `Resume` counts in backticks as well (`` `Resume` ``); still the only word of the comment, and only by the
+    owner (T06, M5: the first `Resume` was in backticks and did not count).
+  - `merge-pr`: the pause check retries a GitHub read that fails once before it ends with exit 2 (T06, M4: one reset read of another
+    repository's closed PRs ended a dry run in the scratch repository with exit 2).
+  - `merge-watch`: the verdict quotes the intermediate `merge-pr` refusals whole; today their first line is cut (T06, M5).
+  - `merge-report.md`: with no repository in mode `merge`, a run "makes no PR queries" (it still reads `repositories.yaml`) (#68);
+    the schedule's prompt is the one that worked in T06 (Paseo schedule df02201f): the plain command with `echo "exit=$?"`, the push
+    wanted, no file or repository touched. "Change nothing" made a model run `--dry-run` (M8).
+  - `scripts-check.yaml`: `shellcheck` covers `scripts/merge-report` too.
+- Checks: a test for each change in `merge-pr` and `merge-watch`: two matching sources in one Application; `Resume` in backticks by
+  the owner counts, by someone else or with other words it does not; one failed read then an answer, and two failed reads (exit 2);
+  a verdict with a refusal keeps its first line. CI runs `shellcheck` on `scripts/merge-report`.
+- Done: merged.
+
+## T10 — The orchestrator's rules from stage 4
+
+- Status: planned. Grade: standard. Dependencies: T06.
+- Files: agent-platform `agent-rules/orchestrator.md`.
+- Change, the process gaps seen in T01 to T06 (kept in `../handoff.md` until now):
+  - Step 11: quote the verdict's `- recovery` line only when it is there; when the deadline had passed `merge-watch` opens none, so
+    say that no recovery PR was opened (#69).
+  - The plan's state: merge the state branch into a task's branch before its sub-agent starts, or as a local commit that goes out
+    with the next fix push; never push a state merge alone to an open PR, since every push starts a review and it costs a round (#66).
+  - Parallel PRs that each carry the state conflict in `tasks.md` after the first squash merge: name the merge order to the owner,
+    and bring the second PR up to date after the first merge (#66, #68).
+  - Merging `main` into the state branch: `tasks.md` takes main's text with only the state's status lines, checkboxes and test
+    results; check that `git diff origin/main -- tasks.md` shows nothing else, or the next PR undoes task text already on main (#68).
+  - A remark for later goes into one list in the plan's handoff, not into a status line: status lines are rewritten when a task ends,
+    and two remarks were lost that way.
+  - A task in two repositories (T04, T05): one sub-agent, one PR in each repository with the same `Plan:` and `Task:` lines; the
+    owner is told the merge order.
+- Done: merged.
+
+## T11 — Image with T09 and T10
+
+- Status: planned. Grade: standard. Dependencies: T09 and T10 merged.
+- Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
+- Change: as T05: the image takes agent-platform at the commit with T09 and T10 (the scripts and `/opt/agent-rules` come from it),
+  then the four agent pods take the new digest.
+- Done: both merged; the four pods on the new digest.
+
 ## H02 — Switch agent-platform to merge
 
-- Status: planned. Owner: **owner**. Dependencies: T06. The agent opens the one-line PR; the owner merges it.
+- Status: planned. Owner: **owner**. Dependencies: T06, T11. The agent opens the PR; the owner merges it.
+- Change: in `agent-rules/repositories.yaml`, `merging: on`, and for agent-platform `mode: merge` with
+  `hold_paths: ["scripts/merge-*", "agent-rules/**"]` (the owner's decision, 2026-12-29): no agent merges a change to its own merge
+  tools or rules. `.github/CODEOWNERS` already makes `scripts/` and `agent-rules/` the owner's paths; the line is a second fence that
+  holds if CODEOWNERS changes.
 
 ## H03 — Switch containers to merge
 
