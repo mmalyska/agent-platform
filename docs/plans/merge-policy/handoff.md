@@ -34,8 +34,8 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Stage 4 H02: switch agent-platform to merge (the agent opens the one-line PR on the owner's path, `mode: merge` for agent-platform and `merging: on`; the owner merges it) | T06 complete 2026-12-29: M1 to M8 and M5b PASS; `merging: off` since #72 |
-| Agent | Stage 4 T07 (30 days, a line a week) and T08 (the plan for stage 5), both after H02 | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
+| Owner | Merge the plan PR for stage 4's T09 to T11; then H02 after T11 (the PR with `merging: on`, agent-platform in `merge` with `hold_paths: ["scripts/merge-*", "agent-rules/**"]`) | T06 complete 2026-12-29: M1 to M8 and M5b PASS; `merging: off` since #72 |
+| Agent | Stage 4 T09 and T10 in parallel once the plan PR is merged, then T11; T07 and T08 after H02 | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
@@ -126,33 +126,8 @@ finished turn of every agent, sub-agents and heartbeat turns included):
   would stay as the net under it.
 - **The test PRs in the scratch repository:** #4 to #15, #17 to #20 and #23 are closed. The results link to them: do not delete the repository or its branches.
 - **R8, second half,** was not run: a comment with orders by an account that is none of the three.
-- **TODO, small fixes from stage 4's reviews** (rudi's remarks on approved PRs, 2026-12-27; none blocks merging):
-  - `scripts/merge-pr` (#66): with two matching sources in one Application, the baseline keeps only the first source's revision; record
-    each matching source's index and revision, and test it.
-  - `scripts/merge-report.md` (#68): it says a run asks GitHub nothing when no repository is in mode `merge`, but it still reads
-    `repositories.yaml` from GitHub; say "makes no PR queries".
-  - `agent-rules/orchestrator.md` step 11 (#69): quote the verdict's `- recovery` line only when it is there; when the deadline had
-    passed, `merge-watch` prints none, so say that no recovery PR was opened.
-  - `.github/workflows/scripts-check.yaml`: its `shellcheck` line names scripts one by one and misses `scripts/merge-report` (the tests run).
-  - `scripts/merge-pr` (T06 run, 2026-12-28): the owner's `` `Resume` `` in backticks (Markdown code) does not count; `resumed()` strips
-    spaces and a trailing `.` or `!` only. Accept the word in backticks too, or say in the rules to write it plain.
-  - `scripts/merge-pr` (T06 run): the pause check lists the closed PRs of every repository in `repositories.yaml`; one reset GitHub read
-    (containers) made a dry run in the scratch repository end with exit 2. Retry a read once, or limit the check to the plan's repositories.
-  - `scripts/merge-watch` (T06 run): its verdict prints the intermediate `merge-pr` refusals with their first line cut off
-    ("merge-pr refused:  mode merge", "t 3caf6ba)").
-  - `scripts/merge-report.md` (T06 run, M8): its suggested schedule prompt "Run `merge-report` and end. Change nothing." made a Haiku
-    agent run `--dry-run` (it took the push for a change). Suggest the prompt of schedule df02201f instead: the plain command with
-    `echo "exit=$?"`, the push wanted, no file or repository touched.
-- **TODO, process gaps of the orchestrator** (seen in stage 4 T01 to T05, 2026-12-27; for `agent-rules/orchestrator.md`):
-  - A merge of the state branch pushed on its own to an open PR costs one of rudi's three rounds (#66 lost round 2 to it). Rule: merge
-    the state branch into the task's branch before the sub-agent starts, or as a local commit that goes out with the next fix push.
-  - Parallel PRs that each carry the state conflict in `tasks.md` after the first squash merge (#66 and #68). Rule: name the merge
-    order to the owner, and bring the second PR up to date after the first merge (an approving review does not count as a round).
-  - Merging `main` into the state branch: `tasks.md` takes main's text with only the state's `- Status:` and checkbox lines; check that
-    `git diff origin/main -- tasks.md` shows nothing else. Otherwise the next PR undoes task text already on main (#68, review 3).
-  - Keep a remark for later in one list (like this one), not in a status line: status lines are rewritten when a task ends, and two
-    remarks were lost that way.
-  - A task that spans two repositories (T04, T05) has one sub-agent and two PRs; the rules say nothing about it. It worked; say so.
+- **The fixes and rules from stage 4** (rudi's remarks on approved PRs and the findings of T06's run, kept here until 2026-12-29) are
+  stage 4's T09 (scripts) and T10 (`agent-rules/orchestrator.md`); T11 brings both into the image.
 
 ## Sources
 
