@@ -109,7 +109,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T09 — Fixes from stage 4's reviews and tests
 
-- Status: planned. Grade: strong. Dependencies: T06.
+- Status: in_progress (2026-12-29): plan PR #73 merged by the owner 19:37 UTC; a strong sub-agent started. Grade: strong. Dependencies: T06.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-watch`,
   `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report.md`, `.github/workflows/scripts-check.yaml`.
 - Change, the remarks of rudi's approving reviews and the findings of T06's run (kept in `../handoff.md` until now):
@@ -131,7 +131,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T10 — The orchestrator's rules from stage 4
 
-- Status: planned. Grade: standard. Dependencies: T06.
+- Status: in_progress (2026-12-29): a standard sub-agent started, in parallel with T09; T09 merges first. Grade: standard. Dependencies: T06.
 - Files: agent-platform `agent-rules/orchestrator.md`.
 - Change, the process gaps seen in T01 to T06 (kept in `../handoff.md` until now):
   - Step 11: quote the verdict's `- recovery` line only when it is there; when the deadline had passed `merge-watch` opens none, so
