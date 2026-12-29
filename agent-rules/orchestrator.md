@@ -80,10 +80,10 @@ approval of the work. Read [models.md](models.md) as well, and
           owner writes `Resume` on the recovery pull request. Send a `DECISION:` with its link.
         - 2 `error`: it could not tell, saw nothing fail and reverted nothing. Send a `DECISION:` with its lines.
         - 3 `stopped`: the stop issue is open, so `merge-pr` refuses every merge until the owner closes it. Send a `DECISION:`
-          with the issue's link. Quote the verdict's `- recovery ...` line only when it is there: it names the recovery pull
-          request (one that is open or merged also holds the plan until the owner's `Resume` on it). When the line is missing,
-          say that no recovery pull request was opened (GitHub refused it, or the 30 minutes had passed, when `merge-watch`
-          opens none), and that the broken merge is still on the default branch.
+          with the issue's link. Quote the verdict's `- recovery ...` line whenever it is there. Only a URL in it names a
+          recovery pull request (one that is open or merged also holds the plan until the owner's `Resume` on it). When the
+          line says `not opened` (GitHub refused it), or there is no such line (the 30 minutes had passed, so `merge-watch`
+          opened none), say that no recovery pull request was opened and that the broken merge is still on the default branch.
         - 4 `stop-failed`: as 3, but the stop issue could not be opened, so nothing stops agent merges. Open it at once in
           `mmalyska/agent-platform`, titled `STOP: agent merges`, then send the `DECISION:` of 3. If that fails too, say so: then
           only the owner's `merging: off` stops agent merges.
@@ -142,12 +142,12 @@ A remark for later goes into one list in the plan's `handoff.md`, not into a sta
 a task ends, and remarks have been lost that way.
 
 The state reaches the default branch with the plan's pull requests: merge the state branch into a task's branch before
-you open its pull request, and again before the owner merges it if the state moved. In mode `merge`, do not push the state
-into a pull request after rudi approved it: a new commit needs a new review, so the state goes with the next pull request.
-Merge it before the task's sub-agent starts, or keep it as a local commit that goes out with the next fix push. Never push
-a state merge alone to an open pull request: every push starts a review, and it costs a round. When pull requests that
-run in parallel each carry the state, they conflict in `tasks.md` after the first squash merge: tell the owner the merge
-order, and bring the second one up to date after the first is merged. A task in two repositories has one sub-agent and
+you open its pull request, and before its sub-agent starts. If the state moves later, merge it in again only as a local
+commit that goes out with a fix you push anyway: every push starts a review, and it costs a round. Do not push a state
+merge alone to an open pull request, in any mode (in mode `merge` never after rudi approved it); the plan's next pull
+request carries the update. When pull requests that run in parallel each carry the state, they conflict in `tasks.md`
+after the first squash merge: tell the owner the merge order, and bring the second one up to date after the first is
+merged. A task in two repositories has one sub-agent and
 one pull request in each repository, with the same `Plan:` and `Task:` lines; tell the owner the merge order.
 The last pull request of the plan carries the final state. If the plan's scope does not include the plan's own folder, ask
 the owner instead of widening it. After a merge, merge the default branch into the state branch (never force-push). In
