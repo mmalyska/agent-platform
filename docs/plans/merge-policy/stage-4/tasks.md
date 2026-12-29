@@ -131,7 +131,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T10 — The orchestrator's rules from stage 4
 
-- Status: in_progress (2026-12-29): a standard sub-agent started, in parallel with T09; T09 merges first. Grade: standard. Dependencies: T06.
+- Status: review (2026-12-29): PR #74 opened 19:39 UTC, in parallel with T09; T09 merges first. Grade: standard. Dependencies: T06.
 - Files: agent-platform `agent-rules/orchestrator.md`.
 - Change, the process gaps seen in T01 to T06 (kept in `../handoff.md` until now):
   - Step 11: quote the verdict's `- recovery` line only when it is there; when the deadline had passed `merge-watch` opens none, so
