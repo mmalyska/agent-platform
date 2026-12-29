@@ -34,7 +34,8 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Agent | Stage 4 T06: read M8 (the push at 20:00 Warsaw, nothing the next day, `merge-report --dry-run --date`), then T06 complete; then T07, T08, H02 | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
+| Owner | Stage 4 H02: switch agent-platform to merge (the agent opens the one-line PR on the owner's path, `mode: merge` for agent-platform and `merging: on`; the owner merges it) | T06 complete 2026-12-29: M1 to M8 and M5b PASS; `merging: off` since #72 |
+| Agent | Stage 4 T07 (30 days, a line a week) and T08 (the plan for stage 5), both after H02 | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
