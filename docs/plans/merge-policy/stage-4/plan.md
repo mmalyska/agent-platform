@@ -186,7 +186,7 @@ Merging this plan accepts the recommended option of each. To change one, comment
 | Task | What |
 |---|---|
 | H01 | Merge T01 to T05 in order. T05 restarts the four agent pods |
-| H02 | After M1 to M8 and M5b passed in the scratch repository: switch agent-platform to `merge` (one line, a PR the agent opens) |
+| H02 | After M1 to M8 and M5b passed in the scratch repository, and T09 to T11 (fixes, rules, image): switch agent-platform to `merge`, with `hold_paths` for its merge tools and rules (a PR the agent opens) |
 | H03 | After a week without a broken merge there: containers |
 | H04 | When the hardening plan's T01 to T08 are done: home-ops, with the first `merge_paths` |
 | H05 | Decide on the plan for stage 5 (T08), and after 30 days whether the success criteria held (T07) |
@@ -195,10 +195,10 @@ Merging this plan accepts the recommended option of each. To change one, comment
 
 ```text
 T01 (merge-pr, switch) ─┐
-T02 (merge-watch)      ─┼─> T04 (rules) ─> T05 (image, pods) ─> H01 ─> T06 (tests M1-M8) ─> H02 ─┬─> H03 (containers, a week later)
-T03 (merge-report)     ─┘                                                                      ├─> T08 (plan for stage 5) ─> H05
-                                                                                               ├─> T07 (30 days) ─> H05
-                                                                hardening T01-T08 ─> H04 (home-ops)
+T02 (merge-watch)      ─┼─> T04 (rules) ─> T05 (image, pods) ─> H01 ─> T06 (tests M1-M8) ─┬─> T09 (fixes) ─┬─> T11 (image) ─> H02 ─┬─> H03 (containers, a week later)
+T03 (merge-report)     ─┘                                                                 └─> T10 (rules) ─┘                       ├─> T08 (plan for stage 5) ─> H05
+                                                                                                                                   ├─> T07 (30 days) ─> H05
+                                                                                                        hardening T01-T08 ─> H04 (home-ops)
 ```
 
 ## Quality gates

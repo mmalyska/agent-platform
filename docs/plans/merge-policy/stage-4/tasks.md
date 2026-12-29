@@ -10,6 +10,9 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T05 Image and pods
 - [x] H01 Merge T01 to T05
 - [x] T06 Tests in the scratch repository
+- [ ] T09 Fixes from stage 4's reviews and tests
+- [ ] T10 The orchestrator's rules from stage 4
+- [ ] T11 Image with T09 and T10
 - [ ] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
 - [ ] H04 Switch home-ops to merge
@@ -104,9 +107,62 @@ The state lives on the branch `docs/merge-policy-state`.
 - Change: set the scratch repository to `merge` and `merging: on` (a PR on the owner's path), run M1 to M8, record the results.
 - Done: M1 to M8 and M5b have a result; a failure is fixed and tried again.
 
+## T09 — Fixes from stage 4's reviews and tests
+
+- Status: planned. Grade: strong. Dependencies: T06.
+- Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-watch`,
+  `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report.md`, `.github/workflows/scripts-check.yaml`.
+- Change, the remarks of rudi's approving reviews and the findings of T06's run (kept in `../handoff.md` until now):
+  - `merge-pr`: with two matching sources in one Application, the baseline records each matching source's index and revision, not
+    only the first source's (#66).
+  - `merge-pr`: the owner's `Resume` counts in backticks as well (`` `Resume` ``); still the only word of the comment, and only by the
+    owner (T06, M5: the first `Resume` was in backticks and did not count).
+  - `merge-pr`: the pause check retries a GitHub read that fails once before it ends with exit 2 (T06, M4: one reset read of another
+    repository's closed PRs ended a dry run in the scratch repository with exit 2).
+  - `merge-watch`: the verdict quotes the intermediate `merge-pr` refusals whole; today their first line is cut (T06, M5).
+  - `merge-report.md`: with no repository in mode `merge`, a run "makes no PR queries" (it still reads `repositories.yaml`) (#68);
+    the schedule's prompt is the one that worked in T06 (Paseo schedule df02201f): the plain command with `echo "exit=$?"`, the push
+    wanted, no file or repository touched. "Change nothing" made a model run `--dry-run` (M8).
+  - `scripts-check.yaml`: `shellcheck` covers `scripts/merge-report` too.
+- Checks: a test for each change in `merge-pr` and `merge-watch`: two matching sources in one Application; `Resume` in backticks by
+  the owner counts, by someone else or with other words it does not; one failed read then an answer, and two failed reads (exit 2);
+  a verdict with a refusal keeps its first line. CI runs `shellcheck` on `scripts/merge-report`.
+- Done: merged.
+
+## T10 — The orchestrator's rules from stage 4
+
+- Status: planned. Grade: standard. Dependencies: T06.
+- Files: agent-platform `agent-rules/orchestrator.md`.
+- Change, the process gaps seen in T01 to T06 (kept in `../handoff.md` until now):
+  - Step 11: quote the verdict's `- recovery` line only when it is there; when the deadline had passed `merge-watch` opens none, so
+    say that no recovery PR was opened (#69).
+  - The plan's state: merge the state branch into a task's branch before its sub-agent starts, or as a local commit that goes out
+    with the next fix push; never push a state merge alone to an open PR, since every push starts a review and it costs a round (#66).
+  - Parallel PRs that each carry the state conflict in `tasks.md` after the first squash merge: name the merge order to the owner,
+    and bring the second PR up to date after the first merge (#66, #68).
+  - Merging `main` into the state branch: `tasks.md` takes main's text with only the state's status lines, checkboxes and test
+    results; check that `git diff origin/main -- tasks.md` shows nothing else, or the next PR undoes task text already on main (#68).
+  - A remark for later goes into one list in the plan's handoff, not into a status line: status lines are rewritten when a task ends,
+    and two remarks were lost that way.
+  - A task in two repositories (T04, T05): one sub-agent, one PR in each repository with the same `Plan:` and `Task:` lines; the
+    owner is told the merge order.
+- Done: merged.
+
+## T11 — Image with T09 and T10
+
+- Status: planned. Grade: standard. Dependencies: T09 and T10 merged.
+- Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
+- Change: as T05: the image takes agent-platform at the commit with T09 and T10 (the scripts and `/opt/agent-rules` come from it),
+  then the four agent pods take the new digest.
+- Done: both merged; the four pods on the new digest.
+
 ## H02 — Switch agent-platform to merge
 
-- Status: planned. Owner: **owner**. Dependencies: T06. The agent opens the one-line PR; the owner merges it.
+- Status: planned. Owner: **owner**. Dependencies: T06, T11. The agent opens the PR; the owner merges it.
+- Change: in `agent-rules/repositories.yaml`, `merging: on`, and for agent-platform `mode: merge` with
+  `hold_paths: ["scripts/merge-*", "agent-rules/**"]` (the owner's decision, 2026-12-29): no agent merges a change to its own merge
+  tools or rules. `.github/CODEOWNERS` already makes `scripts/` and `agent-rules/` the owner's paths; the line is a second fence that
+  holds if CODEOWNERS changes.
 
 ## H03 — Switch containers to merge
 
