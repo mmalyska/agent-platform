@@ -769,6 +769,18 @@ class MergeWatchTest(unittest.TestCase):
             self.assertNotIn(secret, json.dumps(payload))
         self.assertTrue(any(secret in d for d in result["diagnostics"]))
 
+    def test_refusal_of_merge_pr_is_quoted_whole(self):
+        """A long refusal keeps its first line and its last (T06, M5: the start was cut)."""
+        self.break_it()
+        self.w.merge_pr_output = "".join(f"- FAIL check{i}: the repository's mode is report, not merge\n" for i in range(12))
+        self.w.merge_pr_output += "- error last line\n"
+        result = self.go()
+        refusals = [d for d in result["diagnostics"] if d.startswith("merge-pr refused")]
+        self.assertTrue(refusals, result["diagnostics"])
+        for d in refusals:
+            self.assertEqual(d.splitlines()[:2], ["merge-pr refused (exit 1):", "merge-pr: refused"])
+            self.assertTrue(d.endswith("- error last line"), d[-80:])
+
     def test_raw_git_error_stays_out_of_the_stop_issue(self):
         self.break_it()
         secret = "proxy.internal.example.lan"

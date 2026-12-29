@@ -37,10 +37,12 @@ It merges only when all of them hold, and names every one that does not.
 opens it. The pause starts the moment it is open. GitHub's search lags: it may miss a PR that was just opened, and still index one
 that was just merged as open. So per repository of repositories.yaml merge-pr **lists** the open pull requests and the closed ones
 updated in the last 7 days (newest first, until an older one); only merged pull requests older than that come from the search, long
-after it indexed them.
+after it indexed them. A read of this check that fails (a reset connection, an incomplete search) is tried once more 5 seconds
+later; only a second failure ends the run with exit 2.
 
 **`Resume`** is a comment by `mmalyska` on the recovery PR whose first line is the word `Resume`, in any case, with or without a full
-stop (`Resume.` then a reason on the next lines is fine; `Resume later` is not). The same comment by anyone else does not count.
+stop, bare or in backticks (`Resume.` then a reason on the next lines is fine, and so is `` `Resume` ``; `Resume later` and
+`` `Resume` later `` are not). The same comment by anyone else does not count.
 
 **Affected Applications** are found the way merge-watch finds them: every `applications.argoproj.io` in the cluster with a source
 (`spec.source`, or one of `spec.sources`) whose `repoURL` is this repository on `github.com` (https or ssh, with or without `.git`, host
@@ -58,11 +60,13 @@ The state of the affected Applications before the merge is the baseline for merg
 ```json
 {"repository": "owner/name", "pull_request": 7, "head": "<sha>", "merge_commit": "<sha>", "recorded_at": 1766800000,
  "applications": [{"name": "web", "namespace": "argocd", "health": "Healthy", "sync": "OutOfSync", "revision": "<sha>",
-                   "automated": true, "needs_prune": ["ConfigMap/web/old"]}]}
+                   "sources": [{"index": 0, "revision": "<sha>"}], "automated": true, "needs_prune": ["ConfigMap/web/old"]}]}
 ```
 
 - `revision`: `status.sync.revision`; for a multi-source app the entry of `status.sync.revisions` at the place of the matching source
-  (with a chart first and the Git source second, the second one).
+  (with a chart first and the Git source second, the second one). With more than one matching source, the first one's.
+- `sources`: every source of the app that matches (this repository, a path that holds a changed file), each with its `index` in
+  `spec.sources` (0 for `spec.source`) and its revision as above. Two matching sources in one app give two entries.
 - `automated`: as Argo CD reads `spec.syncPolicy.automated`: set, also as `{}`, is on; `enabled: false` in it, `null` or no key is off.
 - `needs_prune`: resources `OutOfSync` with `requiresPruning`. An app that is `OutOfSync` only through them merges; pruning is the
   owner's step.

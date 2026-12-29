@@ -108,10 +108,15 @@ class MergePrTest(unittest.TestCase):
         self.kubectl_fails = False
         self.merge_fails = False
         self.calls = []
+        self.fail_reads = {}               # a path's start -> how many of its reads fail first
         self.state = tempfile.TemporaryDirectory()
         self.addCleanup(self.state.cleanup)
 
     def gh(self, path, missing_ok=False):
+        for start, left in self.fail_reads.items():
+            if path.startswith(start) and left:
+                self.fail_reads[start] = left - 1
+                raise mp.gate.GateError(f"GitHub, {path}: connection reset by peer")
         url, _, query = path.partition("?")
         params = dict(q.partition("=")[::2] for q in query.split("&") if q)
         page = int(params.get("page", 1))
@@ -161,7 +166,7 @@ class MergePrTest(unittest.TestCase):
     def merge_pr(self, *extra):
         out = io.StringIO()
         with mock.patch.object(mp.gate, "gh", self.gh), mock.patch.object(mp, "run", self.fake_run), \
-                mock.patch.dict("os.environ", {"MERGE_PR_STATE": self.state.name}), \
+                mock.patch.dict("os.environ", {"MERGE_PR_STATE": self.state.name}), mock.patch.object(mp, "RETRY_SECONDS", 0), \
                 mock.patch.object(sys, "argv", ["merge-pr", "mmalyska/app", "7", "--json", *extra]), contextlib.redirect_stdout(out):
             code = mp.main()
         result = json.loads(out.getvalue())
@@ -357,7 +362,8 @@ class MergePrTest(unittest.TestCase):
 
     def test_resume_by_the_owner(self):
         self.merged_prs = [recovery(9)]
-        for text in ("Resume", "resume.\n\nRead the report.", "  RESUME  "):
+        for text in ("Resume", "resume.\n\nRead the report.", "  RESUME  ", "`Resume`", "`Resume`.", "`resume.`\n\nWhy.",
+                     "``Resume``"):
             with self.subTest(text):
                 self.calls = []
                 self.comments = {"mmalyska/app#9": [comment(text)]}
@@ -367,10 +373,37 @@ class MergePrTest(unittest.TestCase):
     def test_resume_by_someone_else_or_in_other_words(self):
         self.merged_prs = [recovery(9)]
         for c in (comment("Resume", login="stranger"), comment("Resume", login="rudi-the-brain"),
-                  comment("Do not resume yet"), comment("Resume later")):
+                  comment("Do not resume yet"), comment("Resume later"), comment("`Resume`", login="stranger"),
+                  comment("`Resume later`"), comment("`Resume` later"), comment("`Resume"), comment("Resume`"),
+                  comment("Resume `now`")):
             with self.subTest(c):
                 self.comments = {"mmalyska/app#9": [c]}
                 self.assert_refused("pause", "mmalyska/app#9")
+
+    def test_pause_read_that_fails_once_is_tried_again(self):
+        """T06, M4: one reset read ended a dry run with exit 2. Each read of the pause check gets a second try."""
+        self.merged_prs = [recovery(9)]
+        self.comments = {"mmalyska/app#9": [comment("Resume")]}
+        for start in ("repos/mmalyska/app/pulls?state=open", "repos/mmalyska/agent-platform/pulls?state=closed",
+                      "search/issues", "repos/mmalyska/app/issues/9/comments"):
+            with self.subTest(start):
+                self.calls, self.fail_reads = [], {start: 1}
+                self.assert_merged()
+                self.assertEqual(self.fail_reads[start], 0, "the failure was met")
+                self.pr.update({"state": "open", "merged": False})
+
+    def test_pause_read_that_fails_twice_is_an_error(self):
+        self.fail_reads = {"repos/mmalyska/agent-platform/pulls?state=closed": 2}
+        result = self.merge_pr()
+        self.assertEqual(result["decision"], "error")
+        self.assertIn("connection reset", result["error"])
+        self.assertEqual(self.merge_calls(), [])
+
+    def test_pause_retry_waits(self):
+        self.fail_reads = {"search/issues": 1}
+        with mock.patch.object(mp.time, "sleep") as slept:
+            self.merge_pr("--dry-run")
+        slept.assert_called_once_with(0)
 
     def test_pause_belongs_to_its_plan(self):
         other = f"Revert.\n\nPlan: mmalyska/agent-platform:docs/plans/q/plan.md\nTask: T01\nRevert-of: mmalyska/app#5\n"
@@ -398,7 +431,7 @@ class MergePrTest(unittest.TestCase):
         self.apps = [app(sync="OutOfSync", resources=[prune, {"kind": "Deployment", "name": "web", "status": "Synced"}])]
         result = self.assert_merged()
         want = [{"name": "web", "namespace": "argocd", "health": "Healthy", "sync": "OutOfSync", "revision": "old1234",
-                 "automated": True, "needs_prune": ["ConfigMap/web/old"]}]
+                 "sources": [{"index": 0, "revision": "old1234"}], "automated": True, "needs_prune": ["ConfigMap/web/old"]}]
         self.assertEqual(result["baseline"], want)
         self.assertEqual(json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"], want)
 
@@ -420,6 +453,22 @@ class MergePrTest(unittest.TestCase):
         result = self.assert_merged()
         saved = json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"]
         self.assertEqual([(x["revision"], x["automated"]) for x in saved], [("git5678", True)])
+
+    def test_baseline_of_two_matching_sources(self):
+        """#66: two sources of one app hold changed files; each one's index and revision is recorded, not only the first's."""
+        self.changed = [{"filename": "deploy/web/values.yaml"}, {"filename": "deploy/db/values.yaml"}]
+        self.pr["changed_files"] = 2
+        a = app(sources=[{"repoURL": "https://github.com/mmalyska/app", "path": "deploy/web"},
+                         {"repoURL": "https://charts.example/x", "chart": "x", "targetRevision": "1.2.3"},
+                         {"repoURL": "https://github.com/mmalyska/app.git", "path": "deploy/db"},
+                         {"repoURL": "https://github.com/mmalyska/app", "path": "deploy/cache"}])
+        a["status"]["sync"] = {"status": "Synced", "revisions": ["git1111", "1.2.3", "git3333", "git4444"]}
+        self.apps = [a]
+        result = self.assert_merged()
+        saved = json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"]
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]["sources"], [{"index": 0, "revision": "git1111"}, {"index": 2, "revision": "git3333"}])
+        self.assertEqual(saved[0]["revision"], "git1111")
 
     def test_baseline_of_automated_sync(self):
         self.changed = [{"filename": "deploy/web/values.yaml"}]
