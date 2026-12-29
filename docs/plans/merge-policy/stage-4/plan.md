@@ -186,7 +186,7 @@ Merging this plan accepts the recommended option of each. To change one, comment
 | Task | What |
 |---|---|
 | H01 | Merge T01 to T05 in order. T05 restarts the four agent pods |
-| H02 | After M1 to M8 and M5b passed in the scratch repository: switch agent-platform to `merge` (one line, a PR the agent opens) |
+| H02 | After M1 to M8 and M5b passed in the scratch repository, and T09 to T11 (fixes, rules, image): switch agent-platform to `merge`, with `hold_paths` for its merge tools and rules (a PR the agent opens) |
 | H03 | After a week without a broken merge there: containers |
 | H04 | When the hardening plan's T01 to T08 are done: home-ops, with the first `merge_paths` |
 | H05 | Decide on the plan for stage 5 (T08), and after 30 days whether the success criteria held (T07) |
@@ -195,10 +195,10 @@ Merging this plan accepts the recommended option of each. To change one, comment
 
 ```text
 T01 (merge-pr, switch) ─┐
-T02 (merge-watch)      ─┼─> T04 (rules) ─> T05 (image, pods) ─> H01 ─> T06 (tests M1-M8) ─> H02 ─┬─> H03 (containers, a week later)
-T03 (merge-report)     ─┘                                                                      ├─> T08 (plan for stage 5) ─> H05
-                                                                                               ├─> T07 (30 days) ─> H05
-                                                                hardening T01-T08 ─> H04 (home-ops)
+T02 (merge-watch)      ─┼─> T04 (rules) ─> T05 (image, pods) ─> H01 ─> T06 (tests M1-M8) ─┬─> T09 (fixes) ─┬─> T11 (image) ─> H02 ─┬─> H03 (containers, a week later)
+T03 (merge-report)     ─┘                                                                 └─> T10 (rules) ─┘                       ├─> T08 (plan for stage 5) ─> H05
+                                                                                                                                   ├─> T07 (30 days) ─> H05
+                                                                                                        hardening T01-T08 ─> H04 (home-ops)
 ```
 
 ## Quality gates
@@ -215,7 +215,7 @@ T03 (merge-report)     ─┘                                                   
 - **With the approval,** the orchestrator may merge in repositories set to `merge`, while `merging: on`. Switching a repository is a PR
   on your path, so each one is your decision.
 - **Still yours:** your paths (GitHub enforces it), merges that restart a workspace (D7), the switch, the order of repositories.
-- **Restarts:** the four agent pods with T05.
+- **Restarts:** the four agent pods with T05, and again with T11.
 
 ## Risks
 
@@ -229,5 +229,6 @@ T03 (merge-report)     ─┘                                                   
 
 ## Rollback
 
-`merging: off` in `agent-rules/repositories.yaml` stops every merge at the next run. Then revert the PRs of this stage; the pods go back
-to the old image with a revert of T05.
+`merging: off` in `agent-rules/repositories.yaml` stops every merge at the next run. Then revert the PRs of this stage, the newest
+first. The pods go back to the image tested in T06 with a revert of T11's digest change in home-ops, and to the image before stage 4
+with a revert of T05's after that; reverting T05's first would conflict with T11's and skip the tested image.
