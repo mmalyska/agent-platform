@@ -150,7 +150,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T11 — Image with T09 and T10
 
-- Status: review (2026-12-29): the image takes agent-platform at 032a26d (T09 and T10); containers #875 opened 20:06 UTC; one review, would approve (20:15), CI green (amd64 and arm64 build, Goss); merged by the owner 21:09 UTC (b7083e7), `Image: Rebuild` running; then the home-ops digest PR. Grade: standard. Dependencies: T09 and T10 merged.
+- Status: review (2026-12-29): the image takes agent-platform at 032a26d (T09 and T10); containers #875 opened 20:06 UTC; one review, would approve (20:15), CI green (amd64 and arm64 build, Goss); merged by the owner 21:09 UTC (b7083e7), image published 21:21 UTC (digest bb25def3, revision b7083e7); the home-ops digest PR in progress. Grade: standard. Dependencies: T09 and T10 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Change: as T05: the image takes agent-platform at the commit with T09 and T10 (the scripts and `/opt/agent-rules` come from it),
   then the four agent pods take the new digest.
