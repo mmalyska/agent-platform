@@ -109,7 +109,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T09 — Fixes from stage 4's reviews and tests
 
-- Status: review (2026-12-29): plan PR #73 merged by the owner 19:37 UTC; PR #75 opened 19:41 UTC, merges before T10's #74. CI `Scripts` failed: the new test `test_pause_retry_waits` (sleep called 359 times in CI, once locally); fix sent to the sub-agent. Grade: strong. Dependencies: T06.
+- Status: review (2026-12-29): plan PR #73 merged by the owner 19:37 UTC; PR #75 opened 19:41 UTC, merges before T10's #74. CI `Scripts` failed: the new test `test_pause_retry_waits` (sleep called 359 times in CI, once locally); review 1 (19:43) named the cause (the test patched the shared `time.sleep`, which Python 3.14's subprocess uses); fixed in ecc9756 (the test calls `twice` with merge-pr's own clock), review 2 (19:47): would approve, CI green. Would merge #75, then #74. Grade: strong. Dependencies: T06.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-watch`,
   `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report.md`, `.github/workflows/scripts-check.yaml`.
 - Change, the remarks of rudi's approving reviews and the findings of T06's run (kept in `../handoff.md` until now):
