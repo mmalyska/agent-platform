@@ -10,7 +10,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T05 Image and pods
 - [x] H01 Merge T01 to T05
 - [x] T06 Tests in the scratch repository
-- [ ] T09 Fixes from stage 4's reviews and tests
+- [x] T09 Fixes from stage 4's reviews and tests
 - [ ] T10 The orchestrator's rules from stage 4
 - [ ] T11 Image with T09 and T10
 - [ ] H02 Switch agent-platform to merge
@@ -109,7 +109,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T09 — Fixes from stage 4's reviews and tests
 
-- Status: review (2026-12-29): plan PR #73 merged by the owner 19:37 UTC; PR #75 opened 19:41 UTC, merges before T10's #74. CI `Scripts` failed: the new test `test_pause_retry_waits` (sleep called 359 times in CI, once locally); review 1 (19:43) named the cause (the test patched the shared `time.sleep`, which Python 3.14's subprocess uses); fixed in ecc9756 (the test calls `twice` with merge-pr's own clock), review 2 (19:47): would approve, CI green. Would merge #75, then #74. Grade: strong. Dependencies: T06.
+- Status: complete (2026-12-29): PR #75, two reviews (review 1: the new retry test patched the shared `time.sleep`, which Python 3.14's subprocess uses; fixed in ecc9756, review 2 would approve), merged by the owner 20:04 UTC (27a328f). Grade: strong. Dependencies: T06.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-watch`,
   `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report.md`, `.github/workflows/scripts-check.yaml`.
 - Change, the remarks of rudi's approving reviews and the findings of T06's run (kept in `../handoff.md` until now):

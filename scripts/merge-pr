@@ -31,7 +31,10 @@ STOPPERS = (gate.AUTHOR, gate.OWNER)  # only their stop issues count
 UNHEALTHY = ("Degraded", "Missing")
 PLAN = re.compile(r"^\s*Plan:\s*`?([\w.-]+/[\w.-]+):([\w./-]+)`?\s*$", re.M)
 REVERT_OF = re.compile(r"^\s*Revert-of:\s*`?([\w.-]+/[\w.-]+#\d+)`?\s*$", re.M)
+RESUME = re.compile(r"(`*)\s*resume[.!]*\s*\1\s*[.!]*", re.I)  # the first line of the owner's comment
 STOP_TITLE = re.compile(r"^\s*STOP:", re.I)
+# A GitHub read of the pause check that fails is tried once more after this many seconds, before merge-pr ends with exit 2.
+RETRY_SECONDS = 5
 # Closed pull requests updated this recently are listed, not searched: GitHub's search may still index a just-merged PR as open.
 RECENT = timedelta(days=7)
 
@@ -58,6 +61,15 @@ def pages(path, key=None):
         raise MergeError(str(e)) from e
 
 
+def twice(read, *args):
+    """A read of the pause check: one that fails is tried once more, RETRY_SECONDS later; the second failure is the error."""
+    try:
+        return read(*args)
+    except MergeError:
+        time.sleep(RETRY_SECONDS)
+        return read(*args)
+
+
 def plan_of(body):
     """The plan a description names, as (repository in lower case, path), or None."""
     found = {(r.lower(), p) for r, p in PLAN.findall(body or "")}
@@ -70,9 +82,10 @@ def revert_of(body):
 
 
 def resumed(comment):
-    """The owner's `Resume`: a comment by mmalyska whose first line is the word, in any case, with or without a full stop."""
-    first = ((comment.get("body") or "").strip().splitlines() or [""])[0].strip().rstrip(".!").strip()
-    return (comment.get("user") or {}).get("login") == gate.OWNER and first.lower() == "resume"
+    """The owner's `Resume`: a comment by mmalyska whose first line is the word, in any case, with or without a full stop,
+    also in backticks (`Resume`, `Resume`.)."""
+    first = ((comment.get("body") or "").strip().splitlines() or [""])[0].strip()
+    return (comment.get("user") or {}).get("login") == gate.OWNER and RESUME.fullmatch(first) is not None
 
 
 def merge_gate(repo, number):
@@ -128,18 +141,26 @@ def applications(repo, files):
         if not hits:
             continue
         meta, sync = app.get("metadata") or {}, status.get("sync") or {}
-        # A multi-source app has one revision per source, in the same order: take the one of the matching source.
+        # A multi-source app has one revision per source, in the same order: each matching source's, by its index.
         revisions = sync.get("revisions") or []
-        revision = (revisions[hits[0]] if hits[0] < len(revisions) else None) if multi else sync.get("revision")
+        matching = [{"index": i, "revision": (revisions[i] if i < len(revisions) else None) if multi else sync.get("revision")}
+                    for i in hits]
         found.append({
             "name": meta.get("name"), "namespace": meta.get("namespace"),
             "health": (status.get("health") or {}).get("status") or "Unknown",
-            "sync": sync.get("status") or "Unknown", "revision": revision,
+            "sync": sync.get("status") or "Unknown", "revision": matching[0]["revision"], "sources": matching,
             "automated": automated(spec),
             "needs_prune": [f"{r.get('kind')}/{r.get('namespace') or '-'}/{r.get('name')}" for r in status.get("resources") or []
                             if r.get("status") == "OutOfSync" and r.get("requiresPruning")],
         })
     return sorted(found, key=lambda a: (a["namespace"] or "", a["name"] or ""))
+
+
+def search(q, page):
+    got = gh(f"search/issues?q={quote(q)}&per_page=100&page={page}")
+    if got.get("incomplete_results"):
+        raise MergeError("GitHub's search for recovery PRs is incomplete")
+    return got
 
 
 class Merge:
@@ -240,11 +261,11 @@ class Merge:
         found = {}
         since = (datetime.now(timezone.utc) - RECENT).strftime("%Y-%m-%dT%H:%M:%SZ")
         for r in repos:
-            for p in pages(f"repos/{r}/pulls?state=open"):
+            for p in twice(pages, f"repos/{r}/pulls?state=open"):
                 found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
             page = 1
             while True:
-                got = gh(f"repos/{r}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}")
+                got = twice(gh, f"repos/{r}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}")
                 for p in got:
                     if p.get("merged_at") and (p.get("updated_at") or "") >= since:
                         found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
@@ -254,9 +275,7 @@ class Merge:
         q = " ".join(["is:pr", "is:merged", f"author:{gate.AUTHOR}", '"Revert-of"', "in:body"] + [f"repo:{r}" for r in repos])
         page = 1
         while True:
-            got = gh(f"search/issues?q={quote(q)}&per_page=100&page={page}")
-            if got.get("incomplete_results"):
-                raise MergeError("GitHub's search for recovery PRs is incomplete")
+            got = twice(search, q, page)
             for i in got["items"]:
                 found[f"{i['repository_url'].split('/repos/')[-1]}#{i['number']}"] = (i["user"]["login"], i.get("body"))
             if len(got["items"]) < 100:
@@ -267,7 +286,7 @@ class Merge:
             if login != gate.AUTHOR or not revert_of(body) or plan_of(body) != plan:
                 continue
             repo, number = key.split("#")
-            if not any(resumed(c) for c in pages(f"repos/{repo}/issues/{number}/comments")):
+            if not any(resumed(c) for c in twice(pages, f"repos/{repo}/issues/{number}/comments")):
                 out.append((key, body))
         return out
 

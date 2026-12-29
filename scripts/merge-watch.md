@@ -85,7 +85,8 @@ apps), matches the changed files itself, and reads the full Application only for
    leads here. merge-pr refuses every merge while the issue is open; the owner closes it.
 
 **Public texts hold no raw output.** The recovery PR and the stop issue name the failed checks, a fixed reason and links. Raw
-output of git, GitHub, kubectl and merge-pr (which may name a private host) goes to stderr and to `diagnostics` in `--json` only.
+output of git, GitHub, kubectl and merge-pr (which may name a private host) goes to stderr and to `diagnostics` in `--json` only. A refusal of merge-pr on the recovery PR is kept there whole, from its
+first line (the decision) to its last, up to 4000 characters.
 
 **A revert is never reverted:** a pull request with a `Revert-of:` line that breaks gets the stop issue, not a revert.
 

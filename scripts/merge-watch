@@ -34,6 +34,7 @@ RECOVER_MINUTES = 30     # for the whole recovery, from the original merge
 EMPTY_MINUTES = 3        # an empty list of runs is an answer only after this
 POLL = 20                # seconds between looks
 LATE_LOOK = 120          # seconds a late start may take for its one look
+REFUSAL = 4000           # characters of a merge-pr refusal kept in the diagnostics, from its start
 CAP = 10                 # lines per kind in the short verdict
 # Health, from good to bad. An app fails only when it got worse than its baseline; Progressing and Unknown are waited for.
 RANK = {"Healthy": 0, "Suspended": 0, "Progressing": 1, "Unknown": 1, "": 1, "Degraded": 2, "Missing": 3}
@@ -418,10 +419,11 @@ class MergeWatch:
         self.result = {"verdict": "error", "repository": repo, "pull_request": number, "commit": None, "checks": [], "notes": [],
                        "recovery": None, "stop_issue": None, "push": None, "error": None, "diagnostics": []}
 
-    def diag(self, text):
-        """Raw detail for the local reader only (stderr and --json), never for a public issue or PR."""
-        self.result["diagnostics"].append(text[:500])
-        print(f"merge-watch: {text[:500]}", file=sys.stderr)
+    def diag(self, text, limit=500):
+        """Raw detail for the local reader only (stderr and --json), never for a public issue or PR. Cut at the end, so the
+        first line stays."""
+        self.result["diagnostics"].append(text[:limit])
+        print(f"merge-watch: {text[:limit]}", file=sys.stderr)
 
     def merged(self, number):
         pr = gh(f"repos/{self.repo}/pulls/{number}")
@@ -518,7 +520,8 @@ class MergeWatch:
                 code, out, err = run([merge_pr, self.repo, str(number)], timeout=min(300, left))
                 if code == 0:
                     continue  # read the PR again: merged, or not after all
-                self.diag(f"merge-pr refused: {(out.strip() or err.strip())[-400:]}")
+                # merge-pr's whole answer: its first line names the decision, the next ones each check.
+                self.diag(f"merge-pr refused (exit {code}):\n{(out.strip() or err.strip())}", limit=REFUSAL)
             except WatchError as e:
                 self.diag(f"merge-pr could not run: {e}")  # timed out or missing: the PR is read again
             sleep(max(0.01, min(POLL, deadline - now())))

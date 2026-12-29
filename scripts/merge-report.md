@@ -19,8 +19,8 @@ requests that an agent merged (`mergedBy` is in `MERGE_REPORT_BOTS`, default `ag
   pull request, `<owner/repo>#<n> <title> <url>`, in the order of the merge across all repositories. The same text goes to
   standard output.
 - **A window without merges** sends nothing and prints nothing.
-- **No repository in mode `merge`** (the list as it is until the first one is switched) is a valid list: the run asks GitHub
-  nothing, sends nothing, prints nothing and exits 0. The file works with and without the `merging:` line.
+- **No repository in mode `merge`** (the list as it is until the first one is switched) is a valid list: the run makes no PR
+  queries (it still reads `repositories.yaml`), sends nothing, prints nothing and exits 0. The file works with and without the `merging:` line.
 - Merges by the owner do not count; they are not what the report is for.
 - Without `NTFY_URL` and `NTFY_TOKEN` it only prints. `--dry-run` prints and never sends.
 - Exit code 1 (so a schedule shows the failure): the list cannot be read, is not YAML, or has no `repositories:` map; `gh` fails for a repository (the others are still
@@ -41,9 +41,15 @@ plan puts the schedule in the trial pod, at 20:00 Europe/Warsaw. Create it once,
 
 1. Make sure the pod has `gh` logged in as `agent-rosie` (or any account that reads the repositories), `NTFY_URL` and
    `NTFY_TOKEN` (the agent image already sets the last two for `agent-ntfy`), and `yq` and `jq`. No list of repositories is needed: it comes from `repositories.yaml`.
-2. Create a schedule: cron `0 20 * * *`, time zone `Europe/Warsaw`, running the command `merge-report` in the trial pod
-   (Paseo's `create_schedule`, or the Schedules screen). If Paseo's schedules only start an agent and cannot run a command,
-   use a prompt that says: "Run `merge-report` and end. Change nothing." and keep the agent's mode read-only.
+2. Create a schedule: cron `0 20 * * *`, time zone `Europe/Warsaw`, in the trial pod (Paseo's `create_schedule`, or the
+   Schedules screen). Paseo's schedules start an agent, so the schedule is a prompt. This one worked in T06 (Paseo schedule
+   `df02201f`); use it word for word:
+
+   ```text
+   Run this shell command exactly as written, once: `merge-report; echo "exit=$?"` — no `--dry-run`, no other flags. Sending its ntfy push is the purpose of this run and the owner wants it; empty output with exit=0 means a day without agent merges. Do not edit any file, commit, push, or touch any repository or pull request. Report the exit code and the output, then end. If the exit code is not 0, say so on the first line.
+   ```
+
+   Do not shorten it to "Change nothing": with those words a model ran `--dry-run` and sent no push (T06, M8).
 3. Try it once with `run_schedule_once`, or by hand: `merge-report --dry-run`.
 
 To stop the reports, pause or delete the schedule. Nothing else depends on it.
