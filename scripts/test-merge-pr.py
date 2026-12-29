@@ -400,10 +400,23 @@ class MergePrTest(unittest.TestCase):
         self.assertEqual(self.merge_calls(), [])
 
     def test_pause_retry_waits(self):
-        self.fail_reads = {"search/issues": 1}
-        with mock.patch.object(mp.time, "sleep") as slept:
-            self.merge_pr("--dry-run")
-        slept.assert_called_once_with(0)
+        """`twice` waits once, RETRY_SECONDS (5), between a failed read and the second. Only merge-pr's own binding of `time`
+        is replaced: the shared module stays, since subprocess sleeps through it on some Pythons (3.14 in CI)."""
+        answers = [mp.MergeError("connection reset"), ["ok"]]
+
+        def read(path):
+            got = answers.pop(0)
+            if isinstance(got, Exception):
+                raise got
+            return got
+        with mock.patch.object(mp, "time") as clock:
+            self.assertEqual(mp.twice(read, "repos/x/pulls"), ["ok"])
+        clock.sleep.assert_called_once_with(5)
+        self.assertEqual(mp.RETRY_SECONDS, 5)
+        answers = [mp.MergeError("first"), mp.MergeError("second"), ["never read"]]
+        with mock.patch.object(mp, "time") as clock, self.assertRaisesRegex(mp.MergeError, "second"):
+            mp.twice(read, "repos/x/pulls")
+        clock.sleep.assert_called_once_with(5)
 
     def test_pause_belongs_to_its_plan(self):
         other = f"Revert.\n\nPlan: mmalyska/agent-platform:docs/plans/q/plan.md\nTask: T01\nRevert-of: mmalyska/app#5\n"
