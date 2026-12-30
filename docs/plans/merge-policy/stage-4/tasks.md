@@ -174,14 +174,14 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T07 — 30 days, and the spec's success criteria
 
-- Status: planned. Grade: standard. Dependencies: H02.
+- Status: in_progress (2026-12-30): the 30 days run from H02 (2026-12-30 07:47 UTC) to 2027-01-29; a line each Monday (a weekly heartbeat of the orchestrator, by the owner's word). Grade: standard. Dependencies: H02.
 - Change: each week, one line here: merges by agents, reverts, pushes "needs you", Codex use; any outage, data loss or wider permission
   caused by a merge.
 - Done: 30 days after H02, each success criterion of the spec has a result; the owner says whether they held (H05 of the plan).
 
 ## T08 — The plan for stage 5
 
-- Status: planned. Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
+- Status: in_progress (2026-12-30): a strong sub-agent started, by the owner's go; it may merge before T07 ends (owner, 2026-12-30). Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
 - Files: this file, `../handoff.md`, `../stage-5/plan.md`, `docs/handoff.md`.
 - Done: the plan for stage 5 (Renovate without Hermes; D7 again) is open as a PR. The 30-day result comes with T07.
 
