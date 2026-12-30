@@ -41,7 +41,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T01 — The Renovate policy and the `renovate` key
 
-- Status: planned. Grade: strong. Dependencies: none.
+- Status: in_progress (2026-12-30): stage 5 started by the owner's word ("start executing T08", after #77 merged); a strong sub-agent started. Grade: strong. Dependencies: none.
 - Files: agent-platform `agent-rules/renovate-policy.md` (new), `agent-rules/repositories.yaml` (the key `renovate: off|report|merge`, all
   `off`; the repositories of D10 that are not in the list yet, with `mode: off`), `agent-rules/README.md`.
 - Change: the policy as in plan.md, "rudi reviews by the policy": the substance of home-ops `.agents/policy/hermes-merge-policy.md` on

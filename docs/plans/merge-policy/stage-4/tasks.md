@@ -17,7 +17,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [ ] H03 Switch containers to merge
 - [ ] H04 Switch home-ops to merge
 - [ ] T07 30 days, and the spec's success criteria
-- [ ] T08 The plan for stage 5
+- [x] T08 The plan for stage 5
 - [ ] H05 Decide on stage 5
 
 ## Tests
@@ -181,7 +181,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T08 — The plan for stage 5
 
-- Status: in_progress (2026-12-30): a strong sub-agent started, by the owner's go; it may merge before T07 ends (owner, 2026-12-30). Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
+- Status: complete (2026-12-30): PR #77 (`stage-5/plan.md`, D1 to D13; `stage-5/tasks.md`, T01 to T11, H01 to H05, tests N1 to N13), three reviews (review 1: five findings; review 2: the file outside the list only; review 3 approved after the owner's comment), `merge-pr` refused only on the owner's path, merged by the owner 10:37 UTC (20f7e29). The owner kept D1 (rosie merges, rudi reviews) on 2026-12-30. Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
 - Files: this file, `../handoff.md`, `../stage-5/plan.md`, `docs/handoff.md`.
 - Done: the plan for stage 5 (Renovate without Hermes; D7 again) is open as a PR. The 30-day result comes with T07.
 
