@@ -56,7 +56,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T02 — `merge-gate` and `merge-pr` for Renovate PRs
 
-- Status: review (2026-12-30): PR #80 opened 11:07 UTC, in parallel with T03; T02 merges first. Grade: strong. Dependencies: T01.
+- Status: review (2026-12-30): PR #80 opened 11:07 UTC, in parallel with T03; T02 merges first. Review 1 (11:08): four findings (exact revert by tree, an open recovery blocks despite `Resume`, report mode not `may-approve`, classify before the switches); fix round started. Grade: strong. Dependencies: T01.
 - Files: agent-platform `scripts/merge-gate`, `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`,
   `scripts/test-merge-pr.py`.
 - Change: the gate's Renovate path (plan.md, "rudi reviews by the policy"): for a PR by `bendo-bot[bot]` the repository's `renovate`
