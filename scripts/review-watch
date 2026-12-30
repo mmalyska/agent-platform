@@ -15,9 +15,10 @@
 #      nor `merge`, or against the gate, is one push to the owner.
 #   4. looks for Renovate PRs (by bendo-bot[bot]) in the repositories whose `renovate` is `report` or `merge` in
 #      agent-rules/repositories.yaml on the default branch of agent-platform, read at every round. A head commit without a
-#      review by rudi-the-brain whose checks have all ended is started through Hub (`review-missing`) at once, again 10 minutes
-#      later if still without a review, then left to the daily summary. At most three such starts per round; a head whose
-#      checks still run is not started and not counted. None while a review runs.
+#      review by rudi-the-brain whose checks have all ended (each check run and status context, every page) is started
+#      through Hub (`review-missing`) at once, again 10 minutes later if still without a review, then left to the daily
+#      summary. At most three such starts per round; a head whose checks still run is not started and not counted. None while
+#      a review runs.
 #
 # Usage: review-watch          run for ever
 #        review-watch --once   one round, for tests and by hand
@@ -278,15 +279,22 @@ renovate_query='query($q: String!, $endCursor: String) {
     nodes { ... on PullRequest {
       number createdAt isDraft headRefOid repository { nameWithOwner }
       reviews(last: 20, author: "'"$reviewer"'") { nodes { state commit { oid } } }
-      commits(last: 1) { nodes { commit { oid statusCheckRollup { state } } } }
     } }
   }
 }'
+# Every check run and status context of one commit, page by page. The rollup's own state is not used: a failed check makes
+# it FAILURE while another one still runs.
+checks_query='query($owner: String!, $name: String!, $oid: GitObjectID!, $endCursor: String) {
+  repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {
+    statusCheckRollup { contexts(first: 100, after: $endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { __typename ... on CheckRun { status } ... on StatusContext { state } }
+    } }
+  } } }
+}'
 
-# Prints one line per open Renovate PR whose head commit has no review by rudi, oldest first:
-# "<repo>#<number> <head sha> <ended: true|false>". <ended> is false while a check of the head runs or a required one has not
-# reported (GitHub's rollup PENDING or EXPECTED); a head without any check has nothing to wait for. Fails when the list or
-# GitHub cannot be read.
+# Prints one line per open Renovate PR whose head commit has no review by rudi, oldest first: "<repo>#<number> <head sha>".
+# Fails when the list or GitHub cannot be read.
 renovate_prs() {
   local conf repos q r
   conf=$(gh api "repos/$list_repo/contents/$list_path?ref=HEAD" | jq -r .content | base64 -d | yq -o=json .) || return 1
@@ -299,25 +307,42 @@ renovate_prs() {
     [.[].data.search.nodes[]] | sort_by(.createdAt, .number) | .[] | select(.isDraft | not)
     | .headRefOid as $h
     | select([.reviews.nodes[] | select(.state != "PENDING" and .commit.oid == $h)] | length == 0)
-    | ([.commits.nodes[] | select(.commit.oid == $h) | .commit.statusCheckRollup.state] | first // null) as $s
-    | "\(.repository.nameWithOwner)#\(.number) \($h) \($s != "PENDING" and $s != "EXPECTED")"'
+    | "\(.repository.nameWithOwner)#\(.number) \($h)"'
+}
+
+# head_checks <repo> <sha>: prints "ended" when no check run of the commit is other than completed (queued, in progress,
+# waiting, pending, requested) and no status context is pending or expected, over all pages; "running" otherwise; "missing"
+# when GitHub has no such commit. A commit without any check has nothing to wait for. Fails when GitHub cannot be read.
+head_checks() {
+  gh api graphql --paginate -f query="$checks_query" -f owner="${1%/*}" -f name="${1#*/}" -f oid="$2" | jq -rse '
+    if length == 0 or any(.[]; .data.repository.object == null) then "missing"
+    else [.[].data.repository.object.statusCheckRollup.contexts.nodes[]?] as $c
+      | if any($c[]; if .__typename == "StatusContext" then .state == "PENDING" or .state == "EXPECTED"
+                     else .status != "COMPLETED" end)
+        then "running" else "ended" end
+    end'
 }
 
 check_renovate() {
-  local prs t key sha ended e starts last started=0 busy="" code
+  local prs t key sha checks e starts last started=0 busy="" code
   if ! prs=$(renovate_prs); then log "Renovate: the list or GitHub could not be read"; return; fi
   t=$(now)
   set_state --argjson keys "$(cut -d' ' -f1 <<<"$prs" | jq -R 'select(length > 0)' | jq -s .)" \
     '.renovate = ((.renovate // {}) | with_entries(select(.key as $k | $keys | index($k))))'
-  while read -r key sha ended; do
+  while read -r key sha; do
     [ -n "$key" ] || continue
-    if [ "$ended" != true ]; then log "$key ${sha:0:7}: Renovate, no review, its checks still run: not started yet"; continue; fi
     e=$(jq -c --arg k "$key" --arg s "$sha" '.renovate[$k] // {} | select(.sha == $s)' "$state_file")
     [ -n "$e" ] || e=$(jq -nc --arg s "$sha" '{sha: $s, starts: 0, last_start: null}')
     starts=$(jq -r .starts <<<"$e"); last=$(jq -r '.last_start // 0' <<<"$e")
     [ "$starts" -ge 2 ] && continue
     [ "$starts" -eq 1 ] && [ "$t" -lt $((last + second_start)) ] && continue
     if [ "$started" -ge "$renovate_starts" ]; then log "$key ${sha:0:7}: Renovate, waits for the next round ($renovate_starts started)"; continue; fi
+    if ! checks=$(head_checks "${key%#*}" "$sha"); then log "$key ${sha:0:7}: Renovate, its checks could not be read: not started"; continue; fi
+    case "$checks" in
+      ended) ;;
+      missing) log "$key ${sha:0:7}: Renovate, GitHub has no such commit: skipped"; continue ;;
+      *) log "$key ${sha:0:7}: Renovate, no review, its checks still run: not started yet"; continue ;;
+    esac
     if [ -z "$busy" ]; then if review_running; then busy=yes; else busy=no; fi; fi
     if [ "$busy" = yes ]; then log "Renovate: a review runs or paseo cannot tell: no start in this round"; return; fi
     started=$((started + 1))

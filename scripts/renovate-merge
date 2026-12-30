@@ -145,7 +145,7 @@ def stamp(text):
 
 
 def approved(repos):
-    """{repository in lower case: [numbers]} of the open Renovate PRs whose head commit rudi approved, rudi's latest review of it
+    """{repository in lower case: [(number, head sha)]} of the open Renovate PRs whose head commit rudi approved, rudi's latest review of it
     being an approval; oldest first. merge-pr checks all of this again."""
     q = " ".join(["is:pr", "is:open", "draft:false", f"author:{RENOVATE_SEARCH}"] + [f"repo:{r}" for r in repos])
     found = {}
@@ -156,7 +156,7 @@ def approved(repos):
         reviews = sorted((r for r in n["reviews"]["nodes"] if r["state"] != "PENDING" and (r.get("commit") or {}).get("oid") == head),
                          key=lambda r: r.get("submittedAt") or "")
         if reviews and reviews[-1]["state"] == "APPROVED":
-            found.setdefault(n["repository"]["nameWithOwner"].lower(), []).append(n["number"])
+            found.setdefault(n["repository"]["nameWithOwner"].lower(), []).append((n["number"], head))
     return {r: sorted(ns) for r, ns in found.items()}
 
 
@@ -171,6 +171,38 @@ def merged_today(repo, t):
             and n["repository"]["nameWithOwner"].lower() == repo.lower()}
 
 
+class StateError(Exception):
+    """The state file is there but cannot be read or is not valid. Nothing merges, and the file is left as it is."""
+
+
+def _number(x):
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _table(state, key, entry):
+    got = state.get(key, {})
+    return isinstance(got, dict) and all(isinstance(k, str) and entry(v) for k, v in got.items())
+
+
+def valid(state):
+    """Does the state have the shape renovate-merge writes?"""
+    return (isinstance(state, dict) and not set(state) - {"watching", "pending", "held", "merged", "errors"}
+            and _table(state, "watching", lambda e: isinstance(e, dict) and _number(e.get("pull_request")))
+            and _table(state, "pending", lambda e: isinstance(e, dict) and _number(e.get("pull_request"))
+                       and isinstance(e.get("head"), str))
+            and _table(state, "held", lambda e: isinstance(e, dict) and isinstance(e.get("resume_on"), str)
+                       and re.fullmatch(r"[\w.-]+/[\w.-]+#\d+", e["resume_on"]) is not None and _number(e.get("since")))
+            and _table(state, "merged", lambda e: isinstance(e, dict) and isinstance(e.get("day"), str)
+                       and isinstance(e.get("prs"), list) and all(_number(n) for n in e["prs"]))
+            and _table(state, "errors", _number))
+
+
+def closes_in(t):
+    """Seconds from t to 22:00 Europe/Warsaw of the same day (0 or less once it is past)."""
+    d = local(t)
+    return d.replace(hour=CLOSE_HOUR, minute=0, second=0, microsecond=0).timestamp() - t
+
+
 class RenovateMerge:
     def __init__(self, dry_run=False, state_path=None):
         self.dry_run = dry_run
@@ -178,18 +210,28 @@ class RenovateMerge:
                                  or pathlib.Path.home() / ".local/state/renovate-merge/state.json")
         self.lock = threading.Lock()
         self.threads = {}  # repository -> the thread that runs its merge-watch
+        self.state_alerted = False
 
-    # --- The state: {"watching": {repo: {...}}, "held": {repo: {...}}, "merged": {repo: {"day", "prs"}}, "errors": {"repo#n": k}}
+    # --- The state: {"watching": {repo: {...}}, "pending": {repo: {...}}, "held": {repo: {...}}, "merged": {repo: {"day", "prs"}},
+    # "errors": {"repo#n": k}}. Empty only when the file does not exist yet; one that cannot be read or is not valid is a StateError.
     def read(self):
         with self.lock:
             return self._load()
 
     def _load(self):
         try:
-            got = json.loads(self.path.read_text())
-            return got if isinstance(got, dict) else {}
-        except (OSError, ValueError):
+            text = self.path.read_text()
+        except FileNotFoundError:
             return {}
+        except OSError as e:
+            raise StateError(f"{self.path} cannot be read: {e}") from e
+        try:
+            got = json.loads(text)
+        except ValueError as e:
+            raise StateError(f"{self.path} is not JSON: {e}") from e
+        if not valid(got):
+            raise StateError(f"{self.path} is not a state of renovate-merge")
+        return got
 
     def update(self, change):
         """change(state) under the lock, then written atomically. A dry run writes nothing."""
@@ -205,7 +247,9 @@ class RenovateMerge:
 
     # --- One cycle
     def cycle(self):
+        self.read()  # a state that cannot be read stops the cycle before anything else
         self.watch_again()
+        self.settle_pending()
         listing = gate.Gate(gate.LIST_REPO, 0)
         try:
             repos = listing.repositories()
@@ -226,6 +270,8 @@ class RenovateMerge:
         for repo in mine:
             if repo in state.get("watching", {}):
                 log(f"{repo}: the merge of #{state['watching'][repo]['pull_request']} is still being watched")
+            elif repo in state.get("pending", {}):
+                log(f"{repo}: it is not known yet whether #{state['pending'][repo]['pull_request']} merged")
             elif repo in state.get("held", {}):
                 log(f"{repo}: held until the owner writes Resume on {state['held'][repo]['resume_on']}")
             else:
@@ -239,10 +285,13 @@ class RenovateMerge:
             log(f"nothing merges in this cycle: {e}")
             return
         for repo in free:
-            numbers = waiting.get(repo.lower(), [])
-            self.forget_errors(repo, numbers)
-            if not numbers:
+            prs = waiting.get(repo.lower(), [])
+            self.forget_errors(repo, [n for n, _ in prs])
+            if not prs:
                 continue
+            if not in_window(now()):
+                log(f"{local(now()).strftime('%H:%M')} Europe/Warsaw: the window closed during the cycle, nothing more merges")
+                return
             if limit is not None:
                 try:
                     count = len(merged_today(repo, t) | self.merged_by_me(repo, t))
@@ -250,15 +299,25 @@ class RenovateMerge:
                     log(f"{repo}: cannot count today's merges, none in this cycle: {e}")
                     continue
                 if count >= limit:
-                    log(f"{repo}: {count} Renovate merges today, the limit is {limit}: {len(numbers)} approved wait for tomorrow")
+                    log(f"{repo}: {count} Renovate merges today, the limit is {limit}: {len(prs)} approved wait for tomorrow")
                     continue
-            self.merge_one(repo, numbers)
+            self.merge_one(repo, prs)
 
-    def merge_one(self, repo, numbers):
-        """merge-pr on each PR, oldest first, until one merges, merge-pr fails, or a refusal holds the whole repository."""
-        for number in numbers:
-            got = self.merge_pr(repo, number)
-            decision, key = got.get("decision"), f"{repo}#{number}"
+    def merge_one(self, repo, prs):
+        """merge-pr on each PR, oldest first, until one merges, merge-pr fails, a refusal holds the whole repository, or the
+        window closes. Each attempt is written to the state before merge-pr runs, so that an answer lost to a timeout, an error
+        or a restart is settled against GitHub before anything else merges in the repository."""
+        for number, head in prs:
+            key = f"{repo}#{number}"
+            left = closes_in(now())
+            if not in_window(now()) or left <= 0:
+                log(f"{key}: {local(now()).strftime('%H:%M')} Europe/Warsaw, the window closed: not tried")
+                return
+            self.update(lambda s: s.setdefault("pending", {}).__setitem__(
+                repo, {"pull_request": number, "head": head, "since": int(now())}))
+            # merge-pr may not run past 22:00: one that is still running then is stopped, and its outcome settled on GitHub.
+            got = self.merge_pr(repo, number, timeout=min(MERGE_PR_TIMEOUT, left))
+            decision = got.get("decision")
             if decision == "merged":
                 log(f"{key}: merged ({str(got.get('merge_commit') or 'merge commit unknown')[:7]}), watching it")
                 self.update(lambda s: s.get("errors", {}).pop(key, None))
@@ -266,21 +325,52 @@ class RenovateMerge:
                 self.start_watch(repo, number)
                 return
             if decision == "would merge":
+                self.update(lambda s: s.get("pending", {}).pop(repo, None))
                 log(f"{key}: would merge, then watch it; the next PR in {repo} would wait for the watch (dry run)")
                 return
             if decision == "refused":
                 failed = [c for c in got.get("checks") or [] if not c.get("ok")]
                 log(f"{key}: refused: " + "; ".join(f"{c.get('check')}: {c.get('detail')}" for c in failed))
-                self.update(lambda s: s.get("errors", {}).pop(key, None))
+                self.update(lambda s: (s.get("errors", {}).pop(key, None), s.get("pending", {}).pop(repo, None)))
                 if any(c.get("check") in REPO_WIDE for c in failed):
                     return
                 continue
-            self.merge_error(repo, number, got.get("error") or f"decision {decision}")
+            self.settle(repo, number, got.get("error") or f"decision {decision}")
             return
 
-    def merge_pr(self, repo, number):
+    def settle(self, repo, number, error=None):
+        """The outcome of an attempt is not known: did the PR merge? GitHub says. Merged: it is watched before anything else
+        merges in the repository. Not merged: the attempt is over (an error counts toward the push). GitHub cannot tell: the
+        attempt stays pending, and the repository waits for the next cycle."""
+        key = f"{repo}#{number}"
+        try:
+            pr = gate.gh(f"repos/{repo}/pulls/{number}")
+        except gate.GateError as e:
+            log(f"{key}: the outcome of merge-pr is not known and GitHub cannot tell, {repo} waits: {e}")
+            return
+        if pr.get("merged"):
+            log(f"{key}: merge-pr gave no answer ({error or 'lost'}), but GitHub says it merged: watching it")
+            self.update(lambda s: s.get("errors", {}).pop(key, None))
+            self.record_merge(repo, number)
+            self.start_watch(repo, number)
+            return
+        self.update(lambda s: s.get("pending", {}).pop(repo, None))
+        if error:
+            self.merge_error(repo, number, error)
+        else:
+            log(f"{key}: the attempt cut off by a restart did not merge")
+
+    def settle_pending(self):
+        """Attempts left by a restart (or by GitHub not answering): settled before the window or the switch is looked at, since a
+        merge that went through must be watched in any case."""
+        for repo, p in sorted(self.read().get("pending", {}).items()):
+            if repo in self.read().get("watching", {}):
+                continue
+            self.settle(repo, p["pull_request"])
+
+    def merge_pr(self, repo, number, timeout=MERGE_PR_TIMEOUT):
         args = [os.environ.get("MERGE_PR") or "merge-pr", repo, str(number), "--json"] + (["--dry-run"] if self.dry_run else [])
-        code, out, err = run(args, timeout=MERGE_PR_TIMEOUT)
+        code, out, err = run(args, timeout=max(1, int(timeout)))
         try:
             got = json.loads(out)
             if isinstance(got, dict) and got.get("decision"):
@@ -325,7 +415,8 @@ class RenovateMerge:
     # --- The watch
     def start_watch(self, repo, number, again=False):
         if not again:
-            self.update(lambda s: s.setdefault("watching", {}).__setitem__(repo, {"pull_request": number, "since": int(now())}))
+            self.update(lambda s: (s.setdefault("watching", {}).__setitem__(repo, {"pull_request": number, "since": int(now())}),
+                                   s.get("pending", {}).pop(repo, None)))
         thread = threading.Thread(target=self.watch, args=(repo, number), name=f"watch {repo}#{number}", daemon=True)
         self.threads[repo] = thread
         thread.start()
@@ -355,7 +446,10 @@ class RenovateMerge:
             self.watched(repo, number, result)
         except Exception as e:  # never leave a repository marked as watched by a thread that died
             log(f"{repo}#{number}: the watch failed: {traceback.format_exc()[-500:]}")
-            self.watched(repo, number, {"verdict": "error", "error": f"{type(e).__name__}: {e}"})
+            try:
+                self.watched(repo, number, {"verdict": "error", "error": f"{type(e).__name__}: {e}"})
+            except Exception:  # the state cannot be written: it stays "watching", so nothing more merges there
+                log(f"{repo}#{number}: the end of the watch could not be recorded: {traceback.format_exc()[-300:]}")
 
     def watched(self, repo, number, result):
         key, verdict = f"{repo}#{number}", result.get("verdict")
@@ -394,6 +488,15 @@ class RenovateMerge:
                 log(f"{repo}: the owner wrote Resume on {h['resume_on']}" + (" (dry run: it stays held)" if self.dry_run else ""))
                 self.update(lambda s: s.get("held", {}).pop(repo, None))
 
+    def state_failed(self, error):
+        """Nothing merges; the file stays as it is; one push. Returns the exit code."""
+        log(f"the state cannot be used, nothing merges: {error}")
+        if not self.state_alerted and not self.dry_run:
+            self.state_alerted = True
+            push("Renovate merges stopped: needs you", f"renovate-merge cannot use its state, so it merges nothing and stops: "
+                 f"{str(error)[:300]}. Fix or remove the file by hand, after checking that no merge is unwatched.", "urgent")
+        return 2
+
     def join(self):
         for thread in list(self.threads.values()):
             thread.join()
@@ -420,6 +523,8 @@ def main():
     if args.once or args.dry_run:
         try:
             rm.cycle()
+        except StateError as e:
+            return rm.state_failed(e)
         finally:
             rm.join()
         return 0
@@ -428,6 +533,9 @@ def main():
     while True:
         try:
             rm.cycle()
+        except StateError as e:  # fail closed: the watches running end, then the container stops
+            rm.join()
+            return rm.state_failed(e)
         except Exception:  # a cycle that fails is logged; the next one tries again
             log(f"the cycle failed: {traceback.format_exc()[-800:]}")
         sleep(interval)

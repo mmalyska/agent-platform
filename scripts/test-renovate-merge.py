@@ -60,6 +60,8 @@ class World:
         self.decisions = {}     # "repo#n" -> merge-pr's answer: a decision, or a whole dict
         self.verdicts = {}      # "repo#n" -> merge-watch's answer
         self.gates = {}         # "repo#n" -> an Event merge-watch waits for
+        self.on_merge_pr = None # called with "repo#n" at each merge-pr call, e.g. to move the clock on
+        self.github_down = False  # reads of a single PR fail
         self.calls = []
         self.searches = []
         self.lock = threading.Lock()
@@ -111,13 +113,24 @@ class World:
             if text is None:
                 return 1, "", "HTTP 404"
             return 0, json.dumps({"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}), ""
+        if parts[3] == "pulls" and len(parts) == 5:
+            if self.github_down:
+                return 1, "", "HTTP 502"
+            merged = any((m["repo"], m["number"]) == ("/".join(parts[1:3]), int(parts[4])) for m in self.merged)
+            return 0, json.dumps({"number": int(parts[4]), "merged": merged}), ""
         if parts[3] == "issues" and parts[5] == "comments":
             return 0, json.dumps(self.comments.get(f"{parts[1]}/{parts[2]}#{parts[4]}", []) if "page=1" in query else []), ""
         raise AssertionError(f"unexpected path {path}")
 
     def merge_pr(self, repo, number, dry):
         key = f"{repo}#{number}"
+        if self.on_merge_pr:
+            self.on_merge_pr(key)
         got = self.decisions.get(key, "would merge" if dry else "merged")
+        if got == "merged, answer lost":   # GitHub merged it; merge-pr's answer never came (a timeout, a kill)
+            self.open = [p for p in self.open if (p["repo"], p["number"]) != (repo, number)]
+            self.merged.append({"repo": repo, "number": number, "by": "agent-rosie", "at": "2026-12-30T08:00:00Z"})
+            return 127, "", "merge-pr: timed out"
         if isinstance(got, str):
             got = {"decision": got, "checks": [], "merge_commit": "m" + str(number) if got == "merged" else None, "error": None}
         if got["decision"] == "merged":
@@ -219,6 +232,100 @@ class OneAtATime(Base):
         self.assertEqual(self.world.merge_prs(), ["mmalyska/app#2"])
 
 
+class LostAnswers(Base):
+    def test_a_lost_answer_after_a_merge(self):
+        self.world.pr("mmalyska/app", 1)
+        self.world.pr("mmalyska/app", 2)
+        self.world.decisions["mmalyska/app#1"] = "merged, answer lost"
+        self.world.gates["mmalyska/app#1"] = release = threading.Event()
+        self.cycle(wait=False)
+        self.cycle(wait=False)
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"], "nothing more merges before the watch ended")
+        self.assertEqual(self.world.watches(), ["mmalyska/app#1"], "GitHub says it merged: it is watched")
+        release.set()
+        self.rm.join()
+        self.cycle()
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1", "mmalyska/app#2"])
+        self.assertEqual(self.pushes, [])
+
+    def test_a_restart_before_the_answer_was_recorded(self):
+        """The attempt was written before merge-pr ran; GitHub merged it; the process died before it recorded the answer."""
+        self.world.pr("mmalyska/app", 2)
+        self.world.merged.append({"repo": "mmalyska/app", "number": 1, "by": "agent-rosie", "at": "2026-12-30T08:00:00Z"})
+        self.state_file.write_text(json.dumps({"pending": {"mmalyska/app": {"pull_request": 1, "head": "h1", "since": 0}}}))
+        self.world.gates["mmalyska/app#1"] = release = threading.Event()
+        self.t = at("2026-12-30T23:00:00")   # outside the window: the merge is watched all the same
+        self.cycle(wait=False, new=True)
+        self.assertEqual((self.world.watches(), self.world.merge_prs()), (["mmalyska/app#1"], []))
+        release.set()
+        self.rm.join()
+        self.t = at("2026-12-31T08:00:00")
+        self.cycle()
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#2"])
+        self.assertEqual(self.saved().get("pending"), {})
+
+    def test_the_attempt_is_written_before_merge_pr_runs(self):
+        self.world.pr("mmalyska/app", 1)
+        seen = []
+        self.world.on_merge_pr = lambda key: seen.append(self.saved().get("pending"))
+        self.cycle()
+        self.assertEqual(seen, [{"mmalyska/app": {"pull_request": 1, "head": "h1", "since": int(self.t)}}])
+
+    def test_a_cut_off_attempt_that_did_not_merge(self):
+        self.world.pr("mmalyska/app", 1)
+        self.state_file.write_text(json.dumps({"pending": {"mmalyska/app": {"pull_request": 1, "head": "h1", "since": 0}}}))
+        self.cycle(new=True)
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"], "not merged: the repository goes on")
+        self.assertEqual(self.pushes, [])
+
+    def test_github_cannot_tell(self):
+        self.world.pr("mmalyska/app", 2)
+        self.world.pr("mmalyska/web", 5)
+        self.state_file.write_text(json.dumps({"pending": {"mmalyska/app": {"pull_request": 1, "head": "h1", "since": 0}}}))
+        self.world.github_down = True
+        self.cycle(new=True)
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/web#5"], "the repository waits until GitHub tells")
+        self.assertIn("mmalyska/app", self.saved()["pending"])
+        self.world.github_down = False
+        self.cycle()
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/web#5", "mmalyska/app#2"])
+
+
+class State(Base):
+    def test_corrupt_state_merges_nothing_and_stays(self):
+        for text in ("{not json", '{"watching": []}', '{"held": {"mmalyska/app": {"resume_on": "x"}}}', "[]", '{"other": {}}'):
+            with self.subTest(text):
+                self.world.calls.clear()
+                self.pushes.clear()
+                self.world.open.clear()
+                self.world.pr("mmalyska/app", 1)
+                self.state_file.write_text(text)
+                code = DryRun.main(self, "--once")[0]
+                self.assertEqual(code, 2)
+                self.assertEqual(self.world.calls, [], "no call at all, so no merge")
+                self.assertEqual(self.state_file.read_text(), text, "the file stays as it is")
+                self.assertEqual([p[0] for p in self.pushes], ["Renovate merges stopped: needs you"])
+
+    def test_unreadable_state(self):
+        self.state_file.mkdir()
+        self.world.pr("mmalyska/app", 1)
+        self.assertEqual(DryRun.main(self, "--once")[0], 2)
+        self.assertEqual(self.world.merge_prs(), [])
+        self.assertTrue(self.state_file.is_dir())
+
+    def test_no_file_yet(self):
+        self.world.pr("mmalyska/app", 1)
+        self.assertEqual(DryRun.main(self, "--once")[0], 0)
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"])
+        self.assertTrue(rm.valid(self.saved()))
+
+    def test_the_loop_stops_on_a_corrupt_state(self):
+        self.state_file.write_text("{not json")
+        with mock.patch.object(rm, "sleep", lambda s: self.fail("the loop went on")):
+            self.assertEqual(DryRun.main(self)[0], 2)
+        self.assertEqual(self.state_file.read_text(), "{not json")
+
+
 class Window(Base):
     def test_06_to_22_europe_warsaw(self):
         for when, merges in (("2026-12-30T05:59:59", False), ("2026-12-30T06:00:00", True), ("2026-12-30T21:59:59", True),
@@ -231,6 +338,41 @@ class Window(Base):
                     self.t = at(when)
                     self.cycle(new=True)
                 self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"] if merges else [])
+
+    def test_the_clock_moves_during_a_cycle(self):
+        """Each attempt looks at the clock again, across repositories too: nothing is tried at or after 22:00."""
+        self.world.pr("mmalyska/app", 1)
+        self.world.pr("mmalyska/app", 2)
+        self.world.pr("mmalyska/web", 5)
+        self.world.decisions["mmalyska/app#1"] = refusal("hold_paths")
+        self.t = at("2026-12-30T21:58:30")
+
+        def slow(key):
+            self.t += 90   # each merge-pr takes a minute and a half
+        self.world.on_merge_pr = slow
+        self.cycle()
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"], "app#2 would start at 22:00:00, web#5 after it")
+        self.world.calls.clear()
+        self.world.decisions.clear()
+        self.world.verdicts["mmalyska/app#1"] = {"verdict": "healthy"}
+        self.world.gates["mmalyska/web#5"] = release = threading.Event()
+        self.t = at("2026-12-30T21:59:00")
+        self.cycle(wait=False)
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"], "web#5 would start at 22:00:30")
+        self.assertEqual(self.world.watches(), ["mmalyska/app#1"], "the watch that started before 22:00 goes on")
+        release.set()
+        self.rm.join()
+
+    def test_merge_pr_may_not_run_past_22(self):
+        self.world.pr("mmalyska/app", 1)
+        timeouts = []
+        real = self.world.run
+        self.world.run = lambda args, data=None, timeout=None: (timeouts.append(timeout) if args[0] == "merge-pr" else None,
+                                                                real(args, data, timeout))[1]
+        self.t = at("2026-12-30T21:57:00")
+        with mock.patch.object(rm, "run", self.world.run):
+            self.cycle()
+        self.assertEqual(timeouts, [180])
 
     def test_a_watch_goes_on_after_22(self):
         self.state_file.write_text(json.dumps({"watching": {"mmalyska/app": {"pull_request": 1, "since": 0}}}))

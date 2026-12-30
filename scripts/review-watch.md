@@ -105,9 +105,11 @@ ends without a review. review-watch is the net:
   the default branch of agent-platform, read at every round (`REVIEW_WATCH_REPOS` does not limit them). With none, or when the list
   cannot be read, nothing starts.
 - **Which PRs:** open, not drafts, by `bendo-bot[bot]`, whose head commit has no review by `rudi-the-brain` and **whose checks have all
-  ended** (GitHub's rollup of the head commit is neither `PENDING` nor `EXPECTED`; a failed check has ended too, and a head without any
-  check has nothing to wait for). A head whose checks still run is not started and not counted; it is started in the first round after
-  they end.
+  ended**. That is read per head, from every check run and status context of the commit, every page of them: none may be a check
+  run that is not completed (queued, in progress, waiting, pending, requested) nor a status that is pending or expected. A failed
+  check has ended too, but GitHub's summary state of the commit (FAILURE) is not used, since it says so while another check still
+  runs. A head without any check has nothing to wait for. A head whose commit GitHub does not have, or whose checks cannot be read,
+  is skipped. A head whose checks still run is not started and not counted; it is started in the first round after they end.
 - **When:** start 1 at once, start 2 ten minutes later if there is still no review, then nothing more and no push: a Renovate PR
   without a review is listed in the daily summary. A new commit starts the count again; a failed start (Hub not `202`) is tried again
   in the next round.
@@ -115,7 +117,8 @@ ends without a review. review-watch is the net:
   runs (or `paseo ls` fails), as for the others.
 
 The body is the same as for a commit, with `"reason": "renovate: no review of the latest commit"`; the idempotency key has the same
-form. Each round costs one more read of repositories.yaml and one more search (a page per 100 Renovate PRs).
+form. Each round costs one more read of repositories.yaml and one more search (a page per 100 Renovate PRs), and one query (a page
+per 100 checks) per Renovate head without a review that is due for a start.
 
 ## Settings
 
