@@ -13,6 +13,11 @@
 #      one of its review threads. Each such reply gets the same two starts and one push;
 #   3. checks each approval by rudi-the-brain with `merge-gate`. An approval in a repository whose mode is neither `approve`
 #      nor `merge`, or against the gate, is one push to the owner.
+#   4. looks for Renovate PRs (by bendo-bot[bot]) in the repositories whose `renovate` is `report` or `merge` in
+#      agent-rules/repositories.yaml on the default branch of agent-platform, read at every round. A head commit without a
+#      review by rudi-the-brain whose checks have all ended is started through Hub (`review-missing`) at once, again 10 minutes
+#      later if still without a review, then left to the daily summary. At most three such starts per round; a head whose
+#      checks still run is not started and not counted. None while a review runs.
 #
 # Usage: review-watch          run for ever
 #        review-watch --once   one round, for tests and by hand
@@ -28,7 +33,7 @@
 #   REVIEW_WATCH_TIMES     three numbers of seconds, default "300 600 1200": start 1 after the commit was first seen, start 2
 #                          after start 1 (also the least time between a start and the push), the push after it was first seen
 #   REVIEW_WATCH_NOW       the time in epoch seconds, for tests only
-# `gh` must be logged in as an account that may read the repositories.
+# `gh` must be logged in as an account that may read the repositories; `jq` and `yq` must be installed.
 # shellcheck disable=SC2016 # the $ in single quotes are jq and GraphQL variables
 set -u -o pipefail
 
@@ -46,6 +51,9 @@ read -r first_start second_start give_up extra <<<"${REVIEW_WATCH_TIMES:-300 600
 for n in "$first_start" "$second_start" "$give_up" "${extra:-0}"; do
   [[ "$n" =~ ^[0-9]+$ ]] && [ -z "$extra" ] || { echo "REVIEW_WATCH_TIMES needs three numbers of seconds" >&2; exit 2; }
 done
+renovate_starts=3   # Renovate starts per round (stage 5, D4)
+list_repo=mmalyska/agent-platform
+list_path=agent-rules/repositories.yaml
 longest_review=3600  # the push waits for a running review until this many seconds after the commit was first seen
 gate_errors=3        # rounds in which merge-gate may fail before that is reported
 
@@ -148,12 +156,15 @@ review_running() { # true when the daemon runs an agent, or when that cannot be 
   return 1
 }
 
-start_review() { # start_review <repo> <number> <sha> <attempt> [<reply id> <round>]; prints Hub's HTTP code
+# start_review <repo> <number> <sha> <attempt> [<reply id> <round> [<reason>]]; prints Hub's HTTP code
+start_review() {
   if [ -z "${REVIEW_WEBHOOK_URL:-}" ] || [ -z "${REVIEW_WEBHOOK_SECRET:-}" ]; then echo "no-webhook"; return; fi
   local body key="review-${1/\//.}-$2-$3-$4"
   body=$(jq -nc --arg r "$1" --argjson n "$2" --arg s "$3" --argjson a "$4" --arg c "${5:-}" --arg round "${6:-}" \
+    --arg why "${7:-}" \
     '{repository: $r, pull_request: $n, head_sha: $s, attempt: $a}
-     + if $c == "" then {reason: "no review of the latest commit"}
+     + if $why != "" then {reason: $why}
+       elif $c == "" then {reason: "no review of the latest commit"}
        else {reason: "reply after review \($round)", reply_comment: ($c | tonumber)} end')
   # A reply round has keys of its own, so that Hub does not take it for the start of the commit's round.
   [ -n "${5:-}" ] && key="review-${1/\//.}-$2-$3-c$5-$4"
@@ -260,6 +271,63 @@ review-watch started it $starts time(s)$(jq -r '.last_error // empty | ", last e
   echo "$e"
 }
 
+# 4. Renovate PRs without a review (stage 5, D4).
+renovate_query='query($q: String!, $endCursor: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $endCursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest {
+      number createdAt isDraft headRefOid repository { nameWithOwner }
+      reviews(last: 20, author: "'"$reviewer"'") { nodes { state commit { oid } } }
+      commits(last: 1) { nodes { commit { oid statusCheckRollup { state } } } }
+    } }
+  }
+}'
+
+# Prints one line per open Renovate PR whose head commit has no review by rudi, oldest first:
+# "<repo>#<number> <head sha> <ended: true|false>". <ended> is false while a check of the head runs or a required one has not
+# reported (GitHub's rollup PENDING or EXPECTED); a head without any check has nothing to wait for. Fails when the list or
+# GitHub cannot be read.
+renovate_prs() {
+  local conf repos q r
+  conf=$(gh api "repos/$list_repo/contents/$list_path?ref=HEAD" | jq -r .content | base64 -d | yq -o=json .) || return 1
+  repos=$(jq -r '.repositories // {} | to_entries[] | select((.value | type) == "object")
+    | select((.value.renovate // "off") == "report" or (.value.renovate // "off") == "merge") | .key' <<<"$conf") || return 1
+  [ -n "$repos" ] || return 0
+  q="is:pr is:open draft:false author:app/bendo-bot"
+  for r in $repos; do q+=" repo:$r"; done
+  gh api graphql --paginate -f query="$renovate_query" -f q="$q" | jq -rs '
+    [.[].data.search.nodes[]] | sort_by(.createdAt, .number) | .[] | select(.isDraft | not)
+    | .headRefOid as $h
+    | select([.reviews.nodes[] | select(.state != "PENDING" and .commit.oid == $h)] | length == 0)
+    | ([.commits.nodes[] | select(.commit.oid == $h) | .commit.statusCheckRollup.state] | first // null) as $s
+    | "\(.repository.nameWithOwner)#\(.number) \($h) \($s != "PENDING" and $s != "EXPECTED")"'
+}
+
+check_renovate() {
+  local prs t key sha ended e starts last started=0 busy="" code
+  if ! prs=$(renovate_prs); then log "Renovate: the list or GitHub could not be read"; return; fi
+  t=$(now)
+  set_state --argjson keys "$(cut -d' ' -f1 <<<"$prs" | jq -R 'select(length > 0)' | jq -s .)" \
+    '.renovate = ((.renovate // {}) | with_entries(select(.key as $k | $keys | index($k))))'
+  while read -r key sha ended; do
+    [ -n "$key" ] || continue
+    if [ "$ended" != true ]; then log "$key ${sha:0:7}: Renovate, no review, its checks still run: not started yet"; continue; fi
+    e=$(jq -c --arg k "$key" --arg s "$sha" '.renovate[$k] // {} | select(.sha == $s)' "$state_file")
+    [ -n "$e" ] || e=$(jq -nc --arg s "$sha" '{sha: $s, starts: 0, last_start: null}')
+    starts=$(jq -r .starts <<<"$e"); last=$(jq -r '.last_start // 0' <<<"$e")
+    [ "$starts" -ge 2 ] && continue
+    [ "$starts" -eq 1 ] && [ "$t" -lt $((last + second_start)) ] && continue
+    if [ "$started" -ge "$renovate_starts" ]; then log "$key ${sha:0:7}: Renovate, waits for the next round ($renovate_starts started)"; continue; fi
+    if [ -z "$busy" ]; then if review_running; then busy=yes; else busy=no; fi; fi
+    if [ "$busy" = yes ]; then log "Renovate: a review runs or paseo cannot tell: no start in this round"; return; fi
+    started=$((started + 1))
+    code=$(start_review "${key%#*}" "${key##*#}" "$sha" $((starts + 1)) "" "" "renovate: no review of the latest commit")
+    log "$key ${sha:0:7}: Renovate, start $((starts + 1)) -> $code"
+    [ "$code" = 202 ] && e=$(jq -c --argjson t "$t" '.starts += 1 | .last_start = $t' <<<"$e")
+    set_state --arg k "$key" --argjson v "$e" '.renovate[$k] = $v'
+  done <<<"$prs"
+}
+
 set_state() { # set_state <jq args...> <filter>: rewrite the state file atomically
   local tmp="$state_file.tmp"
   jq "$@" "$state_file" >"$tmp" && mv "$tmp" "$state_file"
@@ -268,6 +336,7 @@ set_state() { # set_state <jq args...> <filter>: rewrite the state file atomical
 round() {
   check_daemon
   check_reviews
+  check_renovate
 }
 
 : "${REVIEW_WATCH_REPOS:?set REVIEW_WATCH_REPOS to the watched repositories, owner/name separated by spaces}"

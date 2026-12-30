@@ -168,7 +168,7 @@ def kind_of(pr):
 
 
 def read_policy():
-    """The YAML block of the Renovate policy on the default branch: the daily limit and the denylist, checked."""
+    """The YAML block of the Renovate policy on the default branch: the daily limit (None: no limit) and the denylist, checked."""
     text = read_file(LIST_REPO, POLICY_PATH, "HEAD")
     if text is None:
         raise GateError(f"{LIST_REPO}:{POLICY_PATH} does not exist")
@@ -178,7 +178,8 @@ def read_policy():
     policy = read_yaml(blocks[0], f"{POLICY_PATH}, its YAML block")
     limit = policy.get("merges_per_repository_per_day")
     deny = policy.get("denylist")
-    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 0:
+    # No key, no daily limit (the owner's decision of 2026-12-30); a key that is there must be a whole number, 0 or more.
+    if "merges_per_repository_per_day" in policy and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 0):
         raise GateError(f"{POLICY_PATH}: merges_per_repository_per_day is not a number")
     if not isinstance(deny, dict):
         raise GateError(f"{POLICY_PATH}: denylist is not a map")
