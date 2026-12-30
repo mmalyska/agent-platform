@@ -84,7 +84,9 @@ The list is in the block below, so that the scripts read the same list as rudi:
 - `paths`: per repository, `"*"` for every repository; globs as in a plan's scope (`*` stays inside one folder, `**` crosses folders,
   `**/` may match no folder at all). `not_paths` takes a path off the list of its repository.
 - `dependencies`: each with the owner's name for it and `match`, a regular expression that `merge-gate` searches, ignoring case, in the
-  branch name and in the title of the PR. A match is a no. A miss does not clear the PR: rudi checks the diff against every `name`.
+  branch name and in the title of the PR. A match is a no. `match` catches only cases that are sure: a whole package or image name
+  (not part of a longer one), a Renovate group, or an image's own name; anything less sure is not matched. A miss does not clear the
+  PR: rudi checks the diff against every `name`.
 
 There is no digest-only exception: a PR that only changes a digest on a listed path, or of a listed dependency, is denylisted like any
 other.
@@ -162,46 +164,46 @@ denylist:
   # Wherever they are used, in every repository.
   dependencies:
     - name: Talos
-      match: 'talos|talhelper'
+      match: '(?<![\w.-])siderolabs/talos(ctl)?(?![\w.-])|talos group|renovate/([a-z]+-)?talos$|(?<![\w.-])(talhelper|talosctl|talos-installer|talos-images)(?![\w.-])'
     - name: kubelet
-      match: 'kubelet'
+      match: 'siderolabs[/-]kubelet'
     - name: tuppr
-      match: 'tuppr'
+      match: '(?<![\w.-])tuppr(?![\w.-])'
     - name: the kubernetes group
-      match: 'kubernetes group|renovate/([a-z]+-)?kubernetes$|kubernetes/kubernetes'
+      match: 'kubernetes group|renovate/([a-z]+-)?kubernetes$'
     - name: cilium (the chart; cilium-cli is allowed)
-      match: '^(?!.*(cilium-cli|hubble)).*cilium'
+      match: 'helm release cilium |renovate/cilium-\d'
     - name: rook-ceph*
-      match: 'rook.ceph'
+      match: '(?<![\w.-])rook.ceph'
     - name: cloudnative-pg
-      match: 'cloudnative-pg'
+      match: '(?<![\w.-])cloudnative-pg(?![\w.-])'
     - name: Postgres images used by CNPG clusters
-      match: 'postgres|postgis'
+      match: 'cloudnative-pg[/-](postgresql|postgis)'
     - name: argo-cd
-      match: 'argo-cd'
+      match: '(?<![\w.-])argo-cd(?![\w.-])'
     - name: envoy-gateway
-      match: 'envoy-gateway|gateway-helm'
+      match: '(?<![\w.-])(envoy-gateway|gateway-helm)(?![\w.-])|envoyproxy/gateway(?![\w.-])'
     - name: cert-manager
-      match: 'cert-manager'
+      match: '(?<![\w.-])cert-manager(?![\w.-])'
     - name: external-secrets
-      match: 'external-secrets'
+      match: '(?<![\w.-])external-secrets(?![\w.-])'
     - name: coredns
-      match: 'coredns'
+      match: '(?<![\w.-])coredns(?![\w.-])'
     - name: Workspace images
-      match: 'workspace'
+      match: 'renovate/(dev-workspace|agent-workspaces)-image$|restarts the workspace'
     - name: Terraform providers and modules
       match: 'terraform-(provider|module)|update terraform '
     # Hermes' own stack. hermes-agent and honcho leave the list when Hermes is removed (stage 5, T10).
     - name: hermes-agent
-      match: 'hermes-agent'
+      match: '(?<![\w.-])hermes-agent(?![\w.-])'
     - name: litellm
-      match: 'litellm'
+      match: '(?<![\w.-])litellm(?![\w.-])'
     - name: litellm-operator
-      match: 'litellm-operator'
+      match: '(?<![\w.-])litellm-operator(?![\w.-])'
     - name: honcho
-      match: 'honcho'
+      match: '(?<![\w.-])honcho(?![\w.-])'
     - name: agent-workspaces
-      match: 'agent-workspaces'
+      match: '(?<![\w.-])agent-workspaces(?![\w.-])'
 ```
 
 ## The review
@@ -245,9 +247,13 @@ repository's Renovate merges pause. A revert is never reverted: a break of the r
 "Would approve", in `off` nothing); `Revert-of:` names a PR of the same repository by `bendo-bot[bot]` that `agent-rosie` merged; the
 recovery PR has exactly one `Policy: renovate` line and one `Revert-of:` line, and one Verified commit by `agent-rosie` whose diff is
 exactly the inverse of that merge commit's; every check ended green; the ruleset is in place. The plan's `mode` is not read. rudi checks
-that the diff is the revert and nothing else, and approves it (`Approved: recovery of <repo>#<n>`) when the gate says `may-approve`;
-otherwise a `COMMENT` with the reason, never "No plan" and never `REQUEST_CHANGES`. `merge-pr` merges it despite the Renovate pause,
-never despite a stop issue. A recovery that does not go through within 30 minutes of the merge opens the stop issue.
+that the diff is the revert and nothing else, and approves it (`Approved: recovery of <repo>#<n>`) when the gate says `may-approve`.
+**When the gate's only failure is a check that still runs,** rudi waits up to 10 minutes and runs the gate again; if a check still
+runs, it ends the run **without a review, not even a `COMMENT`**, so that `review-watch` starts it again once every check has ended (a
+`COMMENT` would count as the review of that head, and no retry would come before the 30 minutes run out). Only a real failure of the
+gate, or a diff that is not the exact revert, gets a `COMMENT` with the reason; never "No plan" and never `REQUEST_CHANGES`. `merge-pr`
+merges it despite the Renovate pause, never despite a stop issue. A recovery that does not go through within 30 minutes of the merge
+opens the stop issue.
 
 **The pause is per repository:** while a Renovate recovery PR in a repository is open, or merged without the owner's `Resume` on it, no
 Renovate PR merges there; otherwise Renovate would offer the reverted version again within the hour. `Resume` is a comment by `mmalyska`
