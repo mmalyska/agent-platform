@@ -10,12 +10,17 @@ as `/opt/agent-rules/`, owned by root, so no agent can change them. They change 
 | [reviewer.md](reviewer.md) | The review of a pull request, as `rudi-the-brain` |
 | [models.md](models.md) | Grades and models |
 | [cluster.md](cluster.md) | What a pod with read access to the cluster can use, and its limits |
-| [repositories.yaml](repositories.yaml) | Which repositories rudi reviews, whether it approves or only comments, and where the orchestrator merges (mode `merge`, while `merging: on`). Read from the default branch, not from the image |
+| [repositories.yaml](repositories.yaml) | Which repositories rudi reviews, whether it approves or only comments, and where the orchestrator merges (mode `merge`, while `merging: on`); for Renovate PRs, the key `renovate: off\|report\|merge`. Read from the default branch, not from the image |
+| [renovate-policy.md](renovate-policy.md) | What rudi may approve, and the platform merge, of Renovate's PRs: the gates, the denylist, the limits, and the recovery PR of a Renovate merge. It takes the place of a plan for those PRs. Read from the default branch, not from the image |
 
 **Merges by agents** (merge policy, stage 4): in a repository in mode `merge`, while `merging: on`, the orchestrator merges an
 approved pull request with [merge-pr](../scripts/merge-pr.md) and checks the result with [merge-watch](../scripts/merge-watch.md),
 which reverts a broken merge through a pull request. `merging: off` stops every merge by an agent at the next run, in every
 repository; an open issue `STOP: agent merges` by `agent-rosie` or `mmalyska` does the same. Otherwise the owner merges.
+
+**Renovate PRs** (merge policy, stage 5) come under [renovate-policy.md](renovate-policy.md) in place of a plan. Each repository's
+`renovate` key in repositories.yaml, apart from `mode`, says whether rudi reviews them (`report`, `merge`) and whether they are merged
+(`merge`, while `merging: on`); `off`, or no line, means neither.
 
 A repository adds only what is its own in its `AGENTS.md`: its checks, where its plans and their state live, and its owner's
 paths. Where the two disagree, the stricter rule wins.
