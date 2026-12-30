@@ -158,14 +158,16 @@ expect "Renovate merge day: no left-to-owner line without such PRs" "left to the
 
 # A merge day with PRs left to the owner: the merges, then one line with the count and the search link.
 echo "[$(open_pr 5 h5 rudi-the-brain h5 'Left to the owner: major update'), $(open_pr 6 h6 rudi-the-brain h6 'Approved'),
-  $(open_pr 7 h7 rudi-the-brain old 'Left to the owner: stale head'), $(open_pr 8 h8 someone h8 'Left to the owner: not rudi'),
+  $(open_pr 7 h7 rudi-the-brain h7 'Left to the owner: second'), $(open_pr 10 h10 rudi-the-brain old 'Left to the owner: stale head'), $(open_pr 8 h8 someone h8 'Left to the owner: not rudi'),
   $(open_pr 9 h9 rudi-the-brain h9 'Would approve')]" >"$FAKE/open-o_a"; rm -f "$FAKE/pushes"
 echo "[$(open_pr 4 h4 rudi-the-brain h4 'Left to the owner: denylisted')]" >"$FAKE/open-o_b"
 run --date 2026-12-27
 expect "left to the owner with merges: the merge list stays" "^ntfy Agents merged 1 PR" 1 "$FAKE/pushes"
-expect "left to the owner: one line" "^Renovate PRs left to the owner: 2 " 1 "$FAKE/pushes"
-expect "left to the owner: links lead only to the counted PRs" "o/a#5 https://github.com/o/a/pull/5, o/b#4 https://github.com/o/b/pull/4\)$" 1 "$FAKE/pushes"
-expect "left to the owner: no link to a PR that is not counted" "pull/(6|7|8|9)([^0-9]|$)" 0 "$FAKE/pushes"
+expect "left to the owner: one line" "^Renovate PRs left to the owner: 3 " 1 "$FAKE/pushes"
+expect "left to the owner: the numbers of the counted PRs, per repository" "\(o/a #5 #7[^;]*; o/b #4[^;]*\)$" 1 "$FAKE/pushes"
+expect "left to the owner: no number of an excluded PR" "#(6|8|9|10)( |,|;|\))" 0 "$FAKE/pushes"
+expect "left to the owner: one search link per repository, said to show maybe more" "o/a #5 #7, search of its open Renovate PRs reviewed by rudi-the-brain, which may show more: https://github.com/o/a/pulls\?q=is%3Apr\+is%3Aopen\+author%3Aapp%2Fbendo-bot\+reviewed-by%3Arudi-the-brain; " 1 "$FAKE/pushes"
+expect "left to the owner: exactly two links" "pulls" 2 <(grep -o "https://github.com/[^ ;]*pulls?q=[^ ;]*" "$FAKE/pushes")
 expect "left to the owner: a single line in the summary" "^Renovate PRs left" 1 "$FAKE/out"
 
 # A day with PRs left to the owner and no merge: that line alone, no merge list.
@@ -174,7 +176,7 @@ printf '%s\n' 'repositories:' '  o/a:' '    mode: off' '    renovate: report' >"
 echo "[$(open_pr 5 h5 rudi-the-brain h5 'Left to the owner: major update')]" >"$FAKE/open-o_a"
 run --date 2026-12-27
 expect "left to the owner, no merge: one push" "^ntfy Renovate PRs left to the owner: 1 \(up to 2026-12-27 20:00\)" 1 "$FAKE/pushes"
-expect "left to the owner, no merge: one line in the body" "^Renovate PRs left to the owner: 1 \(o/a#5 https://github.com/o/a/pull/5\)$" 1 "$FAKE/pushes"
+expect "left to the owner, no merge: one line in the body" "^Renovate PRs left to the owner: 1 \(o/a #5, search of its open Renovate PRs reviewed by rudi-the-brain, which may show more: https://github.com/o/a/pulls\?q=" 1 "$FAKE/pushes"
 expect "left to the owner, no merge: no merge list" "Agents merged|^o/a#" 0 "$FAKE/pushes"
 expect "left to the owner, no merge: exit 0" "^0$" 1 "$FAKE/rc"
 echo "[]" >"$FAKE/open-o_a"; rm -f "$FAKE/pushes"

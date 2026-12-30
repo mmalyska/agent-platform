@@ -22,7 +22,11 @@ requests that an agent merged (`mergedBy` is in `MERGE_REPORT_BOTS`, default `ag
 - **Renovate PRs left to the owner** (stage 5, T03, D5): in the repositories with `renovate` `report` or `merge` the report counts
   the open PRs of `MERGE_REPORT_RENOVATE_AUTHOR` (default `app/bendo-bot`) whose head commit has a review by `MERGE_REPORT_REVIEWER`
   (default `rudi-the-brain`) that starts with `Left to the owner` (the latest review of the head decides). One last line of the push,
-  `Renovate PRs left to the owner: <n> (<repo>#<number> <link>, ...)`, gives the number and one link per counted PR, so no link leads to a PR that is not counted. Without such
+  `Renovate PRs left to the owner: <n> (<repo> #<a> #<b>, search of its open Renovate PRs reviewed by <reviewer>, which may show
+  more: <link>; <next repository> ...)`, gives the exact count, the numbers, and one search link per repository. **The link is not exact:**
+  no GitHub search returns exactly a set of PRs (a number in the query also matches PRs that mention it, tried on the API and on
+  github.com: `40001` returns #40001 and #40099), so the link shows the repository's open Renovate PRs that rudi reviewed, which
+  hold the counted ones and may hold more. The numbers and the count are the exact answer. Without such
   PRs there is no line.
 - **A window without merges** sends nothing and prints nothing, unless PRs were left to the owner: then it sends that line alone,
   titled `Renovate PRs left to the owner: <n> (up to <date> 20:00)`, with no merge list.
