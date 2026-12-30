@@ -181,7 +181,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T08 — The plan for stage 5
 
-- Status: in_progress (2026-12-30): a strong sub-agent started, by the owner's go; it may merge before T07 ends (owner, 2026-12-30). Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
+- Status: review (2026-12-30): PR #77 opened 10:08 UTC (`stage-5/plan.md` with D1 to D12, `stage-5/tasks.md` T01 to T11, H01 to H05, tests N1 to N12); it may merge before T07 ends (owner, 2026-12-30). Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
 - Files: this file, `../handoff.md`, `../stage-5/plan.md`, `docs/handoff.md`.
 - Done: the plan for stage 5 (Renovate without Hermes; D7 again) is open as a PR. The 30-day result comes with T07.
 
