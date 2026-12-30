@@ -9,7 +9,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T04 `renovate-merge` and `review-watch`
 - [x] T05 Rules and triggers
 - [x] T06 Image and pods
-- [ ] H01 Merge T01 to T06; the Hub App; Renovate in the scratch repository
+- [x] H01 Merge T01 to T06; the Hub App; Renovate in the scratch repository
 - [ ] T07 Tests in the scratch repository
 - [ ] T08 The PRs of the switch
 - [ ] H02 The switch
@@ -120,7 +120,8 @@ The state lives on the branch `docs/merge-policy-state`.
 
 - Status: complete (2026-12-30): containers PR #876 opened (the image at agent-platform 825a5ce, `renovate-merge`, `tzdata`, Goss); CI passed (amd64 and arm64 with Goss); rudi "Would approve" (12:55 UTC, mode report); merged by the owner (f957338). The home-ops half: PR #6910 (digest fead1dc8 from containers f957338 for the four pods; the container `renovate-merge` in the trial pod with the pod's GITHUB_TOKEN and ntfy settings, no new secret; also `docs/src/k8s/agent-workspaces.md`, which home-ops AGENTS.md requires); CI passed; rudi "Would request changes" in review 1 (13:22 UTC, mode report) only because T06's file list lacks the doc path: add `docs/src/k8s/agent-workspaces.md` to T06's Files in the next agent-platform PR. Merged by the owner (6778897, 13:35 UTC); the four pods on fead1dc8 since 13:36 UTC; `renovate-merge` ready in the trial pod, its first cycle merged nothing (every repository `renovate: off`).
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (the digest, and
-  `renovate-merge` as a container of the trial pod, with its ntfy settings and no new secret).
+  `renovate-merge` as a container of the trial pod, with its ntfy settings and no new secret), `docs/src/k8s/agent-workspaces.md` (the
+  container, as home-ops AGENTS.md requires).
 - Change: as stage 4's T05 and T11: the image takes agent-platform at the commit with T01 to T05; the four pods take the new digest.
 - Checks: Goss for `renovate-merge`; `task lint:manifests -- agent-workspaces`; the container starts and its first run, with every
   repository `renovate: off`, merges nothing.
@@ -128,14 +129,14 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H01 — Merge T01 to T06; the Hub App; Renovate in the scratch repository
 
-- Status: in_progress (2026-12-30): at the owner's request, scratch PR #38 (Renovate as bendo-bot, `deps/` with old pins; approved by rudi in review 2 after the AGENTS.md line was dropped; merge-pr refused on the owner's paths; merged by the owner; bendo-bot installed with its secrets; the first Renovate run at 14:07 UTC passed and opened #39 to #44 (click, requests, urllib3 patches; idna minor; Talos; packaging major) and the dashboard #45) and agent-platform #83 (`renovate: merge` for the scratch repository; review 1 asked the owner to confirm T06's doc path and the reviewer.md wording; the owner confirmed in a comment; approved by rudi in review 2 (b72426a, 14:10 UTC); merge-pr refused on the owner's paths and hold_paths, the owner merges). The owner: install bendo-bot on the scratch repository, add its secrets `BOT_APP_CLIENT_ID` and `BOT_APP_PRIVATE_KEY`, and the Hub App where D10 needs it. Owner: **owner**. Dependencies: T01 to T06.
+- Status: complete (2026-12-30): at the owner's request, scratch PR #38 (Renovate as bendo-bot, `deps/` with old pins; approved by rudi in review 2 after the AGENTS.md line was dropped; merge-pr refused on the owner's paths; merged by the owner; bendo-bot installed with its secrets; the first Renovate run at 14:07 UTC passed and opened #39 to #44 (click, requests, urllib3 patches; idna minor; Talos; packaging major) and the dashboard #45) and agent-platform #83 (`renovate: merge` for the scratch repository; review 1 asked the owner to confirm T06's doc path and the reviewer.md wording; the owner confirmed in a comment; approved by rudi in review 2 (b72426a, 14:10 UTC); merge-pr refused on the owner's paths and hold_paths, merged by the owner (372c17b)). The owner installed bendo-bot on the scratch repository with its secrets, and the Hub App on homelab-portal, argocd-secret-replacer, github-workflows, dotfiles and renovate-config. Owner: **owner**. Dependencies: T01 to T06.
 - Merge in order. Install the Hub App on the repositories of D10 it does not reach yet. In the scratch repository, Renovate for the tests:
   `bendo-bot` installed there, its workflow and a `renovate.json5` (the owner's path `.github/`), a file with old pinned versions, and
   `renovate: merge` for it in `repositories.yaml`.
 
 ## T07 — Tests in the scratch repository
 
-- Status: planned. Grade: strong. Dependencies: H01.
+- Status: in_progress (2026-12-30): a strong sub-agent started. Grade: strong. Dependencies: H01.
 - Files: agent-platform-scratch (the pinned files, planted workflows of N7), agent-platform `agent-rules/repositories.yaml` (the scratch
   repository's `renovate` line and, for N7 and N7b, its plan `mode`: PRs on the owner's path), this file.
 - Change: the owner saves `review-renovate` in Hub **with a `repo` filter for the scratch repository only**, so that Hermes' repositories

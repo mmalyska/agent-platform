@@ -34,7 +34,7 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 
 | Who | Task | Notes |
 |---|---|---|
-| Owner | Stage 5 H01: the Hub App on the repositories of D10 it does not reach yet; in the scratch repository `bendo-bot`, its Renovate workflow, a `renovate.json5`, a file with old pinned versions and `renovate: merge` for it. H03 of stage 4 (containers to `merge`) from 2027-01-06 | T08 complete: [stage-5/plan.md](stage-5/plan.md) and its tasks |
+| Owner | Stage 5 T07: save `review-renovate` in Hub with a `repo` filter for the scratch repository only, and the new `review-missing`, when the T07 sub-agent asks; merge T07's PRs on the owner's paths. H03 of stage 4 (containers to `merge`) from 2027-01-06 | H01 complete on 2026-12-30 |
 | Agent | Stage 4 T07 (30 days from H02, a line a week, until 2027-01-29) on two Paseo heartbeats of the orchestrator (stored in `~/.paseo/schedules/` of the trial pod): Mondays 09:00 Europe/Warsaw until 2027-01-31, and once on 2027-01-29 10:00 for the result; if a new chat finds them gone, create them again. Stage 5 T01 to T06 complete on 2026-12-30 (agent-platform #78 to #82, containers #876, home-ops #6910); `renovate-merge` runs in the trial pod. After H01: T07. Both follow-ups of 2026-12-30 (home-ops `docs/src/k8s/agent-workspaces.md` in T06's Files; `reviewer.md` on review-watch's two starts) are in #83, with `renovate: merge` for the scratch repository | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
