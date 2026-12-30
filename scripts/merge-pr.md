@@ -47,8 +47,9 @@ later; only a second failure ends the run with exit 2.
 **Renovate PRs** (stage 5). The kind comes from the gate (`kind` in its `--json`, the same in merge-pr's): a PR by `bendo-bot[bot]`,
 or a recovery PR by `agent-rosie` with a line `Policy: renovate`. They merge under the same conditions as a plan's, with two
 differences: the switch asks for `renovate: merge` in place of `mode: merge`, and the pause is **the repository's Renovate pause**:
-while a recovery PR in this repository by `agent-rosie` with `Policy: renovate` and `Revert-of:` is open, or merged without the owner's
-`Resume` on it, no Renovate PR merges there (found the same way as above, in this repository only). A Renovate recovery PR is not held
+while a recovery PR in this repository by `agent-rosie` with `Policy: renovate` and `Revert-of:` is open, whatever is written on it, or
+merged without the owner's `Resume` on it, no Renovate PR merges there (found the same way as above, in this repository only).
+`Resume` counts only on a merged one (D6); the plan's pause keeps its stage 4 reading. A Renovate recovery PR is not held
 by it (the one exception), and the stop issue holds it like every PR. The Renovate pause does not hold a plan's PR, and a plan's pause
 does not hold a Renovate PR. The window (06:00 to 22:00) and the daily limit are `renovate-merge`'s, not merge-pr's.
 

@@ -80,8 +80,7 @@ class Fakes(unittest.TestCase):
         if rest == "":
             return {"default_branch": "main"}
         if rest in self.extra:
-            got = copy.deepcopy(self.extra[rest])
-            return {k: v[part] for k, v in got.items()} if rest.startswith("commits/") else got
+            return copy.deepcopy(self.extra[rest])
         if rest == "pulls/7":
             pr = copy.deepcopy(self.pr)
             if self.later_sha and self.asked.count(path) > 1:
@@ -477,7 +476,7 @@ class RenovateGateTest(Fakes):
 
     # The setting
     def test_renovate_off_report_merge(self):
-        for line, verdict, detail in (("renovate: off", "may-not-approve", "not on the list, or off: send no review"),
+        for line, verdict, detail in (("renovate: off", "may-not-approve", "renovate off: send no review"),
                                       ("mode: approve", "may-not-approve", "renovate off: send no review"),
                                       ("renovate: report", "may-approve", "renovate report"),
                                       ("renovate: merge", "may-approve", "renovate merge")):
@@ -492,7 +491,7 @@ class RenovateGateTest(Fakes):
 
     def test_not_listed(self):
         result = self.run_gate(repo="mmalyska/unlisted")
-        self.assertEqual((result["verdict"], result["checks"][0]["detail"]), ("may-not-approve", "not on the list, or off: send no review"))
+        self.assertEqual((result["verdict"], result["checks"][0]["detail"]), ("may-not-approve", "renovate off: send no review"))
 
     def test_bad_setting(self):
         self.files[LIST_KEY] = RLIST.replace("renovate: merge", "renovate: yes")
@@ -656,8 +655,25 @@ class RenovateGateTest(Fakes):
 
 
 MERGED = "mmm5555"
-FORWARD = "@@ -10,3 +10,3 @@ image:\n   repository: redis\n-  tag: 7.2.4\n+  tag: 7.2.5\n   pullPolicy: IfNotPresent"
-BACKWARD = "@@ -12,3 +12,3 @@ image:\n   repository: redis\n-  tag: 7.2.5\n+  tag: 7.2.4\n   pullPolicy: IfNotPresent"
+BEFORE = "image:\n  repository: redis\n  tag: 7.2.4\n"
+AFTER = "image:\n  repository: redis\n  tag: 7.2.5\n"
+VALUES = "deploy/redis/values.yaml"
+
+
+def git_answers(commits):
+    """GitHub's git data API for a few commits: {sha: ([parents], {path: text or (mode, text)})}."""
+    out = {}
+    for sha, (parents, files) in commits.items():
+        entries = []
+        for path, value in sorted(files.items()):
+            mode, text = value if isinstance(value, tuple) else ("100644", value)
+            blob = gate.blob_sha(text.encode())
+            out[f"git/blobs/{blob}"] = {"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
+            entries.append({"path": path, "mode": mode, "type": "blob", "sha": blob})
+        entries.append({"path": "deploy", "mode": "040000", "type": "tree", "sha": "folder"})
+        out[f"git/commits/{sha}"] = {"tree": {"sha": f"tree-{sha}"}, "parents": [{"sha": p} for p in parents]}
+        out[f"git/trees/tree-{sha}"] = {"tree": entries, "truncated": False}
+    return out
 
 
 class RecoveryGateTest(Fakes):
@@ -668,61 +684,125 @@ class RecoveryGateTest(Fakes):
         self.files[POLICY_KEY] = POLICY
         self.pr.update({"title": "Revert mmalyska/app#5", "head": {"sha": "abc1234def", "ref": "revert/app-5"}, "mergeable": True,
                         "body": "merge-watch found a break.\n\nRevert-of: mmalyska/app#5\nPolicy: renovate\n"})
-        self.changed = [{"filename": "deploy/redis/values.yaml", "status": "modified", "patch": BACKWARD}]
-        self.extra = {"pulls/5": {"user": {"login": "bendo-bot[bot]"}, "merged_at": "2026-12-30T10:00:00Z",
-                                  "merge_commit_sha": MERGED, "merged_by": {"login": "agent-rosie"}},
-                      f"commits/{MERGED}": {"files": [{"filename": "deploy/redis/values.yaml", "status": "modified",
-                                                       "patch": FORWARD}]}}
+        self.changed = [{"filename": VALUES, "status": "modified"}]
+        self.original = {"user": {"login": "bendo-bot[bot]"}, "merged_at": "2026-12-30T10:00:00Z",
+                         "merge_commit_sha": MERGED, "merged_by": {"login": "agent-rosie"}}
+        # main moved on after the merge (README), and the recovery commit sits on that.
+        self.history(before={VALUES: BEFORE, "README.md": "old"}, merged={VALUES: AFTER, "README.md": "old"},
+                     parent={VALUES: AFTER, "README.md": "new"}, head={VALUES: BEFORE, "README.md": "new"})
+
+    def history(self, before, merged, parent, head, merge_parents=("before0",)):
+        self.extra = git_answers({"before0": ([], before), MERGED: (list(merge_parents), merged),
+                                  "parent1": ([MERGED], parent), "abc1234def": (["parent1"], head)})
+        self.extra["pulls/5"] = self.original
 
     def test_exact_revert_passes_with_mode_off(self):
         result = self.assert_yes()
-        self.assertEqual((result["kind"], result["mode"], result["renovate"]), ("renovate-recovery", "off", "merge"))
+        self.assertEqual((result["kind"], result["mode"], result["renovate"], result["would_approve"]),
+                         ("renovate-recovery", "off", "merge", False))
         self.assertEqual([c["check"] for c in result["checks"]],
                          ["repository", "pull request", "recovery", "commits", "revert", "CI", "ruleset"])
-        self.assertIn(f"pulls/5", "".join(self.asked))
 
-    def test_setting(self):
-        for setting, verdict in (("off", "may-not-approve"), ("report", "may-approve")):
-            with self.subTest(setting):
-                self.files[LIST_KEY] = RLIST.replace("renovate: merge", f"renovate: {setting}")
-                result = self.run_gate()
-                self.assertEqual(result["verdict"], verdict)
-        self.assertEqual(result["checks"][0]["detail"], "renovate report")
+    def test_report_would_approve_but_may_not(self):
+        """D6: only `merge` may approve a recovery. In `report` the verdict is no, and `would_approve` tells rudi to comment."""
+        self.files[LIST_KEY] = RLIST.replace("renovate: merge", "renovate: report")
+        result = self.assert_no("setting", "renovate report: a recovery PR is approved only in merge")
+        self.assertTrue(result["would_approve"])
+        self.assertFalse(result["wait"])
+        out = io.StringIO()
+        with mock.patch.object(gate, "gh", self.gh), mock.patch.object(sys, "argv", ["merge-gate", "mmalyska/app", "7"]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(gate.main(), 1)
+        lines = out.getvalue().splitlines()
+        self.assertEqual(lines[0], "merge-gate: may-not-approve (mmalyska/app#7, commit abc1234, renovate report, merging on)")
+        self.assertTrue(lines[-1].startswith("- would-approve "), lines)
+        # Another failure as well: no "Would approve".
+        self.commits, self.pr["commits"] = [commit(), commit(sha="def5678abc")], 2
+        result = self.run_gate()
+        self.assertFalse(result["would_approve"])
+        # Running checks in report still wait.
+        self.setUp()
+        self.files[LIST_KEY] = RLIST.replace("renovate: merge", "renovate: report")
+        self.runs.append(check("Test", None, "in_progress"))
+        result = self.run_gate()
+        self.assertEqual((result["wait"], result["would_approve"]), (True, False))
+
+    def test_renovate_off(self):
         self.files[LIST_KEY] = RLIST.replace("mode: off, renovate: merge", "mode: merge")
         self.assert_no("repository", "renovate off: send no review")
 
     def test_any_other_diff(self):
-        cases = (("@@ -12,3 +12,3 @@\n   repository: redis\n-  tag: 7.2.5\n+  tag: 7.2.3\n   pullPolicy: IfNotPresent", "not the inverse"),
-                 ("@@ -12,3 +12,4 @@\n   repository: redis\n-  tag: 7.2.5\n+  tag: 7.2.4\n+  extra: 1\n   pullPolicy: x", "not the inverse"),
-                 (FORWARD, "not the inverse"))
-        for patch, text in cases:
-            with self.subTest(patch):
-                self.changed[0]["patch"] = patch
-                self.assert_no("revert", text)
+        for text in (BEFORE.replace("7.2.4", "7.2.3"), AFTER, BEFORE + "extra: 1\n"):
+            with self.subTest(text):
+                self.history(before={VALUES: BEFORE}, merged={VALUES: AFTER}, parent={VALUES: AFTER}, head={VALUES: text})
+                self.assert_no("revert", f"{VALUES}: not as the revert of mmm5555 leaves it")
+        self.history(before={VALUES: BEFORE}, merged={VALUES: AFTER}, parent={VALUES: AFTER},
+                     head={VALUES: BEFORE, "deploy/other.yaml": "x"})
+        self.assert_no("revert", "deploy/other.yaml: not changed by the merge")
+
+    def test_repeated_version_lines(self):
+        """rudi, review 1 of #80: Renovate moved service A from 1 to 2, B already had 2. Changing B to 1 is no revert."""
+        before, after = "a:\n  tag: 1\nb:\n  tag: 2\n", "a:\n  tag: 2\nb:\n  tag: 2\n"
+        self.history(before={VALUES: before}, merged={VALUES: after}, parent={VALUES: after},
+                     head={VALUES: "a:\n  tag: 2\nb:\n  tag: 1\n"})
+        self.assert_no("revert", f"{VALUES}: not as the revert")
+        self.history(before={VALUES: before}, merged={VALUES: after}, parent={VALUES: after}, head={VALUES: before})
+        self.assert_yes()
+
+    def test_added_removed_and_mode(self):
+        merged = {VALUES: ("100755", AFTER), "deploy/new.yaml": "n"}
+        before = {VALUES: BEFORE, "deploy/gone.yaml": "g"}
+        self.history(before=before, merged=merged, parent=merged, head=before)
+        self.assert_yes()
+        self.history(before=before, merged=merged, parent=merged, head={VALUES: ("100755", BEFORE), "deploy/gone.yaml": "g"})
+        self.assert_no("revert", f"{VALUES}: not as the revert")
+        self.history(before=before, merged=merged, parent=merged, head={**before, "deploy/new.yaml": "n"})
+        self.assert_no("revert", "deploy/new.yaml: not as the revert")
+
+    def test_file_changed_since_the_merge(self):
+        """Another merge touched the same file after it: the three-way revert, as git computes it, or no."""
+        top = "".join(f"line {i}\n" for i in range(10))
+        before, after = top + BEFORE, top + AFTER
+        moved = before.replace("line 0", "line zero")
+        parent = after.replace("line 0", "line zero")
+        self.history(before={VALUES: before}, merged={VALUES: after}, parent={VALUES: parent}, head={VALUES: moved})
+        self.assert_yes()
+        self.history(before={VALUES: before}, merged={VALUES: after}, parent={VALUES: parent}, head={VALUES: before})
+        self.assert_no("revert", "not as the revert")
+        conflict = after.replace("7.2.5", "7.2.6")
+        self.history(before={VALUES: before}, merged={VALUES: after}, parent={VALUES: conflict}, head={VALUES: before})
+        self.assert_no("revert", "does not apply cleanly")
+        self.history(before={VALUES: before}, merged={VALUES: after}, parent={}, head={})
+        self.assert_no("revert", "changed or removed since the merge as well")
+
+    def test_fails_closed(self):
+        self.extra[f"git/trees/tree-{MERGED}"]["truncated"] = True
+        self.assert_error("cut off the tree")
         self.setUp()
-        self.changed.append({"filename": "deploy/other.yaml", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"})
-        self.pr["changed_files"] = 2
-        self.assert_no("revert", "deploy/other.yaml: not in the reverted merge")
+        self.history(before={VALUES: BEFORE}, merged={VALUES: AFTER}, parent={VALUES: AFTER}, head={VALUES: BEFORE},
+                     merge_parents=("before0", "other"))
+        self.assert_no("revert", "has 2 parents")
         self.setUp()
-        self.extra[f"commits/{MERGED}"]["files"].append({"filename": "deploy/b.yaml", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"})
-        self.assert_no("revert", "deploy/b.yaml: not in the revert")
-        self.setUp()
-        self.changed[0]["status"] = "added"
-        self.assert_no("revert", "added, the inverse is modified")
-        self.setUp()
-        del self.changed[0]["patch"]
-        self.assert_no("revert", "no patch to compare")
+        top = "".join(f"line {i}\n" for i in range(10))
+        self.history(before={VALUES: top + BEFORE}, merged={VALUES: top + AFTER}, parent={VALUES: "x" + top + AFTER},
+                     head={VALUES: "x" + top + BEFORE})
+        blob = gate.blob_sha(("x" + top + AFTER).encode())
+        self.extra[f"git/blobs/{blob}"]["content"] = base64.b64encode(b"tampered").decode()
+        self.assert_error("does not match its name")
+        self.assertEqual(gate.merge_file(b"a\n", b"a\n", b"b\n"), b"b\n")
+        with mock.patch.dict("os.environ", {"PATH": ""}):  # no git: no result, never a guess
+            self.assertIsNone(gate.merge_file(b"a\n", b"a\n", b"b\n"))
 
     def test_revert_of_a_pr_not_by_renovate(self):
-        self.extra["pulls/5"]["user"] = {"login": "agent-rosie"}
+        self.original["user"] = {"login": "agent-rosie"}
         self.assert_no("recovery", "mmalyska/app#5 is by agent-rosie, not by bendo-bot[bot]")
 
     def test_revert_of_a_pr_not_merged_by_rosie(self):
-        self.extra["pulls/5"]["merged_by"] = {"login": "mmalyska"}
+        self.original["merged_by"] = {"login": "mmalyska"}
         self.assert_no("recovery", "was merged by mmalyska, not by agent-rosie")
 
     def test_revert_of_a_pr_not_merged(self):
-        self.extra["pulls/5"].update(merged_at=None, merge_commit_sha=None)
+        self.original.update(merged_at=None, merge_commit_sha=None)
         result = self.run_gate()
         self.assertEqual([c["check"] for c in result["checks"] if not c["ok"]], ["recovery", "revert"])
         self.assertIn("is not merged", result["checks"][2]["detail"])
@@ -764,30 +844,48 @@ class RecoveryGateTest(Fakes):
         result = self.run_gate()
         self.assertEqual((result["kind"], result["checks"][0]["detail"]), ("plan", "not on the list, or off: send no review"))
 
-    def test_merge_paths_for_merge_pr(self):
+    def test_hold_paths_for_merge_pr(self):
         self.files[LIST_KEY] = RLIST.replace("checks: [Lint]", "checks: [Lint], hold_paths: [deploy/**]")
-        self.assertEqual(self.assert_yes()["merge"]["held"], ["deploy/redis/values.yaml"])
+        self.assertEqual(self.assert_yes()["merge"]["held"], [VALUES])
 
 
-class InverseTest(unittest.TestCase):
-    def test_kinds_of_change(self):
-        f = lambda name, status, patch=None, prev=None, changes=1: {"filename": name, "status": status, "patch": patch,
-                                                                    "previous_filename": prev, "changes": changes}
-        original = [f("new.yaml", "added", "@@ -0,0 +1,2 @@\n+a\n+b"), f("gone.yaml", "removed", "@@ -1 +0,0 @@\n-x"),
-                    f("b.yaml", "renamed", None, "a.yaml", 0), f("c.yaml", "renamed", "@@ -1 +1 @@\n-1\n+2", "c0.yaml"),
-                    f("n.txt", "modified", "@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a")]
-        revert = [f("new.yaml", "removed", "@@ -1,2 +0,0 @@\n-a\n-b"), f("gone.yaml", "added", "@@ -0,0 +1 @@\n+x"),
-                  f("a.yaml", "renamed", None, "b.yaml", 0), f("c0.yaml", "renamed", "@@ -1 +1 @@\n-2\n+1", "c.yaml"),
-                  f("n.txt", "modified", "@@ -1 +1 @@\n-a\n+a\n\\ No newline at end of file")]
-        self.assertEqual(gate.inverse_problems(original, revert), [])
-        revert[2]["previous_filename"] = "x.yaml"
-        revert[4]["patch"] = "@@ -1 +1 @@\n-a\n+a"
-        self.assertEqual(gate.inverse_problems(original, revert),
-                         ["a.yaml: renamed, the inverse is renamed from b.yaml", "n.txt: the lines are not the inverse of the merge's"])
+class BothOffTest(Fakes):
+    """rudi, review 1 of #80: with mode and renovate both off, the kind is still found, and Renovate's kinds say `renovate off`."""
+    def setUp(self):
+        super().setUp()
+        self.files[LIST_KEY] = RLIST.replace("mode: off, renovate: merge", "mode: off")
 
-    def test_blocks(self):
-        self.assertEqual(gate.blocks("@@ -1,5 +1,5 @@\n a\n-b\n+c\n d\n-e\n f"), [(["b"], ["c"]), (["e"], [])])
-        self.assertEqual(gate.blocks("@@ -1 +1 @@\n-a\n@@ -9 +9 @@\n+z"), [(["a"], []), ([], ["z"])])
+    def text(self):
+        out = io.StringIO()
+        with mock.patch.object(gate, "gh", self.gh), mock.patch.object(sys, "argv", ["merge-gate", "mmalyska/app", "7"]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(gate.main(), 1)
+        return out.getvalue().splitlines()
+
+    def test_renovate_pr(self):
+        self.pr.update({"user": {"login": "bendo-bot[bot]"}})
+        result = self.run_gate()
+        self.assertEqual((result["kind"], result["renovate"], result["verdict"]), ("renovate", "off", "may-not-approve"))
+        self.assertEqual(result["checks"], [{"check": "repository", "ok": False, "detail": "renovate off: send no review"}])
+        self.assertEqual(self.text(), ["merge-gate: may-not-approve (mmalyska/app#7, commit unknown, renovate off, merging on)",
+                                       "- FAIL repository: renovate off: send no review"])
+
+    def test_recovery_pr(self):
+        self.pr["body"] = "Revert-of: mmalyska/app#5\nPolicy: renovate\n"
+        result = self.run_gate()
+        self.assertEqual((result["kind"], result["checks"][0]["detail"]), ("renovate-recovery", "renovate off: send no review"))
+        self.assertIn("renovate off, merging on)", self.text()[0])
+
+    def test_plan_pr_as_before(self):
+        result = self.run_gate()
+        self.assertEqual((result["kind"], result["checks"][0]["detail"]), ("plan", "not on the list, or off: send no review"))
+        self.assertEqual(self.text(), ["merge-gate: may-not-approve (mmalyska/app#7, commit unknown, mode off, merging on)",
+                                       "- FAIL repository: not on the list, or off: send no review"])
+
+    def test_not_listed(self):
+        self.pr.update({"user": {"login": "bendo-bot[bot]"}})
+        result = self.run_gate(repo="mmalyska/unlisted")
+        self.assertEqual((result["kind"], result["checks"][0]["detail"]), ("renovate", "renovate off: send no review"))
 
 
 if __name__ == "__main__":

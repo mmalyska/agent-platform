@@ -551,6 +551,20 @@ LIST_KEY = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
 RENOVATE_LINE = "Revert-of: mmalyska/app#5\nPolicy: renovate\n"
 
 
+def git_answers(commits):
+    """GitHub's git data API for a few commits: {sha: ([parents], {path: text})}."""
+    out = {}
+    for sha, (parents, files) in commits.items():
+        entries = []
+        for path, text in sorted(files.items()):
+            blob = mp.gate.blob_sha(text.encode())
+            out[f"git/blobs/{blob}"] = {"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
+            entries.append({"path": path, "mode": "100644", "type": "blob", "sha": blob})
+        out[f"git/commits/{sha}"] = {"tree": {"sha": f"tree-{sha}"}, "parents": [{"sha": p} for p in parents]}
+        out[f"git/trees/tree-{sha}"] = {"tree": entries, "truncated": False}
+    return out
+
+
 def renovate_recovery(number, login="agent-rosie"):
     return recovery(number, body=f"merge-watch found a break.\n\n{RENOVATE_LINE}", login=login)
 
@@ -614,6 +628,24 @@ class RenovateMerge(RenovateMergeTest):
         self.open_prs = {"mmalyska/app": [renovate_recovery(9)]}
         self.assert_refused("pause", "Renovate merges in mmalyska/app are paused until the owner writes Resume on: mmalyska/app#9")
 
+    def test_open_recovery_pr_holds_despite_resume(self):
+        """rudi, review 1 of #80: an open recovery PR holds unconditionally; the owner's Resume counts only once it is merged."""
+        self.open_prs = {"mmalyska/app": [renovate_recovery(9)]}
+        self.comments = {"mmalyska/app#9": [comment("Resume")]}
+        self.assert_refused("pause", "mmalyska/app#9")
+        self.open_prs = {}
+        self.closed_prs = {"mmalyska/app": [closed(renovate_recovery(9), minutes=1)]}
+        self.assert_merged()
+
+    def test_plan_pause_keeps_resume_on_an_open_recovery(self):
+        """The plan's pause is as in stage 4: Resume on an open recovery PR of the plan counts there."""
+        self.files[LIST_KEY] = LIST
+        self.pr.update({"user": {"login": "agent-rosie"}, "body": f"What.\r\n\r\n{PLAN_LINE}"})
+        self.commits[0]["author"]["login"] = "agent-rosie"
+        self.open_prs = {"mmalyska/app": [recovery(9)]}
+        self.comments = {"mmalyska/app#9": [comment("Resume")]}
+        self.assert_merged()
+
     def test_paused_by_a_merged_recovery_pr_without_resume(self):
         self.merged_prs = [renovate_recovery(9)]
         self.comments = {"mmalyska/app#9": [comment("Resume", login="stranger"), comment("Resume", login="rudi-the-brain")]}
@@ -649,11 +681,14 @@ class RenovateRecoveryMerge(RenovateMergeTest):
         self.pr.update({"user": {"login": "agent-rosie"}, "head": {"sha": HEAD, "ref": "revert/app-5"}, "title": "Revert",
                         "body": f"merge-watch found a break.\n\n{RENOVATE_LINE}"})
         self.commits[0]["author"]["login"] = "agent-rosie"
-        self.changed = [{"filename": "src/a.py", "status": "modified", "patch": "@@ -1 +1 @@\n-new\n+old"}]
-        self.extra = {"pulls/5": {"user": {"login": "bendo-bot[bot]"}, "merged_at": "2026-12-30T10:00:00Z",
-                                  "merge_commit_sha": "mmm5555", "merged_by": {"login": "agent-rosie"}},
-                      "commits/mmm5555": {"files": [{"filename": "src/a.py", "status": "modified",
-                                                     "patch": "@@ -1 +1 @@\n-old\n+new"}]}}
+        self.changed = [{"filename": "src/a.py", "status": "modified"}]
+        self.history("old\n")
+
+    def history(self, head_text):
+        self.extra = git_answers({"before0": ([], {"src/a.py": "old\n"}), "mmm5555": (["before0"], {"src/a.py": "new\n"}),
+                                  HEAD: (["mmm5555"], {"src/a.py": head_text})})
+        self.extra["pulls/5"] = {"user": {"login": "bendo-bot[bot]"}, "merged_at": "2026-12-30T10:00:00Z",
+                                 "merge_commit_sha": "mmm5555", "merged_by": {"login": "agent-rosie"}}
 
     def test_merges_despite_the_pause(self):
         self.open_prs = {"mmalyska/app": [renovate_recovery(7), renovate_recovery(9)]}
@@ -667,8 +702,8 @@ class RenovateRecoveryMerge(RenovateMergeTest):
         self.assert_refused("stop", "stop issue open")
 
     def test_not_the_exact_revert(self):
-        self.changed[0]["patch"] = "@@ -1 +1 @@\n-new\n+older"
-        self.assert_refused("gate", "revert: src/a.py: the lines are not the inverse")
+        self.history("older\n")
+        self.assert_refused("gate", "revert: src/a.py: not as the revert of mmm5555 leaves it")
 
     def test_renovate_off(self):
         self.files[LIST_KEY] = RLIST.replace("mode: off, renovate: merge", "mode: merge")

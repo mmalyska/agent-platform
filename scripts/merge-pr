@@ -268,27 +268,30 @@ class Merge:
         if self.kind == gate.RECOVERY_PR:
             self.check("pause", [], "a Renovate recovery PR: the repository's Renovate pause does not hold it")
             return
+        # D6: an open one holds unconditionally, whatever is written on it; Resume counts only on a merged one.
         paused = [f"{key} (Revert-of: {revert_of(body)})"
-                  for key, body in self.recovery_prs(lambda body: "renovate" in gate.POLICY_LINE.findall(body or ""), [self.repo])]
+                  for key, body in self.recovery_prs(lambda body: "renovate" in gate.POLICY_LINE.findall(body or ""), [self.repo],
+                                                     resume_open=False)]
         self.check("pause", [f"Renovate merges in {self.repo} are paused until the owner writes Resume on: {', '.join(paused)}"]
                    if paused else [], "no Renovate recovery PR without Resume")
 
-    def recovery_prs(self, belongs, repos):
+    def recovery_prs(self, belongs, repos, resume_open=True):
         """(repo#number, body) of each recovery PR in `repos` for which `belongs(body)` holds (the plan's, or Renovate's), open
         or merged, by agent-rosie, without the owner's Resume. GitHub's search lags: it may miss a PR that was just opened, and
         still index one that was just merged as open. So per repository, the open PRs and the PRs closed in the last RECENT
-        days are listed; only merged PRs older than that come from the search, long after it indexed them."""
+        days are listed; only merged PRs older than that come from the search, long after it indexed them. With
+        `resume_open` False (Renovate's pause), Resume counts only on a merged recovery PR: an open one always holds."""
         found = {}
         since = (datetime.now(timezone.utc) - RECENT).strftime("%Y-%m-%dT%H:%M:%SZ")
         for r in repos:
             for p in twice(pages, f"repos/{r}/pulls?state=open"):
-                found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
+                found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"), True)
             page = 1
             while True:
                 got = twice(gh, f"repos/{r}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}")
                 for p in got:
                     if p.get("merged_at") and (p.get("updated_at") or "") >= since:
-                        found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
+                        found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"), False)
                 if len(got) < 100 or (got[-1].get("updated_at") or "") < since:
                     break
                 page += 1
@@ -297,13 +300,16 @@ class Merge:
         while True:
             got = twice(search, q, page)
             for i in got["items"]:
-                found[f"{i['repository_url'].split('/repos/')[-1]}#{i['number']}"] = (i["user"]["login"], i.get("body"))
+                found[f"{i['repository_url'].split('/repos/')[-1]}#{i['number']}"] = (i["user"]["login"], i.get("body"), False)
             if len(got["items"]) < 100:
                 break
             page += 1
         out = []
-        for key, (login, body) in sorted(found.items()):
+        for key, (login, body, is_open) in sorted(found.items()):
             if login != gate.AUTHOR or not revert_of(body) or not belongs(body):
+                continue
+            if is_open and not resume_open:
+                out.append((key, body))
                 continue
             repo, number = key.split("#")
             if not any(resumed(c) for c in twice(pages, f"repos/{repo}/issues/{number}/comments")):

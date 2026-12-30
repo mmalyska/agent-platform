@@ -9,10 +9,13 @@ from the default branches on GitHub, never from the pull request's branch.
 """
 import argparse
 import base64
+import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from urllib.parse import quote
 
 OWNER = "mmalyska"
@@ -201,58 +204,25 @@ def for_repo(table, repo):
     return [g for name, globs in table.items() if name == "*" or name.lower() == repo.lower() for g in globs]
 
 
-def blocks(patch):
-    """The changes of a patch as GitHub gives it, in order: each run of removed and added lines between context lines, as
-    (removed, added). Line numbers and context are left out, so a revert made on a later default branch still compares."""
-    out, removed, added, last = [], [], [], None
-    for line in (patch or "").split("\n"):
-        if line.startswith("\\"):  # "\ No newline at end of file" belongs to the line before
-            if last is not None:
-                last[-1] += "\n\\"
-            continue
-        if line[:1] in ("-", "+"):
-            last = removed if line[0] == "-" else added
-            last.append(line[1:])
-            continue
-        if removed or added:
-            out.append((removed, added))
-        removed, added, last = [], [], None
-    if removed or added:
-        out.append((removed, added))
-    return out
+def blob_sha(data):
+    """The git object name of a blob with these bytes."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
-INVERSE = {"added": "removed", "removed": "added", "modified": "modified", "renamed": "renamed", "changed": "changed"}
-
-
-def inverse_problems(original, revert):
-    """What keeps the files of `revert` from being exactly the inverse of `original` (both as GitHub lists changed files)."""
-    want = {}
-    for f in original:
-        status = INVERSE.get(f.get("status"))
-        if status is None:
-            return [f"{f['filename']}: {f.get('status')} cannot be reverted by the gate's reading"]
-        if status == "renamed":
-            want[f["previous_filename"]] = (status, f["filename"], f)
-        else:
-            want[f["filename"]] = (status, None, f)
-    got = {f["filename"]: f for f in revert}
-    bad = [f"{n}: not in the revert" for n in sorted(set(want) - set(got))]
-    bad += [f"{n}: not in the reverted merge" for n in sorted(set(got) - set(want))]
-    for name in sorted(set(want) & set(got)):
-        status, previous, f = want[name]
-        r = got[name]
-        if r.get("status") != status or (previous and r.get("previous_filename") != previous):
-            bad.append(f"{name}: {r.get('status')}, the inverse is {status}" + (f" from {previous}" if previous else ""))
-            continue
-        if (f.get("patch") is None and r.get("patch") is None and status in ("renamed", "changed")
-                and not f.get("changes") and not r.get("changes")):
-            continue  # a pure rename or mode change has no patch on either side
-        if f.get("patch") is None or r.get("patch") is None:
-            bad.append(f"{name}: GitHub gives no patch to compare")
-        elif blocks(r["patch"]) != [(a, rm) for rm, a in blocks(f["patch"])]:
-            bad.append(f"{name}: the lines are not the inverse of the merge's")
-    return bad
+def merge_file(ours, base, theirs):
+    """`git merge-file -p`: the three-way merge of one file's bytes, or None if it conflicts or git cannot tell."""
+    with tempfile.TemporaryDirectory() as folder:
+        names = []
+        for i, data in enumerate((ours, base, theirs)):
+            name = os.path.join(folder, str(i))
+            with open(name, "wb") as f:
+                f.write(data)
+            names.append(name)
+        try:
+            p = subprocess.run(["git", "merge-file", "-p", *names], capture_output=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    return p.stdout if p.returncode == 0 else None
 
 
 class Gate:
@@ -296,10 +266,7 @@ class Gate:
         entry = next((e for n, e in repos.items() if n.lower() == self.repo.lower()), None)
         self.mode = entry["mode"] if entry else "off"
         self.renovate = entry.get("renovate", "off") if entry else "off"
-        if self.mode == "off" and self.renovate == "off":
-            self.check("repository", "not on the list, or off: send no review")
-            return
-
+        # The kind first, also when both are off: a Renovate PR or its recovery PR then says `renovate off`, not `mode off`.
         base = f"repos/{self.repo}"
         pr = gh(f"{base}/pulls/{self.number}")
         self.kind = kind_of(pr)
@@ -375,7 +342,7 @@ class Gate:
         self.ci(entry, base, pr)
 
     def recovery_pr(self, pr, default, base, entry):
-        """A recovery PR of a Renovate merge: one Verified commit by agent-rosie, exactly the inverse of the merge of a PR by
+        """A recovery PR of a Renovate merge: one Verified commit by agent-rosie, exactly `git revert` of the merge of a PR by
         bendo-bot[bot] that agent-rosie merged in this repository. The plan's `mode` is not read."""
         bad = self.open_into(pr, default)
         self.check("pull request", bad, f"open, by {AUTHOR}, into {default}")
@@ -415,7 +382,7 @@ class Gate:
                 bad.append(f"{short} has AI attribution")
         self.check("commits", bad, f"one verified commit by {AUTHOR}")
 
-        files = self.changed_files(pr, base)
+        self.changed_files(pr, base)
         mine = self.owner_files()
         if mine:
             self.notes.append(f"needs the owner's approval as well: {', '.join(mine)}")
@@ -424,9 +391,76 @@ class Gate:
             self.check("revert", "cannot be checked without the merge it reverts")
         else:
             merge = original["merge_commit_sha"]
-            bad = inverse_problems(pages(f"{base}/commits/{merge}", "files"), files)
-            self.check("revert", bad, f"exactly the inverse of {merge[:7]}")
+            self.check("revert", self.revert_problems(base, merge), f"exactly the revert of {merge[:7]} on the commit's parent")
         self.ci(entry, base)
+        if self.renovate != "merge":
+            # D6: only `merge` may approve a recovery. In `report` rudi comments "Would approve" when this is the only failure.
+            self.check("setting", f"renovate {self.renovate}: a recovery PR is approved only in merge")
+
+    def commit_tree(self, base, sha):
+        """(parents, {path: (mode, blob)}) of a commit. A tree GitHub cuts off cannot be compared: error, never a guess."""
+        c = gh(f"{base}/git/commits/{sha}")
+        tree = gh(f"{base}/git/trees/{c['tree']['sha']}?recursive=1")
+        if tree.get("truncated"):
+            raise GateError(f"GitHub cut off the tree of {sha[:7]}: the revert cannot be checked")
+        return [p["sha"] for p in c["parents"]], {e["path"]: (e["mode"], e["sha"]) for e in tree["tree"] if e["type"] != "tree"}
+
+    def blob(self, base, sha):
+        got = gh(f"{base}/git/blobs/{sha}")
+        if got.get("encoding") != "base64":
+            raise GateError(f"GitHub gives blob {sha[:7]} in no readable form")
+        data = base64.b64decode(got["content"])
+        if blob_sha(data) != sha:
+            raise GateError(f"blob {sha[:7]} does not match its name")
+        return data
+
+    def reverted(self, base, merged, ours, before):
+        """One path after `git revert` of the merge on the recovery commit's parent: the three-way merge with the merge's
+        version as base, the parent's as ours and the version before the merge as theirs. (entry, None), or (None, why) when
+        it cannot be established: that fails the check."""
+        if ours == merged:
+            return before, None
+        if ours == before:
+            return ours, None
+        if None in (merged, ours, before):
+            return None, "changed or removed since the merge as well: the revert cannot be computed"
+        (bm, bs), (om, os_), (tm, ts) = merged, ours, before
+        if om != bm and tm != bm and om != tm:
+            return None, "its mode changed since the merge as well"
+        mode = tm if om == bm else om
+        if os_ == bs:
+            return (mode, ts), None
+        if ts == bs:
+            return (mode, os_), None
+        if {bm, om, tm} - {"100644", "100755"}:
+            return None, "not a regular file, and changed since the merge as well"
+        data = merge_file(self.blob(base, os_), self.blob(base, bs), self.blob(base, ts))
+        if data is None:
+            return None, "the revert does not apply cleanly to the commit's parent"
+        return (mode, blob_sha(data)), None
+
+    def revert_problems(self, base, merge):
+        """The recovery commit's tree against `git revert <merge>` on its parent, path by path, file modes included."""
+        parents, merged = self.commit_tree(base, merge)
+        if len(parents) != 1:
+            return [f"{merge[:7]} has {len(parents)} parents: the gate reverts only a squash merge"]
+        _, before = self.commit_tree(base, parents[0])
+        parents, head = self.commit_tree(base, self.sha)
+        if len(parents) != 1:
+            return [f"the recovery commit has {len(parents)} parents"]
+        _, ours = self.commit_tree(base, parents[0])
+        changed = {p for p in set(merged) | set(before) if merged.get(p) != before.get(p)}
+        if not changed:
+            return [f"{merge[:7]} changed nothing"]
+        bad = [f"{p}: not changed by the merge" for p in sorted(p for p in set(head) | set(ours)
+                                                              if head.get(p) != ours.get(p) and p not in changed)]
+        for p in sorted(changed):
+            want, why = self.reverted(base, merged.get(p), ours.get(p), before.get(p))
+            if why:
+                bad.append(f"{p}: {why}")
+            elif head.get(p) != want:
+                bad.append(f"{p}: not as the revert of {merge[:7]} leaves it")
+        return bad
 
     def open_into(self, pr, default):
         bad = []
@@ -594,7 +628,7 @@ class Gate:
     def wait(self):
         """For a Renovate PR or its recovery PR: the only failure is a check that has not ended. rudi waits and runs the gate
         again, and sends no review while it lasts (renovate-policy.md, "The review")."""
-        failed = [c for c in self.checks if not c["ok"]]
+        failed = [c for c in self.checks if not c["ok"] and c["check"] != "setting"]
         return (self.kind != PLAN_PR and bool(failed) and all(c["check"] == "CI" for c in failed)
                 and len(self.running) == len(self.ci_failed))
 
@@ -607,6 +641,11 @@ class Gate:
             bad.append("does not ask for an approval")
         self.check("ruleset", bad, f"active on {default}")
 
+    def would_approve(self):
+        """A recovery PR in `renovate: report` that passes every other check: rudi comments "Would approve", never approves."""
+        failed = [c["check"] for c in self.checks if not c["ok"]]
+        return self.kind == RECOVERY_PR and failed == ["setting"]
+
     def result(self, error=None):
         if error:
             verdict = "error"
@@ -614,7 +653,8 @@ class Gate:
             verdict = "may-approve" if self.checks and all(c["ok"] for c in self.checks) else "may-not-approve"
         return {"verdict": verdict, "mode": self.mode, "merging": self.merging, "repository": self.repo,
                 "pull_request": self.number, "commit": self.sha, "checks": self.checks, "notes": self.notes, "merge": self.merge,
-                "error": error, "kind": self.kind, "renovate": self.renovate, "wait": verdict == "may-not-approve" and self.wait()}
+                "error": error, "kind": self.kind, "renovate": self.renovate, "wait": verdict == "may-not-approve" and self.wait(),
+                "would_approve": not error and self.would_approve()}
 
 
 def main():
@@ -643,6 +683,8 @@ def main():
             print(f"- {'ok  ' if c['ok'] else 'FAIL'} {c['check']}: {c['detail']}")
         for note in gate.notes:
             print(f"- note {note}")
+        if result["would_approve"]:
+            print("- would-approve every other check passed: comment \"Would approve\", do not approve (renovate report)")
         if result["wait"]:
             print("- wait only checks that have not ended fail: no review yet, run the gate again once they end")
         if error:
