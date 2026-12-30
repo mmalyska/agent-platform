@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from datetime import datetime
 from importlib.machinery import SourceFileLoader
@@ -62,6 +63,7 @@ class World:
         self.gates = {}         # "repo#n" -> an Event merge-watch waits for
         self.on_merge_pr = None # called with "repo#n" at each merge-pr call, e.g. to move the clock on
         self.github_down = False  # reads of a single PR fail
+        self.unreadable = []    # fields left out of a single PR's answer
         self.calls = []
         self.searches = []
         self.lock = threading.Lock()
@@ -116,8 +118,15 @@ class World:
         if parts[3] == "pulls" and len(parts) == 5:
             if self.github_down:
                 return 1, "", "HTTP 502"
-            merged = any((m["repo"], m["number"]) == ("/".join(parts[1:3]), int(parts[4])) for m in self.merged)
-            return 0, json.dumps({"number": int(parts[4]), "merged": merged}), ""
+            repo, number = "/".join(parts[1:3]), int(parts[4])
+            m = next((m for m in self.merged if (m["repo"], m["number"]) == (repo, number)), None)
+            o = next((o for o in self.open if (o["repo"], o["number"]) == (repo, number)), None)
+            head = (m or {}).get("head") or (o or {}).get("head") or f"h{number}"
+            got = {"number": number, "merged": m is not None, "head": {"sha": head},
+                   "merged_by": {"login": m["by"]} if m else None}
+            for field in self.unreadable:
+                got.pop(field, None)
+            return 0, json.dumps(got), ""
         if parts[3] == "issues" and parts[5] == "comments":
             return 0, json.dumps(self.comments.get(f"{parts[1]}/{parts[2]}#{parts[4]}", []) if "page=1" in query else []), ""
         raise AssertionError(f"unexpected path {path}")
@@ -275,8 +284,77 @@ class LostAnswers(Base):
         self.world.pr("mmalyska/app", 1)
         self.state_file.write_text(json.dumps({"pending": {"mmalyska/app": {"pull_request": 1, "head": "h1", "since": 0}}}))
         self.cycle(new=True)
-        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"], "not merged: the repository goes on")
+        self.assertEqual(self.world.merge_prs(), [], "one 'not merged' is not enough")
+        self.cycle()
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"], "not merged twice, the same head: the repository goes on")
         self.assertEqual(self.pushes, [])
+
+    def test_a_merge_that_lands_after_the_first_read(self):
+        """merge-pr fails; GitHub says not merged; the merge lands afterwards: it is watched, and nothing else merged meanwhile."""
+        self.world.pr("mmalyska/app", 1)
+        self.world.pr("mmalyska/app", 2)
+        self.world.pr("mmalyska/web", 5)
+        self.world.decisions["mmalyska/app#1"] = {"decision": "error", "checks": [], "error": "gh pr merge: timed out"}
+        self.cycle()
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1", "mmalyska/web#5"])
+        self.assertIn("unmerged_seen", self.saved()["pending"]["mmalyska/app"])
+        self.world.open = [o for o in self.world.open if o["number"] != 1]
+        self.world.merged.append({"repo": "mmalyska/app", "number": 1, "by": "agent-rosie", "at": "2026-12-30T09:01:00Z"})
+        self.world.gates["mmalyska/app#1"] = release = threading.Event()
+        self.cycle(wait=False)
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1", "mmalyska/web#5"], "app#2 waits")
+        self.assertEqual(self.world.watches(), ["mmalyska/web#5", "mmalyska/app#1"])
+        release.set()
+        self.rm.join()
+        self.cycle()
+        self.assertEqual(self.world.merge_prs()[-1], "mmalyska/app#2")
+        self.assertEqual(self.pushes, [])
+
+    def test_the_head_changed_while_the_outcome_was_unknown(self):
+        self.world.pr("mmalyska/app", 1, head="h9")
+        self.state_file.write_text(json.dumps({"pending": {"mmalyska/app": {"pull_request": 1, "head": "h1", "since": 0,
+                                                                            "unmerged_seen": 1}}}))
+        self.cycle(new=True)
+        self.assertEqual(self.world.merge_prs(), [])
+        self.assertEqual(self.saved()["held"]["mmalyska/app"]["verdict"], "head-changed")
+        self.assertEqual([p[0] for p in self.pushes], ["Renovate: mmalyska/app#1 needs you"])
+
+    def test_merge_pr_is_not_started_at_22(self):
+        """The deadline is read right before merge-pr starts, after the attempt was written."""
+        self.world.pr("mmalyska/app", 1)
+        self.t = at("2026-12-30T21:59:59")
+        real = self.rm.update
+
+        def slow_update(change):
+            real(change)
+            self.t = at("2026-12-30T22:00:00")   # writing the attempt took the last second
+        with mock.patch.object(self.rm, "update", slow_update):
+            self.cycle()
+        self.assertEqual(self.world.merge_prs(), [])
+        self.assertEqual(self.saved().get("pending"), {}, "an attempt not started is not pending")
+
+    def test_manual_merge_during_downtime(self):
+        """The attempt was written, the process stopped before merge-pr, and the owner merged the PR meanwhile."""
+        for merged, why in (({"by": "mmalyska"}, "the owner merged it"), ({"head": "h7"}, "another head"),
+                            ({"unreadable": "merged_by"}, "merged_by cannot be read"),
+                            ({"unreadable": "head"}, "the head cannot be read")):
+            with self.subTest(why):
+                self.pushes.clear()
+                self.world = World()
+                self.world.pr("mmalyska/app", 2)
+                self.world.merged.append({"repo": "mmalyska/app", "number": 1, "by": merged.get("by", "agent-rosie"),
+                                          "head": merged.get("head"), "at": "2026-12-30T08:00:00Z"})
+                self.world.unreadable = [merged["unreadable"]] if "unreadable" in merged else []
+                self.state_file.write_text(json.dumps({"pending": {"mmalyska/app": {"pull_request": 1, "head": "h1", "since": 0}}}))
+                with mock.patch.object(rm, "run", self.world.run), mock.patch.object(rm.gate, "run", self.world.run):
+                    self.cycle(new=True)
+                    self.cycle()
+                    self.assertEqual((self.world.watches(), self.world.merge_prs()), ([], []), "no watch, nothing merges")
+                    self.assertEqual(self.saved()["held"]["mmalyska/app"]["resume_on"], "mmalyska/app#1")
+                    self.assertEqual([p[0] for p in self.pushes], ["Renovate: mmalyska/app#1 needs you"])
+                    self.world.comments["mmalyska/app#1"] = [comment("mmalyska", "Resume", "2026-12-30T10:00:00Z")]
+                    self.cycle()
+                    self.assertEqual(self.world.merge_prs(), ["mmalyska/app#2"], "the owner's Resume ends the hold")
 
     def test_github_cannot_tell(self):
         self.world.pr("mmalyska/app", 2)
@@ -287,6 +365,7 @@ class LostAnswers(Base):
         self.assertEqual(self.world.merge_prs(), ["mmalyska/web#5"], "the repository waits until GitHub tells")
         self.assertIn("mmalyska/app", self.saved()["pending"])
         self.world.github_down = False
+        self.cycle()
         self.cycle()
         self.assertEqual(self.world.merge_prs(), ["mmalyska/web#5", "mmalyska/app#2"])
 
@@ -567,10 +646,57 @@ class DryRun(Base):
         self.assertEqual(self.main("--dry-run", "--now", "2026-12-30T22:30:00+01:00")[0], 0)
         self.assertEqual(self.world.merge_prs(), [], "outside the window")
 
+    def test_dry_run_with_a_merged_pending_pr(self):
+        """A real run would watch it; a dry run starts no merge-watch, sends no push and writes nothing."""
+        self.world.merged.append({"repo": "mmalyska/app", "number": 1, "by": "agent-rosie", "at": "2026-12-30T08:00:00Z"})
+        self.world.merged.append({"repo": "mmalyska/web", "number": 4, "by": "mmalyska", "at": "2026-12-30T08:00:00Z"})
+        text = json.dumps({"pending": {"mmalyska/app": {"pull_request": 1, "head": "h1", "since": 0},
+                                       "mmalyska/web": {"pull_request": 4, "head": "h4", "since": 0}},
+                           "watching": {"mmalyska/other": {"pull_request": 3, "since": 0}}, "errors": {"mmalyska/app#9": 2}})
+        self.state_file.write_text(text)
+        self.world.pr("mmalyska/app", 9)
+        self.world.decisions["mmalyska/app#9"] = {"decision": "error", "checks": [], "error": "x"}
+        self.assertEqual(self.main("--dry-run", "--now", "2026-12-30T10:00:00")[0], 0)
+        self.assertEqual(self.world.watches(), [])
+        self.assertEqual(self.pushes, [])
+        self.assertEqual(self.state_file.read_text(), text)
+
+    def test_dry_run_sends_no_push_for_errors(self):
+        self.state_file.write_text(json.dumps({"errors": {"mmalyska/app#1": 2}}))
+        self.world.pr("mmalyska/app", 1)
+        self.world.decisions["mmalyska/app#1"] = {"decision": "error", "checks": [], "error": "x"}
+        self.assertEqual(self.main("--dry-run")[0], 0)
+        self.assertEqual(self.pushes, [])
+        self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"])
+
     def test_now_needs_dry_run(self):
         self.assertEqual(self.main("--now", "2026-12-30T10:00:00")[0], 2)
         self.assertEqual(self.main("--dry-run", "--now", "tomorrow")[0], 2)
         self.assertEqual(self.world.calls, [])
+
+
+class ProcessGroup(unittest.TestCase):
+    """run() for real: a timeout, or the end of a call, kills every process the call started."""
+    def test_a_timeout_kills_the_children(self):
+        with tempfile.TemporaryDirectory() as d:
+            late = pathlib.Path(d) / "merged-late"
+            code, _, err = rm.run(["sh", "-c", f"(sleep 1; touch {late}) & sleep 30"], timeout=0.3)
+            self.assertEqual(code, 124)
+            self.assertIn("process group was killed", err)
+            time.sleep(1.5)
+            self.assertFalse(late.exists(), "a child of the call acted after the timeout")
+
+    def test_no_child_outlives_its_call(self):
+        with tempfile.TemporaryDirectory() as d:
+            late = pathlib.Path(d) / "merged-late"
+            code, out, _ = rm.run(["sh", "-c", f"(sleep 1; touch {late}) >/dev/null 2>&1 & echo started"], timeout=10)
+            self.assertEqual((code, out.strip()), (0, "started"))
+            time.sleep(1.5)
+            self.assertFalse(late.exists())
+
+    def test_answers(self):
+        self.assertEqual(rm.run(["sh", "-c", "echo out; echo err >&2; exit 3"]), (3, "out\n", "err\n"))
+        self.assertEqual(rm.run(["/nonexistent/merge-pr"])[0], 127)
 
 
 if __name__ == "__main__":

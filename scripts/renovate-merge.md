@@ -15,6 +15,10 @@ renovate-merge --dry-run [--now T]  # one cycle with merge-pr --dry-run; merges,
 `--now` (only with `--dry-run`) acts as if it were that time: ISO 8601, `2026-12-30T21:30:00` (Europe/Warsaw) or with an offset,
 `2026-12-30T20:30:00+00:00`. It changes the window and the day the limit counts; GitHub's answers stay today's.
 
+**A dry run only reads and says.** It runs `merge-pr --dry-run`, never `merge-watch` (not even for a saved attempt that GitHub shows as
+merged, or a watch a restart cut off), sends no push, and does not write the state. An attempt whose outcome is not known is not
+settled in a dry run: it says so.
+
 **It knows no repository by name.** Each cycle reads [repositories.yaml](../agent-rules/repositories.yaml) and the policy's YAML block
 from the default branch of agent-platform, through [merge-gate](merge-gate.md), as `merge-pr` does.
 
@@ -24,8 +28,9 @@ from the default branch of agent-platform, through [merge-gate](merge-gate.md), 
 2. **Watches cut off by a restart** run again, and **attempts whose outcome is not known** are settled (below).
 3. **Holds** end where the owner wrote `Resume` (below).
 4. Nothing merges while `merging: off`, or outside **06:00 to 22:00 Europe/Warsaw** (D9; 22:00 itself is outside). The clock is read
-   again before each `merge-pr` attempt, in every repository, so a cycle that started at 21:59 tries nothing at or after 22:00; and
-   `merge-pr` may run only until 22:00 (its timeout is the time left). A watch goes on after 22:00.
+   again before each `merge-pr` attempt, in every repository, and once more right before `merge-pr` starts (after the attempt was
+   written), so a cycle that started at 21:59 starts nothing at or after 22:00; and `merge-pr` may run only until 22:00 (its timeout is
+   the time left). A watch goes on after 22:00.
 5. Only repositories with **`renovate: merge`** are looked at, read at every cycle: a repository set to `report` or `off` gets no merge
    from the next cycle on. Of those, one whose last merge is still being watched, whose last attempt has no known outcome, or that
    is held, is skipped.
@@ -41,10 +46,22 @@ from the default branch of agent-platform, through [merge-gate](merge-gate.md), 
    - `merged`: `merge-watch <repo> <n> --json` starts in the background, and nothing more merges in that repository in this cycle;
    - `refused`: the next PR is tried, unless the refusal holds the whole repository (`switch`, `stop` or `pause` failed): then none
      of the others is tried in this cycle;
-   - an error, a timeout or no answer: the outcome is not known, and GitHub says whether the PR merged. Merged: it is watched like any
-     merge, before anything else merges there. Not merged: nothing more in that repository in this cycle; the PR is tried again in the
-     next one, and after three cycles in a row with an error on the same PR, one push "needs you". GitHub cannot tell: the attempt
-     stays, and the repository waits until a later cycle settles it.
+   - an error, a timeout or no answer: the outcome is not known (below).
+
+**An attempt whose outcome is not known** (`merge-pr` failed or timed out, or a restart came between writing the attempt and its
+answer) stays in the state, and nothing else merges in that repository until it is settled. `merge-pr` runs in a process group of its
+own, which is killed when the call ends or times out, so no `gh` it started can merge later; a restart kills everything anyway. Then
+GitHub says, for the saved PR and head:
+
+| GitHub | What renovate-merge does |
+|---|---|
+| Merged by `agent-rosie` at the saved head | It is watched like any merge, before anything else merges there, also after 22:00 |
+| Merged otherwise: by someone else (the owner, while it was down), at another head, or `merged_by` or the head cannot be read | Holds the repository, one push "needs you", no watch: the owner looks, and writes `Resume` on the PR |
+| Not merged, the first time | The attempt stays: a merge may still land after this read. Read again in the next cycle |
+| Not merged in a later cycle, the head unchanged | The attempt ends; the PR may be tried again. After three such errors in a row on the same PR, one push "needs you" |
+| Not merged in a later cycle, another head | Holds the repository, one push "needs you" |
+| Cannot be read | The attempt stays; the repository waits |
+
 
 `merge-pr` checks everything again (the switch, rudi's approval of the head, the gate, the owner's paths, `hold_paths`, the stop issue,
 the repository's Renovate pause, Argo CD); renovate-merge only chooses what to try and when.
@@ -61,8 +78,10 @@ the repository's Renovate pause, Argo CD); renovate-merge only chooses what to t
 | `stopped`, `stop-failed` | Holds the repository; an urgent push "needs you" with the stop issue |
 | `error`, or no answer | Holds the repository; a push "needs you" |
 
-**A hold** ends when `mmalyska` writes `Resume` (read as `merge-pr` reads it) on the recovery PR, or on the merged PR itself when there
-is no recovery PR, after the hold began. While a Renovate recovery PR is open or merged without `Resume`, `merge-pr` refuses the
+The other holds come from an attempt whose outcome was not known (above).
+
+**A hold** ends when `mmalyska` writes `Resume` (read as `merge-pr` reads it) on the recovery PR, or on the PR itself when there is no
+recovery PR, after the hold began. While a Renovate recovery PR is open or merged without `Resume`, `merge-pr` refuses the
 repository's Renovate PRs anyway (D6); the hold also covers a watch that ended without a recovery PR.
 
 The watch's progress is in the state file. **A watch cut off by a restart** of the container runs again (`merge-watch` started after its
@@ -80,7 +99,8 @@ ended). The owner checks that no merge is left unwatched, then fixes or removes 
 
 Through ntfy, like the orchestrator: "broke, reverting" and "reverted" come from merge-watch (and from renovate-merge only when that
 push failed); "needs you" from renovate-merge, for a watch that ended `stopped`, `stop-failed` or `error`, for `merge-pr` failing on
-the same PR three cycles in a row, and for a state it cannot use. A healthy merge sends nothing: `merge-report` lists it in the daily summary.
+the same PR three cycles in a row, for an attempt that GitHub shows merged otherwise or at another head, and for a state it cannot
+use. A dry run sends none. A healthy merge sends nothing: `merge-report` lists it in the daily summary.
 
 ## Settings
 

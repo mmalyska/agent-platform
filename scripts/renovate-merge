@@ -4,7 +4,7 @@ A script, no model. Runs as a container next to the Paseo daemon of agent-rosie 
 
 Usage: renovate-merge                      run for ever, a cycle every 5 minutes
        renovate-merge --once               one cycle; waits for the watches it started
-       renovate-merge --dry-run [--now T]  one cycle with `merge-pr --dry-run`: merges, watches and records nothing. T is the time
+       renovate-merge --dry-run [--now T]  one cycle with `merge-pr --dry-run`: merges, watches, pushes and records nothing. T is the time
                                            to act as if it were (ISO 8601; without an offset it is Europe/Warsaw)
 
 Each cycle reads agent-rules/repositories.yaml and the Renovate policy from the default branch of agent-platform (through merge-gate)
@@ -28,6 +28,7 @@ import json
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -82,12 +83,28 @@ def log(text):
 
 
 def run(args, timeout=120):
-    """Every call of gh, merge-pr and merge-watch goes through here."""
+    """Every call of gh, merge-pr and merge-watch goes through here. Each runs in a process group of its own, which is killed
+    when the call ends, also on a timeout: no child (a `gh pr merge` of merge-pr) is left to act later."""
     try:
-        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
-    except (OSError, subprocess.TimeoutExpired) as e:
+        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    except OSError as e:
         return 127, "", f"{args[0]}: {e}"
-    return p.returncode, p.stdout, p.stderr
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, out, err
+    except subprocess.TimeoutExpired:
+        kill_group(p.pid)
+        out, err = p.communicate()
+        return 124, out, f"{err}\n{args[0]}: no answer within {timeout}s, its process group was killed"
+    finally:
+        kill_group(p.pid)
+
+
+def kill_group(pgid):
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass  # the group is gone already
 
 
 def push(title, text, priority="high"):
@@ -313,11 +330,14 @@ class RenovateMerge:
             if not in_window(now()) or left <= 0:
                 log(f"{key}: {local(now()).strftime('%H:%M')} Europe/Warsaw, the window closed: not tried")
                 return
-            self.update(lambda s: s.setdefault("pending", {}).__setitem__(
-                repo, {"pull_request": number, "head": head, "since": int(now())}))
-            # merge-pr may not run past 22:00: one that is still running then is stopped, and its outcome settled on GitHub.
-            got = self.merge_pr(repo, number, timeout=min(MERGE_PR_TIMEOUT, left))
+            attempt = {"pull_request": number, "head": head, "since": int(now())}
+            self.update(lambda s: s.setdefault("pending", {}).__setitem__(repo, attempt))
+            got = self.merge_pr(repo, number)
             decision = got.get("decision")
+            if decision == "not started":
+                self.update(lambda s: s.get("pending", {}).pop(repo, None))
+                log(f"{key}: {local(now()).strftime('%H:%M:%S')} Europe/Warsaw, the window closed: not started")
+                return
             if decision == "merged":
                 log(f"{key}: merged ({str(got.get('merge_commit') or 'merge commit unknown')[:7]}), watching it")
                 self.update(lambda s: s.get("errors", {}).pop(key, None))
@@ -335,42 +355,90 @@ class RenovateMerge:
                 if any(c.get("check") in REPO_WIDE for c in failed):
                     return
                 continue
-            self.settle(repo, number, got.get("error") or f"decision {decision}")
+            self.settle(repo, dict(attempt, error=str(got.get("error") or f"decision {decision}")[:300]), first=True)
             return
 
-    def settle(self, repo, number, error=None):
-        """The outcome of an attempt is not known: did the PR merge? GitHub says. Merged: it is watched before anything else
-        merges in the repository. Not merged: the attempt is over (an error counts toward the push). GitHub cannot tell: the
-        attempt stays pending, and the repository waits for the next cycle."""
-        key = f"{repo}#{number}"
+    def settle(self, repo, attempt, first=False):
+        """The outcome of an attempt is not known (merge-pr failed, timed out, or a restart cut it off): did it merge? Its process
+        group is gone by now (run() kills it; a restart kills everything). GitHub says:
+        - merged by agent-rosie at the saved head: it is watched before anything else merges in the repository;
+        - merged otherwise (by someone else, another head, a field that cannot be read): the repository is held, one push;
+        - not merged: read once more in a later cycle, since a merge may still land after the first read. Only a second "not
+          merged" with the head unchanged ends the attempt (an error counts toward its push); a changed head holds the repository;
+        - GitHub cannot tell: the attempt stays.
+        Until then nothing else merges in the repository. A dry run only says what it would do."""
+        number, head, key = attempt["pull_request"], attempt["head"], f"{repo}#{attempt['pull_request']}"
+        if self.dry_run:
+            log(f"{key}: the outcome of an attempt is not known; a real run settles it on GitHub (dry run: nothing done)")
+            return
         try:
             pr = gate.gh(f"repos/{repo}/pulls/{number}")
-        except gate.GateError as e:
-            log(f"{key}: the outcome of merge-pr is not known and GitHub cannot tell, {repo} waits: {e}")
+            merged = pr["merged"]
+            if not isinstance(merged, bool):
+                raise TypeError("merged is not true or false")
+        except (gate.GateError, KeyError, TypeError) as e:
+            log(f"{key}: the outcome of the attempt is not known and GitHub cannot tell, {repo} waits: {e}")
             return
-        if pr.get("merged"):
-            log(f"{key}: merge-pr gave no answer ({error or 'lost'}), but GitHub says it merged: watching it")
+        by = (pr.get("merged_by") or {}).get("login")
+        now_head = (pr.get("head") or {}).get("sha")
+        if merged and by == gate.AUTHOR and now_head == head:
+            log(f"{key}: merge-pr gave no answer ({attempt.get('error') or 'cut off'}), but GitHub says agent-rosie merged it: watching it")
             self.update(lambda s: s.get("errors", {}).pop(key, None))
             self.record_merge(repo, number)
             self.start_watch(repo, number)
             return
+        if merged:
+            self.hold(repo, number, "merged-otherwise", key)
+            self.notify(f"Renovate: {key} needs you", f"{key} merged while renovate-merge did not know the outcome of its attempt, "
+                        f"but not as that attempt: merged by {by or 'unknown'} at {str(now_head or 'unknown')[:7]}, the attempt was "
+                        f"agent-rosie at {head[:7]}. Nothing watches it. Renovate merges in {repo} wait until the owner writes Resume on "
+                        f"{key}.")
+            return
+        if first or not attempt.get("unmerged_seen"):
+            log(f"{key}: not merged on GitHub yet; read again in the next cycle before anything else merges in {repo}")
+            self.update(lambda s: s.setdefault("pending", {}).__setitem__(repo, dict(attempt, unmerged_seen=int(now()))))
+            return
+        if now_head != head:
+            self.hold(repo, number, "head-changed", key)
+            self.notify(f"Renovate: {key} needs you", f"The outcome of an attempt on {key} at {head[:7]} is not known, and its head is "
+                        f"now {str(now_head or 'unknown')[:7]}. Renovate merges in {repo} wait until the owner writes Resume on {key}.")
+            return
         self.update(lambda s: s.get("pending", {}).pop(repo, None))
-        if error:
-            self.merge_error(repo, number, error)
+        if attempt.get("error"):
+            self.merge_error(repo, number, attempt["error"])
         else:
             log(f"{key}: the attempt cut off by a restart did not merge")
 
     def settle_pending(self):
-        """Attempts left by a restart (or by GitHub not answering): settled before the window or the switch is looked at, since a
+        """Attempts of earlier cycles whose outcome is not known: settled before the window or the switch is looked at, since a
         merge that went through must be watched in any case."""
-        for repo, p in sorted(self.read().get("pending", {}).items()):
-            if repo in self.read().get("watching", {}):
-                continue
-            self.settle(repo, p["pull_request"])
+        state = self.read()
+        for repo, attempt in sorted(state.get("pending", {}).items()):
+            if repo not in state.get("watching", {}):
+                self.settle(repo, attempt)
 
-    def merge_pr(self, repo, number, timeout=MERGE_PR_TIMEOUT):
+    def hold(self, repo, number, verdict, resume_on):
+        def change(s):
+            s.get("watching", {}).pop(repo, None)
+            s.get("pending", {}).pop(repo, None)
+            s.setdefault("held", {})[repo] = {"pull_request": number, "verdict": verdict, "resume_on": resume_on, "since": int(now())}
+        self.update(change)
+        log(f"{repo}#{number}: {verdict}; no Renovate merge in {repo} until the owner writes Resume on {resume_on}")
+
+    def notify(self, title, text, priority="high"):
+        """A push, never in a dry run."""
+        if self.dry_run:
+            log(f"push (dry run, not sent): {title}: {text}")
+            return "dry run"
+        return push(title, text, priority)
+
+    def merge_pr(self, repo, number):
+        """merge-pr, started only before 22:00 and stopped (its whole process group) at 22:00 at the latest."""
         args = [os.environ.get("MERGE_PR") or "merge-pr", repo, str(number), "--json"] + (["--dry-run"] if self.dry_run else [])
-        code, out, err = run(args, timeout=max(1, int(timeout)))
+        left = closes_in(now())
+        if not in_window(now()) or left <= 0:
+            return {"decision": "not started"}
+        code, out, err = run(args, timeout=max(1, min(MERGE_PR_TIMEOUT, int(left))))
         try:
             got = json.loads(out)
             if isinstance(got, dict) and got.get("decision"):
@@ -389,8 +457,8 @@ class RenovateMerge:
             errors[key] = count = errors.get(key, 0) + 1
         self.update(bump)
         if count == ERRORS_BEFORE_PUSH:
-            push(f"Renovate: {key} needs you",
-                 f"merge-pr failed on {key} in {count} cycles in a row; nothing merged. Last error: {error[:300]}")
+            self.notify(f"Renovate: {key} needs you",
+                        f"merge-pr failed on {key} in {count} cycles in a row; nothing merged. Last error: {error[:300]}")
 
     def forget_errors(self, repo, numbers):
         prefix = f"{repo}#"
@@ -414,6 +482,9 @@ class RenovateMerge:
 
     # --- The watch
     def start_watch(self, repo, number, again=False):
+        if self.dry_run:  # never a real merge-watch in a dry run: it could revert
+            log(f"{repo}#{number}: would be watched (dry run: no merge-watch)")
+            return
         if not again:
             self.update(lambda s: (s.setdefault("watching", {}).__setitem__(repo, {"pull_request": number, "since": int(now())}),
                                    s.get("pending", {}).pop(repo, None)))
@@ -460,19 +531,15 @@ class RenovateMerge:
         rec = result.get("recovery") or {}
         resume_on = f"{repo}#{rec['pull_request']}" if rec.get("pull_request") else key
 
-        def hold(s):
-            s.get("watching", {}).pop(repo, None)
-            s.setdefault("held", {})[repo] = {"pull_request": number, "verdict": verdict, "resume_on": resume_on, "since": int(now())}
-        self.update(hold)
-        log(f"{key}: merge-watch says {verdict}; no Renovate merge in {repo} until the owner writes Resume on {resume_on}")
+        self.hold(repo, number, verdict, resume_on)
         if verdict == "reverted":
             if result.get("push") != "sent":  # merge-watch sends "reverted" itself; only if that did not go out
-                push(f"Renovate: {key} reverted", f"{key} broke and was reverted: {rec.get('url') or resume_on}. Renovate merges in "
+                self.notify(f"Renovate: {key} reverted", f"{key} broke and was reverted: {rec.get('url') or resume_on}. Renovate merges in "
                      f"{repo} wait until the owner writes Resume on {resume_on}.")
             return
         stop = f" The stop issue: {result['stop_issue']}." if result.get("stop_issue") else ""
         error = f" Error: {str(result['error'])[:200]}." if result.get("error") else ""
-        push(f"Renovate: {key} needs you", f"merge-watch ended with {verdict} for {key}.{stop}{error} Renovate merges in {repo} wait "
+        self.notify(f"Renovate: {key} needs you", f"merge-watch ended with {verdict} for {key}.{stop}{error} Renovate merges in {repo} wait "
              f"until the owner writes Resume on {resume_on}.", "urgent" if verdict in ("stopped", "stop-failed") else "high")
 
     def check_holds(self):
@@ -493,7 +560,7 @@ class RenovateMerge:
         log(f"the state cannot be used, nothing merges: {error}")
         if not self.state_alerted and not self.dry_run:
             self.state_alerted = True
-            push("Renovate merges stopped: needs you", f"renovate-merge cannot use its state, so it merges nothing and stops: "
+            self.notify("Renovate merges stopped: needs you", f"renovate-merge cannot use its state, so it merges nothing and stops: "
                  f"{str(error)[:300]}. Fix or remove the file by hand, after checking that no merge is unwatched.", "urgent")
         return 2
 
