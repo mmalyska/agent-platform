@@ -35,7 +35,7 @@ Updated 2026-12-27, session 15. Replace outdated text here instead of adding to 
 | Who | Task | Notes |
 |---|---|---|
 | Owner | The go for T07 and T08; H03 (containers to `merge`) after a week of H02 without a broken merge, from 2027-01-06 | H02 merged 2026-12-30 07:47 UTC (#76): agent merges on in agent-platform and the scratch repository |
-| Agent | T07 (30 days from H02, a line a week) and T08 (the plan for stage 5), after the owner's go | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
+| Agent | T07 (30 days from H02, a line a week) and T08 (the plan for stage 5), both started 2026-12-30. T07 runs on two Paseo heartbeats of the orchestrator (stored in `~/.paseo/schedules/` of the trial pod): Mondays 09:00 Europe/Warsaw until 2027-01-31, and once on 2027-01-29 10:00 for the result; if a new chat finds them gone, create them again | Before H04: home-ops `.agents/policy/permissions.md:95` names Hermes as the only exception; a `watch: ignore` entry for the Codespaces prebuild run on home-ops `main` |
 
 The owner's test script (`test-pr.sh` on the laptop): opens an unsigned one-line PR as `mmalyska` in the scratch repository and restarts
 the rudi pod 20 seconds later. A restart before the review starts only delays it: the deployment is `Recreate` and Hub keeps the event.
