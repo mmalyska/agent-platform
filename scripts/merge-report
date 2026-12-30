@@ -8,7 +8,7 @@
 # The repositories are those in mode `merge` or with `renovate: merge` in agent-rules/repositories.yaml on the default branch of
 # mmalyska/agent-platform (Renovate merges are agent merges like any other), read at every run, like merge-gate does. Besides the
 # merges, one line counts the open Renovate PRs that rudi left to the owner, in the repositories with `renovate` report or merge:
-# a window without merges but with such PRs sends that line alone. A new repository needs a line there, never a change here.
+# each with a link of its own; a window without merges but with such PRs sends that line alone. A new repository needs a line there, never a change here.
 #
 # Usage: merge-report [--date YYYY-MM-DD] [--dry-run]
 #   --date     report the window that ends at 20:00 on that day; default: the latest 20:00 that has passed
@@ -87,14 +87,15 @@ for repo in $reno_repos; do
       --json number,headRefOid,reviews 2>&1); then
     echo "merge-report: $repo: gh failed: ${out:0:200}" >&2; failed=1; continue
   fi
-  n=$(jq -r --arg r "$reviewer" '[.[] | .headRefOid as $h
-      | ([.reviews[]? | select(.author.login == $r and .commit.oid == $h)] | last) // empty
-      | select((.body // "") | test("^\\s*Left to the owner"))] | length' <<<"$out" 2>/dev/null) || { echo "merge-report: $repo: unreadable answer" >&2; failed=1; continue; }
-  if [ "$n" -gt 0 ]; then
-    left=$((left + n))
-    q="is%3Apr+is%3Aopen+author%3A${reno_author//\//%2F}+reviewed-by%3A$reviewer"
-    left_links+="${left_links:+, }$repo https://github.com/$repo/pulls?q=$q"
+  if ! nums=$(jq -r --arg r "$reviewer" '.[] | . as $p
+      | ([.reviews[]? | select(.author.login == $r and .commit.oid == $p.headRefOid)] | last) // empty
+      | select((.body // "") | test("^\\s*Left to the owner")) | $p.number' <<<"$out" 2>/dev/null); then
+    echo "merge-report: $repo: unreadable answer" >&2; failed=1; continue
   fi
+  for num in $nums; do # one link per counted PR, so a link never leads to a PR that is not counted
+    left=$((left + 1))
+    left_links+="${left_links:+, }$repo#$num https://github.com/$repo/pull/$num"
+  done
 done
 left_line=""
 [ "$left" -eq 0 ] || left_line="Renovate PRs left to the owner: $left ($left_links)"

@@ -22,11 +22,12 @@ requests that an agent merged (`mergedBy` is in `MERGE_REPORT_BOTS`, default `ag
 - **Renovate PRs left to the owner** (stage 5, T03, D5): in the repositories with `renovate` `report` or `merge` the report counts
   the open PRs of `MERGE_REPORT_RENOVATE_AUTHOR` (default `app/bendo-bot`) whose head commit has a review by `MERGE_REPORT_REVIEWER`
   (default `rudi-the-brain`) that starts with `Left to the owner` (the latest review of the head decides). One last line of the push,
-  `Renovate PRs left to the owner: <n> (<repo> <link to the search>, ...)`, gives the number and a link per repository. Without such
+  `Renovate PRs left to the owner: <n> (<repo>#<number> <link>, ...)`, gives the number and one link per counted PR, so no link leads to a PR that is not counted. Without such
   PRs there is no line.
 - **A window without merges** sends nothing and prints nothing, unless PRs were left to the owner: then it sends that line alone,
   titled `Renovate PRs left to the owner: <n> (up to <date> 20:00)`, with no merge list.
-- **No repository in mode `merge`** (the list as it is until the first one is switched) is a valid list: the run makes no PR
+- **No repository in mode `merge` and none with `renovate: report` or `merge`** (the list as it is until the first one is
+  switched) is a valid list: the run makes no PR
   queries (it still reads `repositories.yaml`), sends nothing, prints nothing and exits 0. The file works with and without the `merging:` line.
 - Merges by the owner do not count; they are not what the report is for.
 - Without `NTFY_URL` and `NTFY_TOKEN` it only prints. `--dry-run` prints and never sends.
