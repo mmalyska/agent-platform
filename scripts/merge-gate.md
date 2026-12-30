@@ -41,6 +41,14 @@ default branch, not its archive path. When it moves that `plan.md` to `.archive/
 plan's folder, its new place under `.archive/`, and the list of plans next to the folder and in the archive (`list.md`; home-ops
 `.plans/list.md` and `.archive/.plans/list.md`). Only for a plan in the PR's own repository. Every other file still needs the scope.
 
+**`wait`** (the owner's decision of 2026-12-30): when the only failure is CI and every problem there is a check that has not ended or
+not reported yet (still running or queued, a pending status, a required check that has not reported so far), the gate says so on a line
+of its own, `- wait ...`, and `--json` has `"wait": true`. The verdict stays `may-not-approve`, so [merge-pr](merge-pr.md) refuses as for
+any other no. rudi waits and runs the gate again, and sends no review while it lasts ([reviewer.md](../agent-rules/reviewer.md), step 1):
+on agent-platform #79 a review came 7 seconds after the push, before GitHub had created the runs of the required checks, and asked for
+changes. A failed check or any other failure, also next to a running one, is no wait. The plan's path does not read whether GitHub
+reports the PR mergeable (only the Renovate path does), so a conflict is not a failure of the gate there.
+
 **What it does not see:** whether the change is right, whether a file belongs to the *task* (only to the plan), and a check that GitHub
 has not started yet and that the list does not require.
 
@@ -87,11 +95,11 @@ No `Plan:` line is read: what the description says is data. rudi judges G6 to G8
 approve. A Renovate PR by `bendo-bot[bot]` in `report` is `may-approve` like a plan's PR in mode `report`: rudi tells by the setting
 that it only comments.
 
-**`wait`.** For both kinds, when the only failure is CI and every problem there is a check that has not ended (still running or
+**`wait`.** As for a plan's PR, and for both kinds, when the only failure is CI and every problem there is a check that has not ended (still running or
 queued, a pending status, a required check that has not reported yet, a mergeable state GitHub has not computed), the gate says so on
 a line of its own, `- wait ...`, and `--json` has `"wait": true` (the `setting` check of a recovery PR in `report` does not keep it
 from waiting). rudi then waits and sends no review (a check that still runs is never
-a verdict); a failed check, a conflict or any other failure is no wait. A plan's PR never gets the line.
+a verdict); a failed check, a conflict or any other failure is no wait.
 
 `--json` also has `"renovate": "off" | "report" | "merge"`, `"would_approve"`, and `merge` as for a plan's PR (owner's files, `hold_paths`, `merge_paths`),
 for [merge-pr](merge-pr.md).

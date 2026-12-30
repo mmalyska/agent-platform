@@ -433,12 +433,13 @@ class RenovateMerge:
         return push(title, text, priority)
 
     def merge_pr(self, repo, number):
-        """merge-pr, started only before 22:00 and stopped (its whole process group) at 22:00 at the latest."""
+        """merge-pr, started only before 22:00 and stopped (its whole process group) at 22:00 at the latest. With less than a
+        second left it is not started: its timeout is whole seconds, and rounding up would let it run past 22:00."""
         args = [os.environ.get("MERGE_PR") or "merge-pr", repo, str(number), "--json"] + (["--dry-run"] if self.dry_run else [])
         left = closes_in(now())
-        if not in_window(now()) or left <= 0:
+        if not in_window(now()) or left < 1:
             return {"decision": "not started"}
-        code, out, err = run(args, timeout=max(1, min(MERGE_PR_TIMEOUT, int(left))))
+        code, out, err = run(args, timeout=min(MERGE_PR_TIMEOUT, int(left)))
         try:
             got = json.loads(out)
             if isinstance(got, dict) and got.get("decision"):

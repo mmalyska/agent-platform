@@ -627,11 +627,11 @@ class Gate:
         self.check("CI", bad, f"{len(states)} checks passed" if states else "the commit has no checks, and none is required")
 
     def wait(self):
-        """For a Renovate PR or its recovery PR: the only failure is a check that has not ended. rudi waits and runs the gate
-        again, and sends no review while it lasts (renovate-policy.md, "The review")."""
+        """For every kind of PR: the only failure is a check that has not ended. rudi waits and runs the gate again, and sends
+        no review while it lasts (reviewer.md, step 1; renovate-policy.md, "The review"). For a plan's PR the owner's decision of
+        2026-12-30: a run that came seconds after the push must not request changes for checks GitHub has not started yet."""
         failed = [c for c in self.checks if not c["ok"] and c["check"] != "setting"]
-        return (self.kind != PLAN_PR and bool(failed) and all(c["check"] == "CI" for c in failed)
-                and len(self.running) == len(self.ci_failed))
+        return bool(failed) and all(c["check"] == "CI" for c in failed) and len(self.running) == len(self.ci_failed)
 
     def ruleset(self, base, default):
         wanted = {"require_code_owner_review": "a code owner's review", "require_last_push_approval": "approval of the last push",

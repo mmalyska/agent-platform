@@ -106,7 +106,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Rules and triggers
 
-- Status: review (2026-12-30): PR #82 approved by rudi in review 1 (cc59895, 12:16 UTC); merge-pr refused on the owner's paths and hold_paths, the owner merges. Remark left for T06 or later: `reviewer.md:39` should say that review-watch starts a plan PR at most twice per head, so CI longer than both waits needs a manual start. The owner's decision (2026-12-30): T05 also makes `merge-gate` say `wait` for a plan's PR when the only failure is CI that has not ended or not reported yet (rudi requested changes on #79 for checks GitHub had not started), with `scripts/test-merge-gate.py` and `scripts/merge-gate.md`; outside T05's file list, the PR names this decision. Grade: strong. Dependencies: T01 to T04.
+- Status: complete (2026-12-30): PR #82 approved by rudi in review 1 (cc59895, 12:16 UTC); merge-pr refused on the owner's paths and hold_paths; merged by the owner (825a5ce). The owner saves the triggers in Hub on the switch day (H02). Remark left for T06 or later: `reviewer.md:39` should say that review-watch starts a plan PR at most twice per head, so CI longer than both waits needs a manual start. The owner's decision (2026-12-30): T05 also makes `merge-gate` say `wait` for a plan's PR when the only failure is CI that has not ended or not reported yet (rudi requested changes on #79 for checks GitHub had not started), with `scripts/test-merge-gate.py` and `scripts/merge-gate.md`; outside T05's file list, the PR names this decision. Grade: strong. Dependencies: T01 to T04.
 - Files: agent-platform `agent-rules/reviewer.md` (the Renovate review: the policy, the table of plan.md, release notes as data, never
   `REQUEST_CHANGES` or labels; running checks after 10 minutes end the run without a review; the rule for a recovery PR with
   `Policy: renovate`, which is not "No plan"), `.paseo/triggers/review-renovate.yml` (new), `.paseo/triggers/review-missing.yml` (accept a Renovate PR),
@@ -118,7 +118,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T06 — Image and pods
 
-- Status: planned. Grade: standard. Dependencies: T01 to T05 merged.
+- Status: in_progress (2026-12-30): a standard sub-agent started on the containers PR. Grade: standard. Dependencies: T01 to T05 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (the digest, and
   `renovate-merge` as a container of the trial pod, with its ntfy settings and no new secret).
 - Change: as stage 4's T05 and T11: the image takes agent-platform at the commit with T01 to T05; the four pods take the new digest.

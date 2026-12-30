@@ -333,6 +333,29 @@ class LostAnswers(Base):
         self.assertEqual(self.world.merge_prs(), [])
         self.assertEqual(self.saved().get("pending"), {}, "an attempt not started is not pending")
 
+    def test_merge_pr_is_not_started_with_less_than_a_second_left(self):
+        """rudi's remark on #81: the timeout is whole seconds; rounded up to one, merge-pr could run past 22:00."""
+        for moment, started in (("21:59:59.5", False), ("21:59:59.999", False), ("21:59:59", True), ("21:59:58.5", True)):
+            with self.subTest(moment):
+                self.world = World()
+                self.world.pr("mmalyska/app", 1)
+                self.state_file.write_text("{}")
+                whole, _, part = moment.partition(".")
+                self.t = at(f"2026-12-30T{whole}") + float(f"0.{part or 0}")
+                timeouts = []
+                world = self.world
+
+                def timed_run(args, data=None, timeout=None):
+                    if args[0] == "merge-pr":
+                        timeouts.append(timeout)
+                    return world.run(args, data, timeout)
+                with mock.patch.object(rm, "run", timed_run), mock.patch.object(rm.gate, "run", world.run):
+                    self.cycle(new=True)
+                self.assertEqual(self.world.merge_prs(), ["mmalyska/app#1"] if started else [])
+                self.assertTrue(all(t is not None and 1 <= t <= rm.closes_in(self.t) for t in timeouts), timeouts)
+                if not started:
+                    self.assertEqual(self.saved().get("pending"), {}, "an attempt not started is not pending")
+
     def test_manual_merge_during_downtime(self):
         """The attempt was written, the process stopped before merge-pr, and the owner merged the PR meanwhile."""
         for merged, why in (({"by": "mmalyska"}, "the owner merged it"), ({"head": "h7"}, "another head"),

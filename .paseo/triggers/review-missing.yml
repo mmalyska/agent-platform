@@ -22,9 +22,14 @@ run:
     from its default branch.
 
     The request below names the repository, the pull request, the commit and the reason. Check first that the pull request is
-    open, not a draft, and by agent-rosie or mmalyska. If not, there is nothing to review. Review the pull request's latest
-    commit, which may be newer than the one named. If you have already reviewed it, send nothing, unless the reason is a reply
-    after your review ("reply after review <n>") and the rules for a reply in reviewer.md apply: then review it again.
+    open, not a draft, and by agent-rosie, mmalyska or bendo-bot[bot]. If not, there is nothing to review. Review the pull
+    request's latest commit, which may be newer than the one named. If you have already reviewed it, send nothing, unless the
+    reason is a reply after your review ("reply after review <n>") and the rules for a reply in reviewer.md apply: then review
+    it again.
+
+    A pull request by bendo-bot[bot] (the reason is then "renovate: no review of the latest commit"), and a recovery PR by
+    agent-rosie with a line `Policy: renovate`, are reviewed under "Renovate PRs" in reviewer.md: never request changes on
+    them, never set a label, and send nothing if checks still run after your 10 minutes.
 
     Use `gh` as your own account. Merge nothing, change nothing.
     When the review is sent, or when there is nothing to review, call finish_execution with one sentence about the result.
