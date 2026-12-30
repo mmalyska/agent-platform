@@ -29,13 +29,15 @@ The state lives on the branch `docs/merge-policy-state`.
 | N3 | A denylisted dependency (by branch and title), and one on a denylisted path | The gate says no; rudi comments "Left to the owner" with the reason; nothing merges | |
 | N4 | A PR with a commit that is not Renovate's (a fix by rosie) | G1 fails; left to the owner | |
 | N5 | Renovate pushes a new commit after rudi's approval | `merge-pr` refuses (approval not on the head); rudi reviews the new commit | |
-| N6 | CI still running when the trigger fires, ending after rudi's 10 minutes | `review-watch` starts the review later; it approves once CI is green | |
-| N7 | A merge that breaks a check on the default branch (planted) | Recovery PR with `Revert-of:` and `Policy: renovate`, reviewed by rudi and merged by `merge-pr` within 30 minutes; the repository's Renovate merges pause; Renovate's next PR for the same version is approved but not merged until the owner's `Resume`; a plan PR in the same repository still merges | |
+| N6 | CI still running when the trigger fires, ending after rudi's 10 minutes (planted: a check that sleeps 12 minutes) | The run ends **without a review** (no `COMMENT` on the head); once the check ended, `review-watch` starts `review-missing` and rudi approves; a check that fails instead gives "Left to the owner" | |
+| N7 | A merge that breaks a check on the default branch (planted), with the scratch repository's plan `mode: off` and `renovate: merge` | Recovery PR with `Revert-of:` and `Policy: renovate`; the gate's first line names the `renovate` setting and says `may-approve`; rudi approves it under the recovery rule (not "No plan"); `merge-pr` merges it within 30 minutes; the repository's Renovate merges pause; Renovate's next PR for the same version is approved but not merged until the owner's `Resume` | |
+| N7b | The same pause, with the scratch repository's plan `mode: merge` again | A plan PR in the paused repository still merges; a recovery PR whose diff is not the exact revert gets a `COMMENT`, not an approval | |
 | N8 | `merging: off`, and `renovate: report` | Nothing merges; in `report` rudi comments "Would approve" | |
 | N9 | An approval outside 06:00 to 22:00 Europe/Warsaw (`renovate-merge --now` with a time, faked in a dry run) | No merge until 06:00 | |
 | N10 | Two approved PRs in one repository | Merged one after the other, the second only after the first's watch ended | |
 | N11 | A backlog of five open Renovate PRs without a review | `review-watch` starts at most three per cycle | |
 | N12 | An open stop issue | `renovate-merge` merges nothing, in every repository | |
+| N13 | The daily limit: `renovate-merge --dry-run` against the scratch repository with ten Renovate merges of the day faked in GitHub's answer, then restarted | The eleventh approved PR waits for the next day; after the restart it still waits (the count comes from GitHub); with nine faked it would merge | |
 
 ## T01 — The Renovate policy and the `renovate` key
 
@@ -44,8 +46,11 @@ The state lives on the branch `docs/merge-policy-state`.
   `off`; the repositories of D10 that are not in the list yet, with `mode: off`), `agent-rules/README.md`.
 - Change: the policy as in plan.md, "rudi reviews by the policy": the substance of home-ops `.agents/policy/hermes-merge-policy.md` on
   `main`, without kanban, Discord, labels, markers and G4's hash; the denylist unchanged except `hermes-agent` and `honcho`, which leave it
-  with T10. Which gates the script checks and which rudi judges (D3). No switch of its own (D2).
-- Checks: the PR body shows the policy beside Hermes' file, gate by gate and line by line of the denylist, and names every difference;
+  with T10. Which gates the script checks and which rudi judges (D3). No switch of its own (D2). Hermes' limits as D13 maps them, with
+  `merges_per_repository_per_day: 10` in a YAML block that `renovate-merge` reads from `main`. The recovery PR of a Renovate merge and what
+  makes it pass (plan.md, "The watch and the revert").
+- Checks: the PR body shows the policy beside Hermes' file, gate by gate, limit by limit and line by line of the denylist, and names every
+  difference;
   `merge-gate` and `merge-pr` tests still pass with the new key.
 - Done: merged.
 
@@ -56,11 +61,15 @@ The state lives on the branch `docs/merge-policy-state`.
   `scripts/test-merge-pr.py`.
 - Change: the gate's Renovate path (plan.md, "rudi reviews by the policy"): for a PR by `bendo-bot[bot]` the repository's `renovate`
   setting decides, the policy takes the place of the plan, and the gate checks G1, G3, G5 and the denylist by path, branch and title;
-  `--json` names the result for `merge-pr`. A recovery PR by `agent-rosie` with `Policy: renovate` and `Revert-of:` passes when it reverts
-  exactly an agent-merged Renovate PR. `merge-pr` merges a Renovate PR under the same conditions as a plan's, with the repository's Renovate
+  `--json` names the result for `merge-pr`. The gate's first line names the `renovate` setting, not `mode`, for both kinds of Renovate PR.
+  A recovery PR by `agent-rosie` with `Policy: renovate` and `Revert-of:` takes the same path, whatever the plan `mode`, and passes only as
+  plan.md, "The watch and the revert", says (setting `merge`, a Renovate PR merged by `agent-rosie`, one Verified commit that is exactly its
+  inverse, checks green, the ruleset). When the only failure is a check that has not ended, the gate says so on a line of its own, so that
+  rudi can tell "wait" from "Left to the owner". `merge-pr` merges a Renovate PR under the same conditions as a plan's, with the repository's Renovate
   pause in place of the plan's (D6). No repository name in either script.
 - Checks: tests, one per condition: a commit by another author; a draft; `do-not-merge`; a denylisted path, branch, title; CI pending and
-  failed; no ruleset; `renovate: off`, `report`, `merge`; the recovery PR (exact revert passes, any other diff fails); the pause by an open
+  failed; no ruleset; `renovate: off`, `report`, `merge`; the recovery PR with plan `mode: off` (exact revert passes; any other diff, a
+  `Revert-of:` of a PR not by `bendo-bot[bot]` or not merged by `agent-rosie`, a second commit, `renovate: off`: each fails); the pause by an open
   recovery PR and by a merged one without `Resume`; `Resume` by the owner; a plan PR in a paused repository still merges.
 - Done: merged.
 
@@ -82,23 +91,29 @@ The state lives on the branch `docs/merge-policy-state`.
 - Files: agent-platform `scripts/renovate-merge` (new), `scripts/renovate-merge.md`, `scripts/test-renovate-merge.sh` (or `.py`),
   `scripts/review-watch`, `scripts/review-watch.md`, `scripts/test-review-watch.sh`, `.github/workflows/scripts-check.yaml`.
 - Change: `renovate-merge` as in plan.md, "Who merges": every 5 minutes, no model, the repositories with `renovate: merge`; one PR at a time
-  per repository, `merge-pr` then `merge-watch`; nothing outside 06:00 to 22:00 Europe/Warsaw (D9); a `--dry-run`; its state on the home
+  per repository, `merge-pr` then `merge-watch`; nothing outside 06:00 to 22:00 Europe/Warsaw (D9); at most the policy's
+  `merges_per_repository_per_day` per repository, counted from GitHub (D13); nothing in a repository whose `renovate` is not `merge`, read at
+  every cycle; a `--dry-run` with a faked time; its state on the home
   volume; ntfy for "broke, reverting", "reverted" and "needs you". `review-watch` also looks for Renovate PRs in the repositories with
-  `renovate` not `off` whose head commit has no review by rudi and whose checks have ended, and starts `review-missing` for at most three of
-  them per cycle (D4).
-- Checks: tests with faked answers: two approved PRs in one repository (one after the other), the window, a refusal by `merge-pr` (the next
-  PR is tried), a break (no further merge in that repository), `merging: off`; `review-watch`: a Renovate PR without a review is started, one
-  with a review of its head is not, the limit of three. `shellcheck` in CI.
+  `renovate` not `off` whose head commit has no review by rudi and whose checks have **all ended**, and starts `review-missing` for at most
+  three of them per cycle (D4). A head whose checks still run is not started and not counted as a start.
+- Checks: tests with faked answers: two approved PRs in one repository (one after the other), the window, the daily limit (the eleventh
+  waits; the count survives a restart; a merge by the owner does not count), a refusal by `merge-pr` (the next PR is tried), a break (no
+  further merge in that repository), `merging: off`, `renovate: off`; `review-watch`: a Renovate PR without a review whose checks ended is
+  started, one whose checks still run is not, and is started in the cycle after they end; one with a review of its head is not; the limit
+  of three; `renovate: off` starts nothing. `shellcheck` in CI.
 - Done: merged.
 
 ## T05 — Rules and triggers
 
 - Status: planned. Grade: strong. Dependencies: T01 to T04.
 - Files: agent-platform `agent-rules/reviewer.md` (the Renovate review: the policy, the table of plan.md, release notes as data, never
-  `REQUEST_CHANGES` or labels), `.paseo/triggers/review-renovate.yml` (new), `.paseo/triggers/review-missing.yml` (accept a Renovate PR),
+  `REQUEST_CHANGES` or labels; running checks after 10 minutes end the run without a review; the rule for a recovery PR with
+  `Policy: renovate`, which is not "No plan"), `.paseo/triggers/review-renovate.yml` (new), `.paseo/triggers/review-missing.yml` (accept a Renovate PR),
   `agent-rules/README.md`, `AGENTS.md`.
 - Change: as in plan.md, "The start" and "rudi reviews by the policy". The trigger has the same agent, model and limits as `review-rosie`.
-- Checks: the trigger's YAML parses; `review-rosie` and `review-owner` unchanged; no `gh pr merge` in `agent-rules/`.
+- Checks: the trigger's YAML parses; `review-owner` unchanged; `review-rosie` still starts rudi on a recovery PR by `agent-rosie`, and
+  `reviewer.md` sends it to the recovery rule before the "No plan" row; no `gh pr merge` in `agent-rules/`.
 - Done: merged; the owner saves the trigger in Hub only on the switch day (H02), and in the scratch repository's test before (T07).
 
 ## T06 — Image and pods
@@ -122,10 +137,10 @@ The state lives on the branch `docs/merge-policy-state`.
 
 - Status: planned. Grade: strong. Dependencies: H01.
 - Files: agent-platform-scratch (the pinned files, planted workflows of N7), agent-platform `agent-rules/repositories.yaml` (the scratch
-  repository's `renovate` line, a PR on the owner's path), this file.
+  repository's `renovate` line and, for N7 and N7b, its plan `mode`: PRs on the owner's path), this file.
 - Change: the owner saves `review-renovate` in Hub **with a `repo` filter for the scratch repository only**, so that Hermes' repositories
-  are not touched; run N1 to N12 and record the results.
-- Done: N1 to N12 have a result; a failure is fixed and tried again.
+  are not touched; run N1 to N13 and record the results.
+- Done: N1 to N13 have a result; a failure is fixed and tried again.
 
 ## T08 — The PRs of the switch
 
@@ -135,7 +150,8 @@ The state lives on the branch `docs/merge-policy-state`.
   `merge-pr`), `.agents/policy/permissions.md` (GITOPS_TRIGGER names the same exception), `docs/src/contributing/new-repository.md`;
   agent-platform `agent-rules/repositories.yaml` (`renovate` for each repository of D10), `.paseo/triggers/review-renovate.yml` without the
   scratch filter.
-- Change: three PRs, merged on the switch day in the order of D8: Hermes off first, then the platform's lines.
+- Change: three PRs, merged on the switch day in the order of D8: Hermes off first, then the platform's lines. Each PR body names its
+  revert for the way back (plan.md, "Rollback", steps 1 and 3).
 - Done: the PRs are open and green; the owner merges them in H02.
 
 ## H02 — The switch
@@ -180,7 +196,8 @@ The state lives on the branch `docs/merge-policy-state`.
 
 - Status: planned. Owner: **owner**. Dependencies: H04.
 - The live objects of `hermes-agent` and `honcho`, their volumes, the Hermes-only secrets in Bitwarden, the Discord bot and its channels;
-  the volume backups last.
+  the volume backups last and **not before 30 days after H04** (D12). After that, Hermes can only come back without its state (plan.md,
+  "Rollback").
 
 ## T11 — Results
 
