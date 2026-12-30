@@ -106,7 +106,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Rules and triggers
 
-- Status: in_progress (2026-12-30): a strong sub-agent started. The owner's decision (2026-12-30): T05 also makes `merge-gate` say `wait` for a plan's PR when the only failure is CI that has not ended or not reported yet (rudi requested changes on #79 for checks GitHub had not started), with `scripts/test-merge-gate.py` and `scripts/merge-gate.md`; outside T05's file list, the PR names this decision. Grade: strong. Dependencies: T01 to T04.
+- Status: review (2026-12-30): PR #82 opened (cc59895), waiting for CI and rudi's first review. The owner's decision (2026-12-30): T05 also makes `merge-gate` say `wait` for a plan's PR when the only failure is CI that has not ended or not reported yet (rudi requested changes on #79 for checks GitHub had not started), with `scripts/test-merge-gate.py` and `scripts/merge-gate.md`; outside T05's file list, the PR names this decision. Grade: strong. Dependencies: T01 to T04.
 - Files: agent-platform `agent-rules/reviewer.md` (the Renovate review: the policy, the table of plan.md, release notes as data, never
   `REQUEST_CHANGES` or labels; running checks after 10 minutes end the run without a review; the rule for a recovery PR with
   `Policy: renovate`, which is not "No plan"), `.paseo/triggers/review-renovate.yml` (new), `.paseo/triggers/review-missing.yml` (accept a Renovate PR),
