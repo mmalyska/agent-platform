@@ -41,7 +41,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T01 — The Renovate policy and the `renovate` key
 
-- Status: review (2026-12-30): stage 5 started by the owner's word ("start executing T08", after #77 merged); PR #78 opened 10:46 UTC (the policy with the denylist as a YAML block with match patterns, the `renovate` key, five repositories added with `mode: off`). Review 1 (10:47): denylist patterns broader than Hermes' list (`postgres`, `workspace`), the running-check exception in the recovery rule; fix round started. Grade: strong. Dependencies: none.
+- Status: review (2026-12-30): stage 5 started by the owner's word ("start executing T08", after #77 merged); PR #78 opened 10:46 UTC (the policy with the denylist as a YAML block with match patterns, the `renovate` key, five repositories added with `mode: off`). Review 1 (10:47): denylist patterns broader than Hermes' list (`postgres`, `workspace`), the running-check exception in the recovery rule; fixed in 96c237e (patterns only for whole names, CNPG's images, home-ops' workspace groups); review 2 (10:52): approved. `merge-pr` refused on the owner's paths and `hold_paths` (`agent-rules/`): the owner merges #78. Grade: strong. Dependencies: none.
 - Files: agent-platform `agent-rules/renovate-policy.md` (new), `agent-rules/repositories.yaml` (the key `renovate: off|report|merge`, all
   `off`; the repositories of D10 that are not in the list yet, with `mode: off`), `agent-rules/README.md`.
 - Change: the policy as in plan.md, "rudi reviews by the policy": the substance of home-ops `.agents/policy/hermes-merge-policy.md` on
