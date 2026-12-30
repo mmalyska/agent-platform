@@ -5,10 +5,10 @@ The state lives on the branch `docs/merge-policy-state`.
 
 - [x] T01 The Renovate policy and the `renovate` key
 - [x] T02 `merge-gate` and `merge-pr` for Renovate PRs
-- [ ] T03 `merge-watch` and `merge-report` for Renovate PRs
-- [ ] T04 `renovate-merge` and `review-watch`
-- [ ] T05 Rules and triggers
-- [ ] T06 Image and pods
+- [x] T03 `merge-watch` and `merge-report` for Renovate PRs
+- [x] T04 `renovate-merge` and `review-watch`
+- [x] T05 Rules and triggers
+- [x] T06 Image and pods
 - [ ] H01 Merge T01 to T06; the Hub App; Renovate in the scratch repository
 - [ ] T07 Tests in the scratch repository
 - [ ] T08 The PRs of the switch
