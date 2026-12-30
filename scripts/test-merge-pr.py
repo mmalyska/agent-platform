@@ -83,7 +83,8 @@ def app(name="web", path="deploy/web", health="Healthy", sync="Synced", repo="ht
             "status": {"health": {"status": health}, "sync": {"status": sync, "revision": "old1234"}, "resources": list(resources)}}
 
 
-class MergePrTest(unittest.TestCase):
+class Fakes(unittest.TestCase):
+    """GitHub's and Argo CD's answers, faked, and the helpers. The tests are in the classes below."""
     def setUp(self):
         self.files = {("mmalyska/agent-platform", "agent-rules/repositories.yaml"): LIST,
                       ("mmalyska/app", ".github/CODEOWNERS"): OWNERS,
@@ -109,6 +110,7 @@ class MergePrTest(unittest.TestCase):
         self.merge_fails = False
         self.calls = []
         self.fail_reads = {}               # a path's start -> how many of its reads fail first
+        self.extra = {}                    # more answers, by the path after repos/<owner>/<name>/
         self.state = tempfile.TemporaryDirectory()
         self.addCleanup(self.state.cleanup)
 
@@ -127,6 +129,8 @@ class MergePrTest(unittest.TestCase):
         repo, rest = "/".join(url.split("/")[1:3]), "/".join(url.split("/")[3:])
         if rest == "":
             return {"default_branch": "main"}
+        if rest in self.extra:
+            return copy.deepcopy(self.extra[rest])
         if rest.startswith("contents/"):
             self.assertEqual(query, "ref=HEAD", "files are read from the default branch only")
             text = self.files.get((repo, rest[len("contents/"):]))
@@ -192,6 +196,8 @@ class MergePrTest(unittest.TestCase):
         self.assertEqual(self.merge_calls(), [])
         return result
 
+
+class MergePrTest(Fakes):
     # A good merge
     def test_merges_the_approved_commit(self):
         result = self.assert_merged()
@@ -523,6 +529,196 @@ class MergePrTest(unittest.TestCase):
         self.open_prs = {"mmalyska/app": [recovery(9)]}
         result = self.merge_pr()
         self.assertEqual([c["check"] for c in result["checks"] if not c["ok"]], ["approval", "stop", "pause"])
+
+# Stage 5: Renovate PRs and their recovery PRs (merge policy, stage 5, T02)
+RLIST = """merging: on
+repositories:
+  mmalyska/agent-platform: { mode: report }
+  mmalyska/app: { mode: off, renovate: merge, checks: [Lint] }
+"""
+POLICY = r"""# Renovate policy
+```yaml
+merges_per_repository_per_day: 10
+denylist:
+  paths:
+    "*": [".github/**"]
+  dependencies:
+    - name: cert-manager
+      match: '(?<![\w.-])cert-manager(?![\w.-])'
+```
+"""
+LIST_KEY = ("mmalyska/agent-platform", "agent-rules/repositories.yaml")
+RENOVATE_LINE = "Revert-of: mmalyska/app#5\nPolicy: renovate\n"
+
+
+def git_answers(commits):
+    """GitHub's git data API for a few commits: {sha: ([parents], {path: text})}."""
+    out = {}
+    for sha, (parents, files) in commits.items():
+        entries = []
+        for path, text in sorted(files.items()):
+            blob = mp.gate.blob_sha(text.encode())
+            out[f"git/blobs/{blob}"] = {"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
+            entries.append({"path": path, "mode": "100644", "type": "blob", "sha": blob})
+        out[f"git/commits/{sha}"] = {"tree": {"sha": f"tree-{sha}"}, "parents": [{"sha": p} for p in parents]}
+        out[f"git/trees/tree-{sha}"] = {"tree": entries, "truncated": False}
+    return out
+
+
+def renovate_recovery(number, login="agent-rosie"):
+    return recovery(number, body=f"merge-watch found a break.\n\n{RENOVATE_LINE}", login=login)
+
+
+class RenovateMergeTest(Fakes):
+    """A Renovate PR: renovate merge in place of mode merge, the repository's Renovate pause in place of the plan's."""
+    def setUp(self):
+        super().setUp()
+        self.files[LIST_KEY] = RLIST
+        self.files[("mmalyska/agent-platform", "agent-rules/renovate-policy.md")] = POLICY
+        self.pr.update({"user": {"login": "bendo-bot[bot]"}, "head": {"sha": HEAD, "ref": "renovate/redis-7.x"},
+                        "title": "chore(deps): update redis docker tag to v7.2.5", "mergeable": True, "body": "Renovate."})
+        self.commits[0]["author"]["login"] = "bendo-bot[bot]"
+
+    def stop_issue(self, login):
+        self.issues = [{"number": 4, "title": "STOP: agent merges", "user": {"login": login}}]
+
+
+class RenovateMerge(RenovateMergeTest):
+    def test_merges_with_mode_off(self):
+        result = self.assert_merged()
+        self.assertEqual(result["kind"], "renovate")
+        self.assertEqual(result["checks"][0]["detail"], "merging on, renovate merge")
+        self.assertEqual([c["check"] for c in result["checks"]],
+                         ["switch", "gate", "approval", "owner's paths", "hold_paths", "merge_paths", "stop", "pause", "Argo CD"])
+
+    def test_renovate_report_or_off(self):
+        for setting in ("report", "off"):
+            with self.subTest(setting):
+                self.files[LIST_KEY] = RLIST.replace("renovate: merge", f"renovate: {setting}")
+                with mock.patch.object(mp, "merge_gate", side_effect=AssertionError("the gate ran")):
+                    self.assert_refused("switch", f"renovate is {setting}, not merge")
+        self.files[LIST_KEY] = RLIST.replace("mode: off, renovate: merge", "mode: merge")
+        self.assert_refused("switch", "the repository's renovate is off, not merge")
+
+    def test_switch_off(self):
+        self.files[LIST_KEY] = RLIST.replace("merging: on", "merging: off")
+        result = self.assert_refused("switch", "merging is off")
+        self.assertEqual(len(result["checks"]), 1)
+
+    def test_gate_says_no(self):
+        self.pr["title"] = "chore(deps): update helm release cert-manager to v1.17.0"
+        self.assert_refused("gate", "denylisted dependencies: the branch or title names cert-manager")
+
+    def test_hold_paths(self):
+        self.files[LIST_KEY] = RLIST.replace("checks: [Lint]", "checks: [Lint], hold_paths: [src/**]")
+        self.assert_refused("hold_paths", "the owner merges it: src/a.py")
+
+    def test_approval_of_an_older_commit(self):
+        self.reviews = [review(sha="old0000")]
+        self.assert_refused("approval", "not of the head abc1234")
+
+    def test_kind_changes_meanwhile(self):
+        with mock.patch.object(mp, "merge_gate", lambda r, n: dict(mp.gate.Gate(r, n).result(), kind="plan", merging=True,
+                                                                    renovate="merge", files=[])):
+            self.assertIn("changed while merge-pr ran", self.merge_pr()["error"])
+        self.assertEqual(self.merge_calls(), [])
+
+    # The repository's Renovate pause
+    def test_paused_by_an_open_recovery_pr(self):
+        self.open_prs = {"mmalyska/app": [renovate_recovery(9)]}
+        self.assert_refused("pause", "Renovate merges in mmalyska/app are paused until the owner writes Resume on: mmalyska/app#9")
+
+    def test_open_recovery_pr_holds_despite_resume(self):
+        """rudi, review 1 of #80: an open recovery PR holds unconditionally; the owner's Resume counts only once it is merged."""
+        self.open_prs = {"mmalyska/app": [renovate_recovery(9)]}
+        self.comments = {"mmalyska/app#9": [comment("Resume")]}
+        self.assert_refused("pause", "mmalyska/app#9")
+        self.open_prs = {}
+        self.closed_prs = {"mmalyska/app": [closed(renovate_recovery(9), minutes=1)]}
+        self.assert_merged()
+
+    def test_plan_pause_keeps_resume_on_an_open_recovery(self):
+        """The plan's pause is as in stage 4: Resume on an open recovery PR of the plan counts there."""
+        self.files[LIST_KEY] = LIST
+        self.pr.update({"user": {"login": "agent-rosie"}, "body": f"What.\r\n\r\n{PLAN_LINE}"})
+        self.commits[0]["author"]["login"] = "agent-rosie"
+        self.open_prs = {"mmalyska/app": [recovery(9)]}
+        self.comments = {"mmalyska/app#9": [comment("Resume")]}
+        self.assert_merged()
+
+    def test_paused_by_a_merged_recovery_pr_without_resume(self):
+        self.merged_prs = [renovate_recovery(9)]
+        self.comments = {"mmalyska/app#9": [comment("Resume", login="stranger"), comment("Resume", login="rudi-the-brain")]}
+        self.assert_refused("pause", "mmalyska/app#9 (Revert-of: mmalyska/app#5)")
+        self.assertIn("repo:mmalyska/app", self.search)
+        self.assertNotIn("repo:mmalyska/agent-platform", self.search, "the pause is per repository")
+
+    def test_paused_by_a_just_merged_recovery_pr(self):
+        self.closed_prs = {"mmalyska/app": [closed(renovate_recovery(9), minutes=1)]}
+        self.assert_refused("pause", "mmalyska/app#9")
+
+    def test_resume_by_the_owner(self):
+        self.merged_prs = [renovate_recovery(9)]
+        self.comments = {"mmalyska/app#9": [comment("Resume.\n\nThe new version is fixed upstream.")]}
+        self.assert_merged()
+
+    def test_pause_is_per_repository_and_kind(self):
+        """A Renovate recovery PR elsewhere, a plan's recovery PR here, one by a stranger: none pauses this repository."""
+        self.open_prs = {"mmalyska/agent-platform": [renovate_recovery(9)],
+                         "mmalyska/app": [recovery(10), renovate_recovery(11, login="stranger"),
+                                          recovery(12, body="Policy: renovate\nNo revert line.\n")]}
+        self.assert_merged()
+
+    def test_stop_issue(self):
+        self.stop_issue("agent-rosie")
+        self.assert_refused("stop", "stop issue open")
+
+
+class RenovateRecoveryMerge(RenovateMergeTest):
+    """The recovery PR of a Renovate merge merges despite the Renovate pause, never despite a stop issue."""
+    def setUp(self):
+        super().setUp()
+        self.pr.update({"user": {"login": "agent-rosie"}, "head": {"sha": HEAD, "ref": "revert/app-5"}, "title": "Revert",
+                        "body": f"merge-watch found a break.\n\n{RENOVATE_LINE}"})
+        self.commits[0]["author"]["login"] = "agent-rosie"
+        self.changed = [{"filename": "src/a.py", "status": "modified"}]
+        self.history("old\n")
+
+    def history(self, head_text):
+        self.extra = git_answers({"before0": ([], {"src/a.py": "old\n"}), "mmm5555": (["before0"], {"src/a.py": "new\n"}),
+                                  HEAD: (["mmm5555"], {"src/a.py": head_text})})
+        self.extra["pulls/5"] = {"user": {"login": "bendo-bot[bot]"}, "merged_at": "2026-12-30T10:00:00Z",
+                                 "merge_commit_sha": "mmm5555", "merged_by": {"login": "agent-rosie"}}
+
+    def test_merges_despite_the_pause(self):
+        self.open_prs = {"mmalyska/app": [renovate_recovery(7), renovate_recovery(9)]}
+        self.merged_prs = [renovate_recovery(8)]
+        result = self.assert_merged()
+        self.assertEqual(result["kind"], "renovate-recovery")
+        self.assertIn("does not hold it", [c for c in result["checks"] if c["check"] == "pause"][0]["detail"])
+
+    def test_refused_during_a_stop(self):
+        self.stop_issue("mmalyska")
+        self.assert_refused("stop", "stop issue open")
+
+    def test_not_the_exact_revert(self):
+        self.history("older\n")
+        self.assert_refused("gate", "revert: src/a.py: not as the revert of mmm5555 leaves it")
+
+    def test_renovate_off(self):
+        self.files[LIST_KEY] = RLIST.replace("mode: off, renovate: merge", "mode: merge")
+        self.assert_refused("switch", "the repository's renovate is off, not merge")
+
+
+class PlanInPausedRepository(Fakes):
+    def test_plan_pr_in_a_paused_repository_still_merges(self):
+        """The Renovate pause holds only Renovate PRs: a plan's PR in the same repository merges."""
+        self.files[LIST_KEY] = LIST.replace("mode: merge", "mode: merge, renovate: merge")
+        self.open_prs = {"mmalyska/app": [renovate_recovery(9)]}
+        self.merged_prs = [renovate_recovery(10)]
+        result = self.assert_merged()
+        self.assertEqual(result["kind"], "plan")
+        self.assertEqual([c for c in result["checks"] if c["check"] == "pause"][0]["detail"], "no recovery PR without Resume")
 
 
 if __name__ == "__main__":

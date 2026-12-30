@@ -4,7 +4,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 The state lives on the branch `docs/merge-policy-state`.
 
 - [x] T01 The Renovate policy and the `renovate` key
-- [ ] T02 `merge-gate` and `merge-pr` for Renovate PRs
+- [x] T02 `merge-gate` and `merge-pr` for Renovate PRs
 - [ ] T03 `merge-watch` and `merge-report` for Renovate PRs
 - [ ] T04 `renovate-merge` and `review-watch`
 - [ ] T05 Rules and triggers
@@ -56,7 +56,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T02 — `merge-gate` and `merge-pr` for Renovate PRs
 
-- Status: review (2026-12-30): PR #80 opened 11:07 UTC, in parallel with T03; T02 merges first. Review 1 (11:08): four findings (exact revert by tree, an open recovery blocks despite `Resume`, report mode not `may-approve`, classify before the switches); fixed in 3d12770; review 2 (11:14): approved. `merge-pr` refused on the owner's paths and `hold_paths` (`scripts/`): the owner merges #80, before #79. Grade: strong. Dependencies: T01.
+- Status: complete (2026-12-30): PR #80 (the Renovate path in `merge-gate` and `merge-pr`), two reviews (review 1: exact revert by tree, an open recovery blocks despite `Resume`, report mode not `may-approve`, classify before the switches; fixed in 3d12770), `merge-pr` refused on the owner's paths, merged by the owner 11:31 UTC (abfa126). Grade: strong. Dependencies: T01.
 - Files: agent-platform `scripts/merge-gate`, `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`,
   `scripts/test-merge-pr.py`.
 - Change: the gate's Renovate path (plan.md, "rudi reviews by the policy"): for a PR by `bendo-bot[bot]` the repository's `renovate`
@@ -87,7 +87,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T04 — `renovate-merge` and `review-watch`
 
-- Status: planned. Grade: strong. Dependencies: T01; T02 for its tests against `merge-pr`.
+- Status: in_progress (2026-12-30): a strong sub-agent started. The owner's decision (2026-12-30): no daily merge limit for now, to be added later; T04 makes the key optional in `merge-gate` and `renovate-merge` and drops the value from the policy. Grade: strong. Dependencies: T01; T02 for its tests against `merge-pr`.
 - Files: agent-platform `scripts/renovate-merge` (new), `scripts/renovate-merge.md`, `scripts/test-renovate-merge.sh` (or `.py`),
   `scripts/review-watch`, `scripts/review-watch.md`, `scripts/test-review-watch.sh`, `.github/workflows/scripts-check.yaml`.
 - Change: `renovate-merge` as in plan.md, "Who merges": every 5 minutes, no model, the repositories with `renovate: merge`; one PR at a time

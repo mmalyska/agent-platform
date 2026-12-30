@@ -149,6 +149,7 @@ finished turn of every agent, sub-agents and heartbeat turns included):
 
 ## Later, already decided
 
+- **A daily limit of Renovate merges per repository: later** (owner, 2026-12-30). Stage 5 starts without it (D13's 10 a day dropped for now); the key `merges_per_repository_per_day` stays optional in `merge-gate` and `renovate-merge`, so adding it back is one line in `agent-rules/renovate-policy.md`.
 - **Read-only cluster access for rudi: later** (owner, 2026-12-27, not in stage 4). It would let rudi check what a home-ops diff refers to
   (namespaces, CRDs, StorageClasses, names and states, never values) and see prune-pending resources before approving. The price: the pod
   that approves would read the cluster while reviewing public input, so a misled rudi could paste cluster data into a public comment;

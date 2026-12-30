@@ -4,21 +4,37 @@
 Usage: merge-gate <owner/name> <number> [--json]
 Exit:  0 may-approve, 1 may-not-approve, 2 error (counts as no)
 
-Needs `gh`, logged in, and `yq`. Reads only. Its list of repositories, the plan and CODEOWNERS come from the default
-branches on GitHub, never from the pull request's branch.
+Needs `gh`, logged in, and `yq`. Reads only. Its list of repositories, the plan, the Renovate policy and CODEOWNERS come
+from the default branches on GitHub, never from the pull request's branch.
 """
 import argparse
 import base64
+import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from urllib.parse import quote
 
 OWNER = "mmalyska"
 AUTHOR = "agent-rosie"
 LIST_REPO = "mmalyska/agent-platform"
 LIST_PATH = "agent-rules/repositories.yaml"
+POLICY_PATH = "agent-rules/renovate-policy.md"
+RENOVATE = "bendo-bot[bot]"
+RENOVATE_SETTINGS = ("off", "report", "merge")
+# The kinds of pull request: a plan's (by agent-rosie), Renovate's (by bendo-bot[bot]), and the recovery PR of a Renovate
+# merge (by agent-rosie, with a line `Policy: renovate`).
+PLAN_PR, RENOVATE_PR, RECOVERY_PR = "plan", "renovate", "renovate-recovery"
+POLICY_LINE = re.compile(r"^\s*Policy:\s*`?(.*?)`?\s*$", re.M)
+PLAN_LINE = re.compile(r"^\s*Plan:", re.M)
+TASK_LINE = re.compile(r"^\s*Task:", re.M)
+REVERT_LINE = re.compile(r"^\s*Revert-of:\s*`?(.*?)`?\s*$", re.M)
+REVERT_OF = re.compile(r"([\w.-]+/[\w.-]+)#(\d+)")
+# What the gate cannot judge yet: a check that has not ended. Only these make `wait`.
+RUNNING = "still running"
 ARCHIVE = ".archive/"
 MODES = ("off", "report", "approve", "merge")
 SWITCH = {"on": True, "off": False, True: True, False: False}
@@ -141,11 +157,80 @@ def latest_checks(runs):
     return list(latest.values())
 
 
+def kind_of(pr):
+    """Which path of the gate a pull request takes: Renovate's, a Renovate recovery PR's, or a plan's (everything else)."""
+    login = (pr.get("user") or {}).get("login")
+    if login == RENOVATE:
+        return RENOVATE_PR
+    if login == AUTHOR and "renovate" in POLICY_LINE.findall(pr.get("body") or ""):
+        return RECOVERY_PR
+    return PLAN_PR
+
+
+def read_policy():
+    """The YAML block of the Renovate policy on the default branch: the daily limit and the denylist, checked."""
+    text = read_file(LIST_REPO, POLICY_PATH, "HEAD")
+    if text is None:
+        raise GateError(f"{LIST_REPO}:{POLICY_PATH} does not exist")
+    blocks = [b for b in re.findall(r"^```yaml\n(.*?)^```", text, re.S | re.M) if re.search(r"^denylist:", b, re.M)]
+    if len(blocks) != 1:
+        raise GateError(f"{POLICY_PATH} needs one YAML block with denylist:")
+    policy = read_yaml(blocks[0], f"{POLICY_PATH}, its YAML block")
+    limit = policy.get("merges_per_repository_per_day")
+    deny = policy.get("denylist")
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 0:
+        raise GateError(f"{POLICY_PATH}: merges_per_repository_per_day is not a number")
+    if not isinstance(deny, dict):
+        raise GateError(f"{POLICY_PATH}: denylist is not a map")
+    for key in ("paths", "not_paths"):
+        got = deny.get(key) or {}
+        if not isinstance(got, dict) or not all(isinstance(v, list) and all(isinstance(g, str) and g for g in v) for v in got.values()):
+            raise GateError(f"{POLICY_PATH}: denylist.{key} is not a map of lists of paths")
+    deps = deny.get("dependencies") or []
+    if not isinstance(deps, list) or not all(isinstance(d, dict) and isinstance(d.get("name"), str) and isinstance(d.get("match"), str)
+                                             and d["match"] for d in deps):
+        raise GateError(f"{POLICY_PATH}: every entry of denylist.dependencies needs a name and a match")
+    for d in deps:
+        try:
+            d["pattern"] = re.compile(d["match"], re.I)
+        except re.error as e:
+            raise GateError(f"{POLICY_PATH}: the match of {d['name']} is not a regular expression: {e}") from e
+    return {"merges_per_repository_per_day": limit, "paths": deny.get("paths") or {}, "not_paths": deny.get("not_paths") or {},
+            "dependencies": deps}
+
+
+def for_repo(table, repo):
+    """The lists of a policy table for one repository, `*` included. Names ignore case, as on GitHub."""
+    return [g for name, globs in table.items() if name == "*" or name.lower() == repo.lower() for g in globs]
+
+
+def blob_sha(data):
+    """The git object name of a blob with these bytes."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def merge_file(ours, base, theirs):
+    """`git merge-file -p`: the three-way merge of one file's bytes, or None if it conflicts or git cannot tell."""
+    with tempfile.TemporaryDirectory() as folder:
+        names = []
+        for i, data in enumerate((ours, base, theirs)):
+            name = os.path.join(folder, str(i))
+            with open(name, "wb") as f:
+                f.write(data)
+            names.append(name)
+        try:
+            p = subprocess.run(["git", "merge-file", "-p", *names], capture_output=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    return p.stdout if p.returncode == 0 else None
+
+
 class Gate:
     def __init__(self, repo, number):
         self.repo, self.number = repo, number
         self.checks, self.notes, self.mode, self.sha = [], [], "off", None
         self.plan_ref, self.merging = None, False
+        self.kind, self.renovate, self.running, self.ci_failed = PLAN_PR, "off", [], []
         self.names = []  # the changed files, with the old names of renamed ones
         # For merge-pr: changed files on the owner's paths, in `hold_paths`, and outside `merge_paths`.
         self.merge = {"owner_files": [], "held": [], "outside_merge_paths": []}
@@ -167,6 +252,8 @@ class Gate:
         for name, entry in repos.items():
             if not isinstance(entry, dict) or entry.get("mode") not in MODES:
                 raise GateError(f"{LIST_PATH}: {name} has no valid mode")
+            if entry.get("renovate", "off") not in RENOVATE_SETTINGS:
+                raise GateError(f"{LIST_PATH}: {name}: renovate is none of off, report, merge")
             for key in ("merge_paths", "hold_paths"):
                 paths = entry.get(key, [])
                 if not isinstance(paths, list) or not all(isinstance(g, str) and g for g in paths):
@@ -178,22 +265,214 @@ class Gate:
         # GitHub ignores case in names, so the list does too.
         entry = next((e for n, e in repos.items() if n.lower() == self.repo.lower()), None)
         self.mode = entry["mode"] if entry else "off"
-        if self.mode == "off":
+        self.renovate = entry.get("renovate", "off") if entry else "off"
+        # The kind first, also when both are off: a Renovate PR or its recovery PR then says `renovate off`, not `mode off`.
+        base = f"repos/{self.repo}"
+        pr = gh(f"{base}/pulls/{self.number}")
+        self.kind = kind_of(pr)
+        if self.kind == PLAN_PR and self.mode == "off":
             self.check("repository", "not on the list, or off: send no review")
             return
-        self.check("repository", [], f"mode {self.mode}")
+        if self.kind != PLAN_PR and self.renovate == "off":
+            self.check("repository", "renovate off: send no review")
+            return
+        self.check("repository", [], f"mode {self.mode}" if self.kind == PLAN_PR else f"renovate {self.renovate}")
 
-        base = f"repos/{self.repo}"
         default = gh(base)["default_branch"]
-        pr = gh(f"{base}/pulls/{self.number}")
         self.sha = pr["head"]["sha"]
-        self.pull_request(pr, default)
-        self.plan(pr, repos, base, entry)
-        self.commits(pr, base)
-        self.ci(entry, base)
+        if self.kind == PLAN_PR:
+            self.pull_request(pr, default)
+            self.plan(pr, repos, base, entry)
+            self.commits(pr, base)
+            self.ci(entry, base)
+        elif self.kind == RENOVATE_PR:
+            self.renovate_pr(pr, default, base, entry)
+        else:
+            self.recovery_pr(pr, default, base, entry)
         self.ruleset(base, default)
         if gh(f"{base}/pulls/{self.number}")["head"]["sha"] != self.sha:
             raise GateError("a new commit arrived while the gate ran: run it again")
+
+    def changed_files(self, pr, base):
+        files = pages(f"{base}/pulls/{self.number}/files")
+        if len(files) != pr["changed_files"]:
+            raise GateError(f"GitHub lists {len(files)} of {pr['changed_files']} changed files")
+        self.names = sorted({f["filename"] for f in files} | {f["previous_filename"] for f in files if f.get("previous_filename")})
+        return files
+
+    def owner_files(self):
+        codeowners = read_file(self.repo, ".github/CODEOWNERS", "HEAD")
+        if codeowners is None:
+            raise GateError(f"{self.repo} has no .github/CODEOWNERS")
+        return [n for n in self.names if owners_of(codeowners, n) == [OWNER]]
+
+    def renovate_pr(self, pr, default, base, entry):
+        """A PR by bendo-bot[bot]: the policy in place of a plan. G1, G2 by path, branch and title, G3; G5 follows."""
+        policy = read_policy()
+        bad = self.open_into(pr, default)
+        if not pr["head"]["ref"].startswith("renovate/"):
+            bad.append(f"from {pr['head']['ref']}, not a renovate/ branch")
+        self.check("pull request", bad, f"open, by {RENOVATE}, from {pr['head']['ref']} into {default}")
+        commits = pages(f"{base}/pulls/{self.number}/commits")
+        if len(commits) != pr["commits"]:
+            raise GateError(f"GitHub lists {len(commits)} of {pr['commits']} commits")
+        bad = []
+        for c in commits:
+            short, author = c["sha"][:7], (c.get("author") or {}).get("login")
+            if not c["commit"]["verification"]["verified"]:
+                bad.append(f"{short} is not verified")
+            if author != RENOVATE:
+                bad.append(f"{short} is by {author or c['commit']['author']['name']}")
+        self.check("commits", bad, f"{len(commits)} verified, by {RENOVATE}")
+
+        self.changed_files(pr, base)
+        mine = self.owner_files()
+        self.merge_paths(entry, self.names, mine)
+        paths = for_repo(policy["paths"], self.repo)
+        spared = for_repo(policy["not_paths"], self.repo)
+        listed = [n for n in self.names if any(re.fullmatch(glob(g), n, re.S) for g in paths)
+                  and not any(re.fullmatch(glob(g), n, re.S) for g in spared)]
+        bad = [f"denylisted: {', '.join(listed)}"] if listed else []
+        bad += [f"only the owner's in CODEOWNERS: {', '.join(mine)}"] if mine else []
+        self.check("denylisted paths", bad, f"{len(self.names)} files, none denylisted")
+        hits = [d["name"] for d in policy["dependencies"]
+                if d["pattern"].search(pr["head"]["ref"]) or d["pattern"].search(pr["title"] or "")]
+        self.check("denylisted dependencies", [f"the branch or title names {', '.join(hits)}"] if hits else [],
+                   "none in the branch or title (rudi checks the diff)")
+        self.ci(entry, base, pr)
+
+    def recovery_pr(self, pr, default, base, entry):
+        """A recovery PR of a Renovate merge: one Verified commit by agent-rosie, exactly `git revert` of the merge of a PR by
+        bendo-bot[bot] that agent-rosie merged in this repository. The plan's `mode` is not read."""
+        bad = self.open_into(pr, default)
+        self.check("pull request", bad, f"open, by {AUTHOR}, into {default}")
+        body = pr["body"] or ""
+        bad, original = [], None
+        policies, reverts = POLICY_LINE.findall(body), REVERT_LINE.findall(body)
+        if policies != ["renovate"]:
+            bad.append("the description needs exactly one line `Policy: renovate`")
+        if PLAN_LINE.search(body) or TASK_LINE.search(body):
+            bad.append("names a plan as well")
+        target = REVERT_OF.fullmatch(reverts[0]) if len(reverts) == 1 else None
+        if target is None:
+            bad.append("the description needs exactly one line `Revert-of: <owner/repo>#<n>`")
+        elif target.group(1).lower() != self.repo.lower():
+            bad.append(f"Revert-of names {reverts[0]}, not a PR of {self.repo}")
+        else:
+            original = gh(f"{base}/pulls/{target.group(2)}")
+            if (original.get("user") or {}).get("login") != RENOVATE:
+                bad.append(f"{reverts[0]} is by {(original.get('user') or {}).get('login')}, not by {RENOVATE}")
+            if not original.get("merged_at") or not original.get("merge_commit_sha"):
+                bad.append(f"{reverts[0]} is not merged")
+            elif (original.get("merged_by") or {}).get("login") != AUTHOR:
+                bad.append(f"{reverts[0]} was merged by {(original.get('merged_by') or {}).get('login')}, not by {AUTHOR}")
+        self.check("recovery", bad, f"Policy: renovate, Revert-of: {reverts[0] if reverts else ''}")
+
+        commits = pages(f"{base}/pulls/{self.number}/commits")
+        if len(commits) != pr["commits"]:
+            raise GateError(f"GitHub lists {len(commits)} of {pr['commits']} commits")
+        bad = [] if len(commits) == 1 else [f"{len(commits)} commits, a recovery has exactly one"]
+        for c in commits:
+            short, author = c["sha"][:7], (c.get("author") or {}).get("login")
+            if not c["commit"]["verification"]["verified"]:
+                bad.append(f"{short} is not verified")
+            if author != AUTHOR:
+                bad.append(f"{short} is by {author or c['commit']['author']['name']}")
+            if ATTRIBUTION.search(c["commit"]["message"]):
+                bad.append(f"{short} has AI attribution")
+        self.check("commits", bad, f"one verified commit by {AUTHOR}")
+
+        self.changed_files(pr, base)
+        mine = self.owner_files()
+        if mine:
+            self.notes.append(f"needs the owner's approval as well: {', '.join(mine)}")
+        self.merge_paths(entry, self.names, mine)
+        if original is None or not original.get("merge_commit_sha"):
+            self.check("revert", "cannot be checked without the merge it reverts")
+        else:
+            merge = original["merge_commit_sha"]
+            self.check("revert", self.revert_problems(base, merge), f"exactly the revert of {merge[:7]} on the commit's parent")
+        self.ci(entry, base)
+        if self.renovate != "merge":
+            # D6: only `merge` may approve a recovery. In `report` rudi comments "Would approve" when this is the only failure.
+            self.check("setting", f"renovate {self.renovate}: a recovery PR is approved only in merge")
+
+    def commit_tree(self, base, sha):
+        """(parents, {path: (mode, blob)}) of a commit. A tree GitHub cuts off cannot be compared: error, never a guess."""
+        c = gh(f"{base}/git/commits/{sha}")
+        tree = gh(f"{base}/git/trees/{c['tree']['sha']}?recursive=1")
+        if tree.get("truncated"):
+            raise GateError(f"GitHub cut off the tree of {sha[:7]}: the revert cannot be checked")
+        return [p["sha"] for p in c["parents"]], {e["path"]: (e["mode"], e["sha"]) for e in tree["tree"] if e["type"] != "tree"}
+
+    def blob(self, base, sha):
+        got = gh(f"{base}/git/blobs/{sha}")
+        if got.get("encoding") != "base64":
+            raise GateError(f"GitHub gives blob {sha[:7]} in no readable form")
+        data = base64.b64decode(got["content"])
+        if blob_sha(data) != sha:
+            raise GateError(f"blob {sha[:7]} does not match its name")
+        return data
+
+    def reverted(self, base, merged, ours, before):
+        """One path after `git revert` of the merge on the recovery commit's parent: the three-way merge with the merge's
+        version as base, the parent's as ours and the version before the merge as theirs. (entry, None), or (None, why) when
+        it cannot be established: that fails the check."""
+        if ours == merged:
+            return before, None
+        if ours == before:
+            return ours, None
+        if None in (merged, ours, before):
+            return None, "changed or removed since the merge as well: the revert cannot be computed"
+        (bm, bs), (om, os_), (tm, ts) = merged, ours, before
+        if om != bm and tm != bm and om != tm:
+            return None, "its mode changed since the merge as well"
+        mode = tm if om == bm else om
+        if os_ == bs:
+            return (mode, ts), None
+        if ts == bs:
+            return (mode, os_), None
+        if {bm, om, tm} - {"100644", "100755"}:
+            return None, "not a regular file, and changed since the merge as well"
+        data = merge_file(self.blob(base, os_), self.blob(base, bs), self.blob(base, ts))
+        if data is None:
+            return None, "the revert does not apply cleanly to the commit's parent"
+        return (mode, blob_sha(data)), None
+
+    def revert_problems(self, base, merge):
+        """The recovery commit's tree against `git revert <merge>` on its parent, path by path, file modes included."""
+        parents, merged = self.commit_tree(base, merge)
+        if len(parents) != 1:
+            return [f"{merge[:7]} has {len(parents)} parents: the gate reverts only a squash merge"]
+        _, before = self.commit_tree(base, parents[0])
+        parents, head = self.commit_tree(base, self.sha)
+        if len(parents) != 1:
+            return [f"the recovery commit has {len(parents)} parents"]
+        _, ours = self.commit_tree(base, parents[0])
+        changed = {p for p in set(merged) | set(before) if merged.get(p) != before.get(p)}
+        if not changed:
+            return [f"{merge[:7]} changed nothing"]
+        bad = [f"{p}: not changed by the merge" for p in sorted(p for p in set(head) | set(ours)
+                                                              if head.get(p) != ours.get(p) and p not in changed)]
+        for p in sorted(changed):
+            want, why = self.reverted(base, merged.get(p), ours.get(p), before.get(p))
+            if why:
+                bad.append(f"{p}: {why}")
+            elif head.get(p) != want:
+                bad.append(f"{p}: not as the revert of {merge[:7]} leaves it")
+        return bad
+
+    def open_into(self, pr, default):
+        bad = []
+        if pr["state"] != "open":
+            bad.append("not open")
+        if pr["draft"]:
+            bad.append("a draft")
+        if pr["base"]["ref"] != default:
+            bad.append(f"goes into {pr['base']['ref']}, not {default}")
+        if any(label["name"] == "do-not-merge" for label in pr["labels"]):
+            bad.append("label do-not-merge")
+        return bad
 
     def pull_request(self, pr, default):
         bad = []
@@ -319,17 +598,39 @@ class Gate:
             bad.append("the description has AI attribution")
         self.check("commits", bad, f"{len(commits)} verified, by {AUTHOR}, no AI attribution")
 
-    def ci(self, entry, base):
+    def ci(self, entry, base, pr=None):
+        """Every check ended well, and the required ones are there. With `pr` (Renovate's G3) GitHub must also report it
+        mergeable. `self.running` keeps what has not ended yet: a running or pending check, a required one not yet reported,
+        a mergeable state GitHub has not computed yet."""
         runs = latest_checks(pages(f"{base}/commits/{self.sha}/check-runs", "check_runs"))
-        states = {r["name"]: (r["conclusion"] if r["status"] == "completed" else "still running") for r in runs}
-        bad = [f"{r['name']}: {r['conclusion'] if r['status'] == 'completed' else 'still running'}" for r in runs
+        states = {r["name"]: (r["conclusion"] if r["status"] == "completed" else RUNNING) for r in runs}
+        bad = [f"{r['name']}: {r['conclusion'] if r['status'] == 'completed' else RUNNING}" for r in runs
                if r["status"] != "completed" or r["conclusion"] not in GOOD]
+        self.running = [b for b in bad if b.endswith(RUNNING)]
         for s in gh(f"{base}/commits/{self.sha}/status?per_page=100")["statuses"]:
             states[s["context"]] = s["state"]
             if s["state"] != "success":
                 bad.append(f"{s['context']}: {s['state']}")
-        bad += [f"{name}: missing" for name in entry.get("checks") or [] if name not in states]
+                if s["state"] == "pending":
+                    self.running.append(bad[-1])
+        missing = [f"{name}: missing" for name in entry.get("checks") or [] if name not in states]
+        bad += missing
+        self.running += missing
+        if pr is not None:
+            if pr.get("mergeable") is None:
+                bad.append("GitHub has not yet said whether it merges")
+                self.running.append(bad[-1])
+            elif not pr["mergeable"]:
+                bad.append("GitHub reports a conflict")
+        self.ci_failed = bad
         self.check("CI", bad, f"{len(states)} checks passed" if states else "the commit has no checks, and none is required")
+
+    def wait(self):
+        """For a Renovate PR or its recovery PR: the only failure is a check that has not ended. rudi waits and runs the gate
+        again, and sends no review while it lasts (renovate-policy.md, "The review")."""
+        failed = [c for c in self.checks if not c["ok"] and c["check"] != "setting"]
+        return (self.kind != PLAN_PR and bool(failed) and all(c["check"] == "CI" for c in failed)
+                and len(self.running) == len(self.ci_failed))
 
     def ruleset(self, base, default):
         wanted = {"require_code_owner_review": "a code owner's review", "require_last_push_approval": "approval of the last push",
@@ -340,6 +641,11 @@ class Gate:
             bad.append("does not ask for an approval")
         self.check("ruleset", bad, f"active on {default}")
 
+    def would_approve(self):
+        """A recovery PR in `renovate: report` that passes every other check: rudi comments "Would approve", never approves."""
+        failed = [c["check"] for c in self.checks if not c["ok"]]
+        return self.kind == RECOVERY_PR and failed == ["setting"]
+
     def result(self, error=None):
         if error:
             verdict = "error"
@@ -347,7 +653,8 @@ class Gate:
             verdict = "may-approve" if self.checks and all(c["ok"] for c in self.checks) else "may-not-approve"
         return {"verdict": verdict, "mode": self.mode, "merging": self.merging, "repository": self.repo,
                 "pull_request": self.number, "commit": self.sha, "checks": self.checks, "notes": self.notes, "merge": self.merge,
-                "error": error}
+                "error": error, "kind": self.kind, "renovate": self.renovate, "wait": verdict == "may-not-approve" and self.wait(),
+                "would_approve": not error and self.would_approve()}
 
 
 def main():
@@ -369,12 +676,17 @@ def main():
     if args.json:
         print(json.dumps(result))
     else:
+        setting = f"mode {gate.mode}" if gate.kind == PLAN_PR else f"renovate {gate.renovate}"
         print(f"merge-gate: {result['verdict']} ({args.repository}#{args.number}, commit {(gate.sha or 'unknown')[:7]}, "
-              f"mode {gate.mode}, merging {'on' if gate.merging else 'off'})")
+              f"{setting}, merging {'on' if gate.merging else 'off'})")
         for c in gate.checks:
             print(f"- {'ok  ' if c['ok'] else 'FAIL'} {c['check']}: {c['detail']}")
         for note in gate.notes:
             print(f"- note {note}")
+        if result["would_approve"]:
+            print("- would-approve every other check passed: comment \"Would approve\", do not approve (renovate report)")
+        if result["wait"]:
+            print("- wait only checks that have not ended fail: no review yet, run the gate again once they end")
         if error:
             print(f"- error {error}")
     return {"may-approve": 0, "may-not-approve": 1}.get(result["verdict"], 2)
