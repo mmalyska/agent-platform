@@ -181,7 +181,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T08 — The plan for stage 5
 
-- Status: review (2026-12-30): PR #77 opened 10:08 UTC (`stage-5/plan.md` with D1 to D12, `stage-5/tasks.md` T01 to T11, H01 to H05, tests N1 to N12); it may merge before T07 ends (owner, 2026-12-30). Review 1 (10:09, changes requested): stage-5/tasks.md outside the list (the owner confirms), recovery PRs of Renovate merges, pending CI at the timeout, rollback, the ten-merge limit; fixed in 6e21045; review 2 (10:15): all four fixed, only the file outside the list left, which waits for the owner's comment. Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
+- Status: review (2026-12-30): PR #77 opened 10:08 UTC (`stage-5/plan.md` with D1 to D12, `stage-5/tasks.md` T01 to T11, H01 to H05, tests N1 to N12); it may merge before T07 ends (owner, 2026-12-30). Review 1 (10:09, changes requested): stage-5/tasks.md outside the list (the owner confirms), recovery PRs of Renovate merges, pending CI at the timeout, rollback, the ten-merge limit; fixed in 6e21045; review 2 (10:15): all four fixed, only the file outside the list left; the owner confirmed it (comment 10:25); review 3 (10:31): approved. `merge-pr` refused only on the owner's path (`stage-5/plan.md`): the owner merges it. Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
 - Files: this file, `../handoff.md`, `../stage-5/plan.md`, `docs/handoff.md`.
 - Done: the plan for stage 5 (Renovate without Hermes; D7 again) is open as a PR. The 30-day result comes with T07.
 
