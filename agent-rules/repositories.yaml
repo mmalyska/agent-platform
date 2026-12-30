@@ -20,7 +20,8 @@ merging: on
 repositories:
   mmalyska/agent-platform-scratch:
     mode: merge
-    renovate: off
+    # Renovate's tests of stage 5 (T07): renovate-merge merges the Renovate PRs rudi approved here (stage 5 H01).
+    renovate: merge
     # The test entry of the merge policy's test M7 (stage 4, T06).
     hold_paths: ["hold/**"]
   mmalyska/agent-platform:

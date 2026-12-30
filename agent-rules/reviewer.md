@@ -36,7 +36,8 @@ You start in `/workspaces`. Each repository has its checkout in `/workspaces/<re
 
    **If it has a line `- wait`,** its only failure is a check that has not ended or has not reported yet: wait for it, at most 10
    minutes, and run the gate again. If it still says `- wait`, send nothing and end the run: a check that still runs is never a
-   verdict, and `review-watch` starts the review again. This holds for every kind of pull request. A failed check, a conflict or
+   verdict, and `review-watch` starts the review again, at most twice per commit; after that it sends the owner one push (a
+   Renovate PR gets none), and a new start is the owner's. This holds for every kind of pull request. A failed check, a conflict or
    any other failure next to a running one is no `wait`: review as usual. An `error` counts as no.
 2. Go to the checkout, or make it with `gh repo clone <owner>/<repository> /workspaces/<repository>`. Run
    `git fetch origin` and `git fetch origin refs/pull/<number>/head`. The checkout itself may be old: read files with

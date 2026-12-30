@@ -120,7 +120,8 @@ The state lives on the branch `docs/merge-policy-state`.
 
 - Status: complete (2026-12-30): containers PR #876 opened (the image at agent-platform 825a5ce, `renovate-merge`, `tzdata`, Goss); CI passed (amd64 and arm64 with Goss); rudi "Would approve" (12:55 UTC, mode report); merged by the owner (f957338). The home-ops half: PR #6910 (digest fead1dc8 from containers f957338 for the four pods; the container `renovate-merge` in the trial pod with the pod's GITHUB_TOKEN and ntfy settings, no new secret; also `docs/src/k8s/agent-workspaces.md`, which home-ops AGENTS.md requires); CI passed; rudi "Would request changes" in review 1 (13:22 UTC, mode report) only because T06's file list lacks the doc path: add `docs/src/k8s/agent-workspaces.md` to T06's Files in the next agent-platform PR. Merged by the owner (6778897, 13:35 UTC); the four pods on fead1dc8 since 13:36 UTC; `renovate-merge` ready in the trial pod, its first cycle merged nothing (every repository `renovate: off`).
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (the digest, and
-  `renovate-merge` as a container of the trial pod, with its ntfy settings and no new secret).
+  `renovate-merge` as a container of the trial pod, with its ntfy settings and no new secret), `docs/src/k8s/agent-workspaces.md` (the
+  container, as home-ops AGENTS.md requires).
 - Change: as stage 4's T05 and T11: the image takes agent-platform at the commit with T01 to T05; the four pods take the new digest.
 - Checks: Goss for `renovate-merge`; `task lint:manifests -- agent-workspaces`; the container starts and its first run, with every
   repository `renovate: off`, merges nothing.
