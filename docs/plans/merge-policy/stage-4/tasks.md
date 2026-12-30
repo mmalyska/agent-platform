@@ -13,7 +13,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T09 Fixes from stage 4's reviews and tests
 - [x] T10 The orchestrator's rules from stage 4
 - [x] T11 Image with T09 and T10
-- [ ] H02 Switch agent-platform to merge
+- [x] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
 - [ ] H04 Switch home-ops to merge
 - [ ] T07 30 days, and the spec's success criteria
@@ -158,7 +158,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H02 — Switch agent-platform to merge
 
-- Status: in_progress (2026-12-30): the agent opens the PR. Owner: **owner**. Dependencies: T06, T11.
+- Status: complete (2026-12-30): PR #76 (`merging: on`; agent-platform in `mode: merge` with `hold_paths: ["scripts/merge-*", "agent-rules/**"]`), one review, would approve, merged by the owner 07:47 UTC (4f841ea). Agent merges are on in agent-platform and the scratch repository. Owner: **owner**. Dependencies: T06, T11.
 - Change: in `agent-rules/repositories.yaml`, `merging: on`, and for agent-platform `mode: merge` with
   `hold_paths: ["scripts/merge-*", "agent-rules/**"]` (the owner's decision, 2026-12-29): no agent merges a change to its own merge
   tools or rules. `.github/CODEOWNERS` already makes `scripts/` and `agent-rules/` the owner's paths; the line is a second fence that
@@ -174,14 +174,14 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T07 — 30 days, and the spec's success criteria
 
-- Status: planned. Grade: standard. Dependencies: H02.
+- Status: in_progress (2026-12-30): the 30 days run from H02 (2026-12-30 07:47 UTC) to 2027-01-29; a line each Monday (a weekly heartbeat of the orchestrator, by the owner's word). Grade: standard. Dependencies: H02.
 - Change: each week, one line here: merges by agents, reverts, pushes "needs you", Codex use; any outage, data loss or wider permission
   caused by a merge.
 - Done: 30 days after H02, each success criterion of the spec has a result; the owner says whether they held (H05 of the plan).
 
 ## T08 — The plan for stage 5
 
-- Status: planned. Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
+- Status: in_progress (2026-12-30): a strong sub-agent started, by the owner's go; it may merge before T07 ends (owner, 2026-12-30). Grade: strong. Dependencies: H02 (the spec: stage 5 waits only for the start of stage 4, not its 30 days).
 - Files: this file, `../handoff.md`, `../stage-5/plan.md`, `docs/handoff.md`.
 - Done: the plan for stage 5 (Renovate without Hermes; D7 again) is open as a PR. The 30-day result comes with T07.
 
