@@ -118,7 +118,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T06 — Image and pods
 
-- Status: review (2026-12-30): containers PR #876 opened (the image at agent-platform 825a5ce, `renovate-merge`, `tzdata`, Goss); CI passed (amd64 and arm64 with Goss); rudi "Would approve" (12:55 UTC, mode report); the owner merges. The home-ops PR follows its merge and build. Grade: standard. Dependencies: T01 to T05 merged.
+- Status: review (2026-12-30): containers PR #876 opened (the image at agent-platform 825a5ce, `renovate-merge`, `tzdata`, Goss); CI passed (amd64 and arm64 with Goss); rudi "Would approve" (12:55 UTC, mode report); merged by the owner (f957338). The home-ops half: a standard sub-agent waits for the image build, then sets the digest and adds `renovate-merge` to the trial pod. Grade: standard. Dependencies: T01 to T05 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (the digest, and
   `renovate-merge` as a container of the trial pod, with its ntfy settings and no new secret).
 - Change: as stage 4's T05 and T11: the image takes agent-platform at the commit with T01 to T05; the four pods take the new digest.
