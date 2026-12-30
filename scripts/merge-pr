@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""merge-pr: merge a pull request of an approved plan, or say why not. A script, no model. See merge-pr.md.
+"""merge-pr: merge a pull request of an approved plan, or a Renovate PR under the policy, or say why not. A script, no
+model. See merge-pr.md.
 
 Usage: merge-pr <owner/name> <number> [--dry-run] [--json]
 Exit:  0 merged (with --dry-run: would merge), 1 refused, the lines say why, 2 error (nothing merged)
 
-The orchestrator runs it instead of `gh pr merge`. It knows no repository by name: the switch, the mode, `merge_paths` and
-`hold_paths` come from agent-rules/repositories.yaml on the default branch of the repository that holds it, read by merge-gate,
+The orchestrator and renovate-merge run it instead of `gh pr merge`. It knows no repository by name: the switch, the mode,
+the `renovate` setting, `merge_paths` and `hold_paths` come from agent-rules/repositories.yaml on the default branch of the repository that holds it, read by merge-gate,
 which it loads from its own folder. Needs `gh`, logged in as agent-rosie, `yq` and `kubectl` with read access to Argo CD.
 """
 import argparse
@@ -167,7 +168,7 @@ class Merge:
     def __init__(self, repo, number, dry_run=False):
         self.repo, self.number, self.dry_run = repo, number, dry_run
         self.checks, self.sha, self.baseline, self.merged, self.merge_commit = [], None, [], False, None
-        self.gate, self.repos = None, {}
+        self.gate, self.repos, self.kind = None, {}, gate.PLAN_PR
 
     def check(self, name, problems, good="ok"):
         problems = [problems] if isinstance(problems, str) else problems
@@ -177,23 +178,28 @@ class Merge:
         return any(not c["ok"] for c in self.checks)
 
     def decide(self):
-        # 1. The switch, before anything else: while it is off, nothing else is asked.
+        # 1. The switch, before anything else: while it is off, nothing else is asked. A plan's PR needs mode merge, a
+        # Renovate PR and its recovery PR need renovate merge (the kind comes from the PR's author and description).
         listing = gate.Gate(self.repo, self.number)
         self.repos = listing.repositories()
         entry = next((e for n, e in self.repos.items() if n.lower() == self.repo.lower()), None)
-        mode = entry["mode"] if entry else "off"
+        self.kind = gate.kind_of(gh(f"repos/{self.repo}/pulls/{self.number}"))
+        key = "mode" if self.kind == gate.PLAN_PR else "renovate"
+        setting = (entry.get(key) or "off") if entry else "off"
         bad = []
         if not listing.merging:
             bad.append("merging is off in repositories.yaml")
-        if mode != "merge":
-            bad.append(f"the repository's mode is {mode}, not merge")
-        self.check("switch", bad, "merging on, mode merge")
+        if setting != "merge":
+            bad.append(f"the repository's {key} is {setting}, not merge")
+        self.check("switch", bad, f"merging on, {key} merge")
         if bad:
             return
         # 2. The gate, a second time, in this pod. It reads the list again: a switch turned off meanwhile counts.
         g = self.gate = merge_gate(self.repo, self.number)
-        if not g["error"] and (not g["merging"] or g["mode"] != "merge"):
+        if not g["error"] and (not g["merging"] or g[key] != "merge"):
             raise MergeError("repositories.yaml changed while merge-pr ran: run it again")
+        if not g["error"] and g["kind"] != self.kind:
+            raise MergeError("the pull request changed while merge-pr ran: run it again")
         if g["error"]:
             raise MergeError(f"merge-gate: {g['error']}")
         self.sha = g["commit"]
@@ -210,9 +216,12 @@ class Merge:
         self.check("hold_paths", [f"the owner merges it: {', '.join(m['held'])}"] if m["held"] else [], "none changed")
         self.check("merge_paths", [f"outside: {', '.join(m['outside_merge_paths'])}"] if m["outside_merge_paths"] else [],
                    "every file inside, or no limit")
-        # 4. The global stop, then the plan's pause (D5).
+        # 4. The global stop, then the plan's pause (D5), or for a Renovate PR the repository's Renovate pause (stage 5, D6).
         self.stop()
-        self.pause(pr)
+        if self.kind == gate.PLAN_PR:
+            self.pause(pr)
+        else:
+            self.renovate_pause()
         # 5. Argo CD: no affected Application already broken; their state is the baseline for merge-watch.
         self.baseline = applications(self.repo, g["files"])
         broken = [f"{a['namespace']}/{a['name']} is {a['health']}" for a in self.baseline if a["health"] in UNHEALTHY]
@@ -248,27 +257,41 @@ class Merge:
         if revert_of(pr.get("body")):
             self.check("pause", [], "a recovery PR: its plan's pause does not hold it")
             return
-        paused = [f"{key} (Revert-of: {revert_of(body)})" for key, body in self.recovery_prs(plan)]
+        paused = [f"{key} (Revert-of: {revert_of(body)})"
+                  for key, body in self.recovery_prs(lambda body: plan_of(body) == plan, sorted(self.repos))]
         self.check("pause", [f"the plan is paused until the owner writes Resume on: {', '.join(paused)}"] if paused else [],
                    "no recovery PR without Resume")
 
-    def recovery_prs(self, plan):
-        """(repo#number, body) of each recovery PR of the plan, open or merged, by agent-rosie, without the owner's Resume.
-        GitHub's search lags: it may miss a PR that was just opened, and still index one that was just merged as open. So per
-        repository of the list, the open PRs and the PRs closed in the last RECENT days are listed; only merged PRs older
-        than that come from the search, long after it indexed them."""
-        repos = sorted(self.repos)
+    def renovate_pause(self):
+        """A Renovate PR waits while a Renovate recovery PR of its repository is open, or merged without the owner's Resume.
+        The recovery PR itself is not held by it."""
+        if self.kind == gate.RECOVERY_PR:
+            self.check("pause", [], "a Renovate recovery PR: the repository's Renovate pause does not hold it")
+            return
+        # D6: an open one holds unconditionally, whatever is written on it; Resume counts only on a merged one.
+        paused = [f"{key} (Revert-of: {revert_of(body)})"
+                  for key, body in self.recovery_prs(lambda body: "renovate" in gate.POLICY_LINE.findall(body or ""), [self.repo],
+                                                     resume_open=False)]
+        self.check("pause", [f"Renovate merges in {self.repo} are paused until the owner writes Resume on: {', '.join(paused)}"]
+                   if paused else [], "no Renovate recovery PR without Resume")
+
+    def recovery_prs(self, belongs, repos, resume_open=True):
+        """(repo#number, body) of each recovery PR in `repos` for which `belongs(body)` holds (the plan's, or Renovate's), open
+        or merged, by agent-rosie, without the owner's Resume. GitHub's search lags: it may miss a PR that was just opened, and
+        still index one that was just merged as open. So per repository, the open PRs and the PRs closed in the last RECENT
+        days are listed; only merged PRs older than that come from the search, long after it indexed them. With
+        `resume_open` False (Renovate's pause), Resume counts only on a merged recovery PR: an open one always holds."""
         found = {}
         since = (datetime.now(timezone.utc) - RECENT).strftime("%Y-%m-%dT%H:%M:%SZ")
         for r in repos:
             for p in twice(pages, f"repos/{r}/pulls?state=open"):
-                found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
+                found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"), True)
             page = 1
             while True:
                 got = twice(gh, f"repos/{r}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}")
                 for p in got:
                     if p.get("merged_at") and (p.get("updated_at") or "") >= since:
-                        found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"))
+                        found[f"{p['base']['repo']['full_name']}#{p['number']}"] = (p["user"]["login"], p.get("body"), False)
                 if len(got) < 100 or (got[-1].get("updated_at") or "") < since:
                     break
                 page += 1
@@ -277,13 +300,16 @@ class Merge:
         while True:
             got = twice(search, q, page)
             for i in got["items"]:
-                found[f"{i['repository_url'].split('/repos/')[-1]}#{i['number']}"] = (i["user"]["login"], i.get("body"))
+                found[f"{i['repository_url'].split('/repos/')[-1]}#{i['number']}"] = (i["user"]["login"], i.get("body"), False)
             if len(got["items"]) < 100:
                 break
             page += 1
         out = []
-        for key, (login, body) in sorted(found.items()):
-            if login != gate.AUTHOR or not revert_of(body) or plan_of(body) != plan:
+        for key, (login, body, is_open) in sorted(found.items()):
+            if login != gate.AUTHOR or not revert_of(body) or not belongs(body):
+                continue
+            if is_open and not resume_open:
+                out.append((key, body))
                 continue
             repo, number = key.split("#")
             if not any(resumed(c) for c in twice(pages, f"repos/{repo}/issues/{number}/comments")):
@@ -321,13 +347,14 @@ class Merge:
             decision = "refused"
         else:
             decision = "would merge"
-        return {"decision": decision, "repository": self.repo, "pull_request": self.number, "commit": self.sha,
+        return {"decision": decision, "kind": self.kind, "repository": self.repo, "pull_request": self.number, "commit": self.sha,
                 "merge_commit": self.merge_commit, "checks": self.checks, "baseline": self.baseline,
                 "notes": (self.gate or {}).get("notes", []), "error": error}
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="merge-pr", description="Merge a pull request of an approved plan, or say why not.")
+    parser = argparse.ArgumentParser(prog="merge-pr", description="Merge a pull request of an approved plan, or a Renovate PR "
+                                     "under the policy, or say why not.")
     parser.add_argument("repository", help="owner/name")
     parser.add_argument("number", type=int)
     parser.add_argument("--dry-run", action="store_true", help="decide, print, and merge nothing")

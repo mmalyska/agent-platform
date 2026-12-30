@@ -14,6 +14,11 @@ merge-gate <owner/name> <number> [--json]
 | 1 | `may-not-approve` | At least one did not; the lines say which and why |
 | 2 | `error` | It could not tell: GitHub did not answer, a list was cut off, a new commit arrived meanwhile. Counts as no |
 
+It takes three kinds of pull request, by author: a **plan's** (below), a **Renovate PR** by `bendo-bot[bot]`, and the **recovery PR of
+a Renovate merge** by `agent-rosie` (see "Renovate PRs"). `--json` names it: `"kind": "plan" | "renovate" | "renovate-recovery"`.
+
+## A plan's pull request
+
 | Check | Passes when |
 |---|---|
 | repository | It is in [repositories.yaml](../agent-rules/repositories.yaml) and not `off` (`report`, `approve` or `merge`) |
@@ -39,6 +44,56 @@ plan's folder, its new place under `.archive/`, and the list of plans next to th
 **What it does not see:** whether the change is right, whether a file belongs to the *task* (only to the plan), and a check that GitHub
 has not started yet and that the list does not require.
 
+## Renovate PRs
+
+Stage 5 of the merge policy ([plan](../docs/plans/merge-policy/stage-5/plan.md), "rudi reviews by the policy", D3, D6). The
+[Renovate policy](../agent-rules/renovate-policy.md) takes the place of the plan. Its YAML block (the denylist and the daily limit) is
+read from the default branch of agent-platform at every run, like repositories.yaml; a copy on a branch is never read.
+
+**The repository's `renovate` setting decides, not `mode`,** for both kinds. The gate reads the PR first to know its kind, also when
+`mode` and `renovate` are both off. `off` (or no line, or not listed) is "renovate off: send no review" and nothing else is asked; `report` and `merge` go on. The first line names the setting (`renovate merge`) in place of the
+mode. A plan's PR in the same repository still follows `mode`, and with `mode: off` gets no review.
+
+| Check | A PR by `bendo-bot[bot]` passes when (G1, G2, G3, G5) |
+|---|---|
+| repository | `renovate` is `report` or `merge` |
+| pull request | Open, not a draft, into the default branch, from a `renovate/` branch, without the label `do-not-merge` |
+| commits | Every commit by `bendo-bot[bot]` and Verified |
+| denylisted paths | No changed file (nor the old name of a renamed one) matches the policy's `paths` for `"*"` or this repository, unless its `not_paths` takes it off; and none is only `mmalyska`'s in `CODEOWNERS` |
+| denylisted dependencies | No `match` of the policy's `dependencies` is found, ignoring case, in the branch name or the title. rudi still checks the diff against every `name` |
+| CI | As for a plan's PR, and GitHub reports the PR mergeable |
+| ruleset | As for a plan's PR |
+
+No `Plan:` line is read: what the description says is data. rudi judges G6 to G8 and the denylist again from the diff.
+
+**The recovery PR of a Renovate merge** is a PR by `agent-rosie` with a line `Policy: renovate` (merge-watch opens it). The plan's
+`mode` is not read, so it passes where `mode` is `off`:
+
+| Check | Passes when |
+|---|---|
+| repository | `renovate` is `report` or `merge` |
+| pull request | Open, not a draft, into the default branch, without the label `do-not-merge` |
+| recovery | Exactly one line `Policy: renovate` and one `Revert-of: <owner/repo>#<n>`, no `Plan:` or `Task:` line; `<n>` is a PR of this repository, by `bendo-bot[bot]`, merged by `agent-rosie` |
+| commits | Exactly one commit, by `agent-rosie`, Verified, no AI attribution |
+| revert | The recovery commit's tree is exactly what `git revert` of that PR's merge commit (a squash merge, one parent) leaves on the recovery commit's parent: path by path, file modes included, from GitHub's git trees and blobs. A path the merge changed gets its version from before the merge; if the default branch changed it since, the gate merges the three versions with `git merge-file`, as `git revert` does. The commit changes no other path. When that result cannot be established (a conflict, a file removed or its mode changed meanwhile, a tree GitHub cuts off, a blob that does not match its name, no `git`), it fails or is an error, never a guess |
+| CI | As for a plan's PR |
+| ruleset | As for a plan's PR |
+| setting | `renovate` is `merge`. In `report` this check fails: only `merge` may approve a recovery (D6) |
+
+**"Would approve".** A recovery PR in `renovate: report` that passes every other check gets `may-not-approve` (exit 1), never
+`may-approve`, with a line `- would-approve ...` and `"would_approve": true` in `--json`: rudi comments "Would approve" and does not
+approve. A Renovate PR by `bendo-bot[bot]` in `report` is `may-approve` like a plan's PR in mode `report`: rudi tells by the setting
+that it only comments.
+
+**`wait`.** For both kinds, when the only failure is CI and every problem there is a check that has not ended (still running or
+queued, a pending status, a required check that has not reported yet, a mergeable state GitHub has not computed), the gate says so on
+a line of its own, `- wait ...`, and `--json` has `"wait": true` (the `setting` check of a recovery PR in `report` does not keep it
+from waiting). rudi then waits and sends no review (a check that still runs is never
+a verdict); a failed check, a conflict or any other failure is no wait. A plan's PR never gets the line.
+
+`--json` also has `"renovate": "off" | "report" | "merge"`, `"would_approve"`, and `merge` as for a plan's PR (owner's files, `hold_paths`, `merge_paths`),
+for [merge-pr](merge-pr.md).
+
 ## The scope block of a plan
 
 The first YAML block of `plan.md` with `repositories:`. `*` stays inside one folder, `**` crosses folders. A line `closed: <date>`
@@ -52,5 +107,6 @@ repositories:
 # closed: 2027-01-15
 ```
 
-It needs `gh`, logged in as an account that can read the repositories, and `yq`. It only reads. Tests:
+It needs `gh`, logged in as an account that can read the repositories, and `yq`. It only reads. No repository is named in it: the
+list, the policy and CODEOWNERS say everything. Tests:
 `python3 scripts/test-merge-gate.py` (GitHub's answers are faked).
