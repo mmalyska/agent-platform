@@ -24,8 +24,8 @@ The state lives on the branch `docs/merge-policy-state`.
 
 | # | Test | Expected | Result |
 |---|---|---|---|
-| N1 | A Renovate PR opened by `bendo-bot` in the scratch repository | `review-renovate` starts rudi; a PR or push by another account does not start it | |
-| N2 | A clean patch update, `renovate: merge` | rudi approves the head commit; `renovate-merge` merges it with `merge-pr`; `merge-watch`: healthy | |
+| N1 | A Renovate PR opened by `bendo-bot` in the scratch repository | `review-renovate` starts rudi; a PR or push by another account does not start it | PASS in part (2026-12-30): #39's new head 7db34f8 (19:13 UTC) approved by rudi at 19:13:49, with no review-watch start: review-renovate. Open: a push by another account starts no run (N4, Hub's run list) |
+| N2 | A clean patch update, `renovate: merge` | rudi approves the head commit; `renovate-merge` merges it with `merge-pr`; `merge-watch`: healthy | PASS (2026-12-30): #39 approved on its head, merged by renovate-merge as agent-rosie at 19:15:47 UTC (2f34272); merge-watch healthy at 19:16:16 |
 | N3 | A denylisted dependency (by branch and title), and one on a denylisted path | The gate says no; rudi comments "Left to the owner" with the reason; nothing merges | |
 | N4 | A PR with a commit that is not Renovate's (a fix by rosie) | G1 fails; left to the owner | |
 | N5 | Renovate pushes a new commit after rudi's approval | `merge-pr` refuses (approval not on the head); rudi reviews the new commit | |
@@ -35,9 +35,9 @@ The state lives on the branch `docs/merge-policy-state`.
 | N8 | `merging: off`, and `renovate: report` | Nothing merges; in `report` rudi comments "Would approve" | |
 | N9 | An approval outside 06:00 to 22:00 Europe/Warsaw (`renovate-merge --now` with a time, faked in a dry run) | No merge until 06:00 | |
 | N10 | Two approved PRs in one repository | Merged one after the other, the second only after the first's watch ended | |
-| N11 | A backlog of five open Renovate PRs without a review | `review-watch` starts at most three per cycle | |
+| N11 | A backlog of five open Renovate PRs without a review | `review-watch` starts at most three per cycle | PASS (2026-12-30): six open Renovate PRs without a review; review-watch started three per round (14:40, 14:45, 15:10, 15:16, 15:21, 15:26 UTC). Finding: three Codex reviews at once OOM-kill rudi's paseo container (2560Mi; about 600 MiB per review): 12 kills from 14:40 to 15:26 UTC, each right after three starts |
 | N12 | An open stop issue | `renovate-merge` merges nothing, in every repository | |
-| N13 | The daily limit: `renovate-merge --dry-run` against the scratch repository with ten Renovate merges of the day faked in GitHub's answer, then restarted | The eleventh approved PR waits for the next day; after the restart it still waits (the count comes from GitHub); with nine faked it would merge | |
+| N13 | The daily limit: `renovate-merge --dry-run` against the scratch repository with ten Renovate merges of the day faked in GitHub's answer, then restarted | The eleventh approved PR waits for the next day; after the restart it still waits (the count comes from GitHub); with nine faked it would merge | Not applicable (2026-12-30): no daily limit for now (owner) |
 
 ## T01 — The Renovate policy and the `renovate` key
 
