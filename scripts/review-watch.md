@@ -4,7 +4,7 @@
 to the Paseo daemon, and uses no model. The agent image installs it as `/usr/local/bin/review-watch`. Stage 2 of the merge
 policy, decision D7.
 
-Every five minutes it does three things.
+Every five minutes it does four things.
 
 **1. Is the reviewer there?** It reads `paseo hub status --json`. If the daemon is not `connected`, or `hub.execute` is
 missing from its permissions, twice in a row, it sends one push, and one more when it is well again.
@@ -97,6 +97,29 @@ approval is missed.
 
 Why a review goes missing does not matter: an event lost while Hub was down, a run cut off by a restart, a failed agent.
 
+**4. Is a Renovate review missing?** (Stage 5 of the merge policy, [plan](../docs/plans/merge-policy/stage-5/plan.md), "The start" and
+D4.) The trigger `review-renovate` starts rudi on each Renovate PR, but CI often still runs then, and a run that sees a running check
+ends without a review. review-watch is the net:
+
+- **Which repositories:** those whose `renovate` is `report` or `merge` in [repositories.yaml](../agent-rules/repositories.yaml) on
+  the default branch of agent-platform, read at every round (`REVIEW_WATCH_REPOS` does not limit them). With none, or when the list
+  cannot be read, nothing starts.
+- **Which PRs:** open, not drafts, by `bendo-bot[bot]`, whose head commit has no review by `rudi-the-brain` and **whose checks have all
+  ended**. That is read per head, from every check run and status context of the commit, every page of them: none may be a check
+  run that is not completed (queued, in progress, waiting, pending, requested) nor a status that is pending or expected. A failed
+  check has ended too, but GitHub's summary state of the commit (FAILURE) is not used, since it says so while another check still
+  runs. A head without any check has nothing to wait for. A head whose commit GitHub does not have, or whose checks cannot be read,
+  is skipped. A head whose checks still run is not started and not counted; it is started in the first round after they end.
+- **When:** start 1 at once, start 2 ten minutes later if there is still no review, then nothing more and no push: a Renovate PR
+  without a review is listed in the daily summary. A new commit starts the count again; a failed start (Hub not `202`) is tried again
+  in the next round.
+- **At most three Renovate starts per round,** oldest PR first, so a backlog is worked through over a few hours. None while a review
+  runs (or `paseo ls` fails), as for the others.
+
+The body is the same as for a commit, with `"reason": "renovate: no review of the latest commit"`; the idempotency key has the same
+form. Each round costs one more read of repositories.yaml and one more search (a page per 100 Renovate PRs), and one query (a page
+per 100 checks) per Renovate head without a review that is due for a start.
+
 ## Settings
 
 | Variable | Meaning |
@@ -109,7 +132,7 @@ Why a review goes missing does not matter: an event lost while Hub was down, a r
 | `PASEO_HOST` | The daemon, default `127.0.0.1:6767` |
 | `REVIEW_WATCH_STATE` | Its state, default `~/.local/state/review-watch/state.json`. Keep it on the home volume |
 
-`gh` must be logged in as an account that can read the watched repositories. In rudi's pod that is `rudi-the-brain`. It
+`gh` must be logged in as an account that can read the watched repositories and those with Renovate reviews; `jq` and `yq` must be installed. In rudi's pod that is `rudi-the-brain`. It
 logs to stderr: `kubectl logs <pod> -c review-watch`.
 
 Tests: `bash scripts/test-review-watch.sh` (fake `paseo`, GitHub, Hub, ntfy and `merge-gate`).

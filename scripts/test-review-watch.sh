@@ -14,10 +14,21 @@ EOF
 # gh: `api graphql` prints $fake/prs and records the search string. `api repos/.../issues/<n>/comments` prints
 # $fake/issue-comments, `.../pulls/<n>/comments` $fake/thread-comments: one JSON array per page, as `--paginate` does, "[]"
 # without the file. Exit 1 if the file is "FAIL". REST calls are recorded in $fake/gh-calls.
+# The checks of a commit: a query with `oid=<sha>` prints $fake/checks-<sha> (one JSON document per page; "FAIL": exit 1),
+# a commit without any check without it; each sha is recorded in $fake/check-calls.
+# Renovate: `api repos/<list repo>/contents/<path>` prints $fake/list as GitHub does (base64), exit 1 without it; a search
+# for author:app/bendo-bot prints $fake/renovate ("FAIL": exit 1) and records the search string in $fake/renovate-search.
 cat >"$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 f="$FAKE/prs"
-for a in "$@"; do case "$a" in q=*) echo "${a#q=}" >"$FAKE/search" ;;
+for a in "$@"; do case "$a" in
+  q=*author:app/bendo-bot*) echo "${a#q=}" >>"$FAKE/renovate-search"; f="$FAKE/renovate" ;;
+  query=*statusCheckRollup*) f="$FAKE/checks-default" ;;
+  oid=*) echo "${a#oid=}" >>"$FAKE/check-calls"; f="$FAKE/checks-${a#oid=}"
+    [ -f "$f" ] || { echo '{"data": {"repository": {"object": {"statusCheckRollup": null}}}}'; exit 0; } ;;
+  q=*) echo "${a#q=}" >"$FAKE/search" ;;
+  repos/*/contents/*) echo "$a" >>"$FAKE/list-calls"; [ -f "$FAKE/list" ] || exit 1
+    jq -nc --arg c "$(base64 -w0 <"$FAKE/list")" '{encoding: "base64", content: $c}'; exit 0 ;;
   repos/*/issues/*/comments*) f="$FAKE/issue-comments"; echo "$*" >>"$FAKE/gh-calls" ;;
   repos/*/pulls/*/comments*) f="$FAKE/thread-comments"; echo "$*" >>"$FAKE/gh-calls" ;; esac; done
 [ -f "$f" ] || { echo "[]"; exit 0; }
@@ -363,5 +374,109 @@ reset; approved aaa; gate may-not-approve approve ccc; at 0
 expect "a new commit meanwhile: no push" "^ntfy" 0
 prs; at 300
 if jq -e '.approvals == {}' "$tmp/home/state.json" >/dev/null; then echo "PASS approval of a closed PR forgotten"; else echo "FAIL $(cat "$tmp/home/state.json")"; failed=1; fi
+
+# --- Renovate PRs (stage 5, D4) ---
+# ck <sha> <page>...: the checks of a commit, each page a list of contexts: "run:<STATUS>" (a check run) or "status:<STATE>"
+ck() {
+  local sha=$1 page; shift; : >"$fake/checks-$sha"
+  for page in "$@"; do
+    jq -nc --arg p "$page" '{data: {repository: {object: {statusCheckRollup: {contexts: {pageInfo: {hasNextPage: false},
+      nodes: [$p | split(" ")[] | select(length > 0) | split(":") as [$k, $v]
+        | if $k == "run" then {__typename: "CheckRun", status: $v} else {__typename: "StatusContext", state: $v} end]}}}}}}' \
+      >>"$fake/checks-$sha"
+  done
+}
+# rv <repo#n> <sha> <checks: SUCCESS|FAILURE (completed)|PENDING (in progress)|EXPECTED (a required status)|none|keep>
+#    [reviewed sha] [created]: one Renovate PR as the search returns it; its checks as ck writes them ("keep": as they are)
+rv() {
+  case "$3" in SUCCESS|FAILURE) ck "$2" "run:COMPLETED" ;; PENDING) ck "$2" "run:IN_PROGRESS" ;;
+    EXPECTED) ck "$2" "run:COMPLETED status:EXPECTED" ;; none) rm -f "$fake/checks-$2" ;; esac
+  jq -nc --arg k "$1" --arg s "$2" --arg r "${4:-}" --arg at "${5:-2026-12-30T08:00:00Z}" '{
+    number: ($k | split("#")[1] | tonumber), createdAt: $at, isDraft: false, headRefOid: $s,
+    repository: {nameWithOwner: ($k | split("#")[0])},
+    reviews: {nodes: (if $r == "" then [] else [{state: "COMMENTED", commit: {oid: $r}}] end)}}'
+}
+renovate() { jq -nc --argjson n "$(printf '%s\n' "$@" | jq -s .)" '{data: {search: {pageInfo: {hasNextPage: false}, nodes: $n}}}' >"$fake/renovate"; }
+rlist() { # rlist [renovate setting of o/a] [of o/c]
+  printf 'merging: on\nrepositories:\n  o/a: { mode: approve, renovate: %s }\n  o/c: { mode: off, renovate: %s }\n  o/d: { mode: merge }\n' \
+    "${1:-merge}" "${2:-report}" >"$fake/list"
+}
+rreset() { reset; rlist "$@"; renovate; }
+
+rreset; renovate "$(rv o/a#40 r40 SUCCESS)" "$(rv o/c#41 r41 FAILURE)" "$(rv o/a#42 r42 none)"; at 0
+expect "Renovate, checks ended, no review: started at once" "^hub review-o.a-40-r40-1$" 1
+expect "Renovate, a failed check has ended too: started" "^hub review-o.c-41-r41-1$" 1
+expect "Renovate, no checks at all: started" "^hub review-o.a-42-r42-1$" 1
+if grep -q '"reason":"renovate: no review of the latest commit"' "$fake/bodies"; then echo "PASS the start says it is Renovate's"
+else echo "FAIL body: $(cat "$fake/bodies")"; failed=1; fi
+if grep -q 'is:pr is:open draft:false author:app/bendo-bot repo:o/a repo:o/c$' "$fake/renovate-search" &&
+  grep -q '^repos/mmalyska/agent-platform/contents/agent-rules/repositories.yaml?ref=HEAD$' "$fake/list-calls"
+then echo "PASS Renovate search: the repositories with renovate report or merge, from the list on main"
+else echo "FAIL search: $(cat "$fake/renovate-search")"; failed=1; fi
+at 300
+expect "Renovate: no second start within 15 minutes" "^hub" 3
+at 900
+expect "Renovate: second start 15 minutes later" "^hub review-o.a-40-r40-2$" 1
+at 1800; at 3600
+expect "Renovate: two starts per head, no more, and no push" "." 6
+
+rreset; renovate "$(rv o/a#43 r43 PENDING)" "$(rv o/a#44 r44 EXPECTED)"; at 0; at 300
+expect "Renovate, checks still run: not started" "^hub" 0
+renovate "$(rv o/a#43 r43 SUCCESS)" "$(rv o/a#44 r44 EXPECTED)"; at 600
+expect "Renovate: started in the round after its checks ended" "^hub review-o.a-43-r43-1$" 1
+expect "Renovate: the other still waits" "^hub review-o.a-44" 0
+
+# A failed check next to a job that still runs: GitHub's rollup says FAILURE, but not every check has ended
+rreset; ck f70 "run:COMPLETED run:IN_PROGRESS"; renovate "$(rv o/a#70 f70 keep)"; at 0; at 300
+expect "Renovate, a failed check and one still running: not started" "^hub" 0
+ck f70 "run:COMPLETED run:COMPLETED"; at 600
+expect "Renovate: started once the running job ended" "^hub review-o.a-70-f70-1$" 1
+for running in "run:QUEUED" "run:WAITING" "run:PENDING" "run:REQUESTED" "status:PENDING" "status:EXPECTED"; do
+  rreset; ck q71 "run:COMPLETED status:SUCCESS status:FAILURE $running"; renovate "$(rv o/a#71 q71 keep)"; at 0
+  expect "Renovate, $running next to ended ones: not started" "^hub" 0
+done
+rreset; ck p72 "run:COMPLETED status:SUCCESS" "run:COMPLETED run:IN_PROGRESS"; renovate "$(rv o/a#72 p72 keep)"; at 0
+expect "Renovate, a running check on the second page: not started" "^hub" 0
+ck p72 "run:COMPLETED status:SUCCESS" "run:COMPLETED status:ERROR"; at 300
+expect "Renovate, every page ended: started" "^hub review-o.a-72-p72-1$" 1
+rreset; echo '{"data": {"repository": {"object": null}}}' >"$fake/checks-m73"; renovate "$(rv o/a#73 m73 keep)"; at 0
+expect "Renovate, the head commit is missing: skipped" "^hub" 0
+rreset; echo FAIL >"$fake/checks-e74"; renovate "$(rv o/a#74 e74 keep)" "$(rv o/a#75 r75 SUCCESS)"; at 0
+expect "Renovate, the checks cannot be read: that one not started, the next one is" "^hub review-o.a-75-r75-1$" 1
+expect "Renovate, the checks cannot be read: not started" "^hub review-o.a-74" 0
+if grep -qx "r75" "$fake/check-calls" && grep -qx "e74" "$fake/check-calls"; then echo "PASS the checks are read per head"
+else echo "FAIL check calls: $(cat "$fake/check-calls")"; failed=1; fi
+
+rreset; renovate "$(rv o/a#45 r45 SUCCESS r45)" "$(rv o/a#46 new46 SUCCESS old46)"; at 0
+expect "Renovate, a review of the head: not started" "^hub review-o.a-45" 0
+expect "Renovate, a review of an older commit only: started" "^hub review-o.a-46-new46-1$" 1
+
+rreset; renovate "$(rv o/a#50 r50 PENDING "" 2026-12-30T07:00:00Z)" "$(rv o/a#51 r51 SUCCESS)" "$(rv o/a#52 r52 SUCCESS)" \
+  "$(rv o/c#53 r53 SUCCESS)" "$(rv o/a#54 r54 SUCCESS)" "$(rv o/a#55 r55 SUCCESS)"; at 0
+expect "Renovate: at most three starts per round, running checks not counted" "^hub" 3
+expect "Renovate: the oldest first" "^hub review-o.[ac]-5[123]-r5[123]-1$" 3
+at 300
+expect "Renovate: the rest in the next round" "^hub review-o.a-5[45]-r5[45]-1$" 2
+
+rreset; echo 409 >"$fake/hub-code"; renovate "$(rv o/a#56 r56 SUCCESS)"; at 0; at 300
+expect "Renovate: a failed start is tried again in the next round" "^hub review-o.a-56-r56-1$" 2
+
+rreset; echo "$running" >"$fake/ls"; renovate "$(rv o/a#57 r57 SUCCESS)"; at 0
+expect "Renovate: a review runs: no start" "^hub" 0
+echo "$idle" >"$fake/ls"; at 300
+expect "Renovate: the review ended: started" "^hub review-o.a-57-r57-1$" 1
+
+rreset off off; renovate "$(rv o/a#58 r58 SUCCESS)"; at 0
+expect "Renovate off everywhere: nothing started" "^hub" 0
+if [ ! -s "$fake/renovate-search" ]; then echo "PASS renovate off: no search"; else echo "FAIL searched"; failed=1; fi
+rreset off merge; renovate "$(rv o/c#59 r59 SUCCESS)"; at 0
+if grep -q 'repo:o/c$' "$fake/renovate-search" && ! grep -q 'repo:o/a' "$fake/renovate-search"
+then echo "PASS renovate off: that repository is not searched"; else echo "FAIL $(cat "$fake/renovate-search")"; failed=1; fi
+rreset; rm "$fake/list"; renovate "$(rv o/a#60 r60 SUCCESS)"; at 0
+expect "the list cannot be read: no Renovate start" "^hub" 0
+rreset; echo FAIL >"$fake/renovate"; at 0
+expect "the Renovate search fails: nothing" "." 0
+rreset; renovate "$(rv o/a#61 r61 SUCCESS)"; at 0; renovate; at 300
+if jq -e '.renovate == {}' "$tmp/home/state.json" >/dev/null; then echo "PASS Renovate PR closed: forgotten"; else echo "FAIL $(cat "$tmp/home/state.json")"; failed=1; fi
 
 exit "$failed"
