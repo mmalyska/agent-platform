@@ -13,7 +13,7 @@ It can run for up to 30 minutes: **start it in the background** and wait for it 
 | Exit | Verdict | Meaning |
 |---|---|---|
 | 0 | `healthy` | Every check passed. Go on with the next task |
-| 1 | `reverted` | It broke; the revert is merged and healthy. The plan is paused until the owner writes `Resume` on the recovery PR |
+| 1 | `reverted` | It broke; the revert is merged and healthy. The plan is paused until the owner writes `Resume` on the recovery PR (for a Renovate PR: Renovate merges in the repository) |
 | 1 | `broken` | Only with `--watch-only`: it broke, and nothing was done (`--watch-only` sends no push either) |
 | 2 | `error` | It could not tell, and saw nothing fail (GitHub or the cluster did not answer, the PR is not merged, merge-pr's record is of another PR). Nothing was reverted. Ask the owner |
 | 3 | `stopped` | It broke, and the revert did not go through in time, or broke as well. **The stop issue is open** (its link is in the verdict) |
@@ -69,6 +69,11 @@ apps), matches the changed files itself, and reads the full Application only for
    branch `revert/pr-<number>-<commit>`. The title is `<task>: revert #<number>`; the text names what failed and ends with the
    lines `Plan:` and `Task:` of the original PR and `Revert-of: <owner/name>#<number>`. It pushes "broke, reverting". If a
    recovery PR for the merge is already open, it uses that one. From this moment merge-pr refuses every other PR of the plan.
+
+   **A Renovate PR** (its author is `bendo-bot[bot]`) has no plan. Its recovery PR is titled `Revert #<number>`, has no `Plan:` and
+   `Task:` lines, and ends with `Policy: renovate` and the `Revert-of:` line. Its text says that Renovate merges in the repository are
+   paused until the owner writes `Resume` on it (stage 5, D6); the final push says the same. Plan merges there are not paused. The
+   gate's Renovate path and `merge-pr` (T02) take the PR from there.
 2. Until 30 minutes after the original merge, it runs `merge-pr <owner/name> <recovery PR>` every 20 seconds, so the revert merges
    as soon as rudi approved it and its checks passed. A call that fails, times out or cannot start is followed by a fresh look at
    the PR, so a merge that went through anyway counts. Then it checks the revert's merge commit as above, against the health
