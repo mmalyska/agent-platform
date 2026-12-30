@@ -4,7 +4,7 @@ The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, 
 The state lives on the branch `docs/merge-policy-state`.
 
 - [x] T01 The Renovate policy and the `renovate` key
-- [ ] T02 `merge-gate` and `merge-pr` for Renovate PRs
+- [x] T02 `merge-gate` and `merge-pr` for Renovate PRs
 - [ ] T03 `merge-watch` and `merge-report` for Renovate PRs
 - [ ] T04 `renovate-merge` and `review-watch`
 - [ ] T05 Rules and triggers
@@ -56,7 +56,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T02 — `merge-gate` and `merge-pr` for Renovate PRs
 
-- Status: in_progress (2026-12-30): a strong sub-agent started, in parallel with T03; T02 merges first. Grade: strong. Dependencies: T01.
+- Status: complete (2026-12-30): PR #80 (the Renovate path in `merge-gate` and `merge-pr`), two reviews (review 1: exact revert by tree, an open recovery blocks despite `Resume`, report mode not `may-approve`, classify before the switches; fixed in 3d12770), `merge-pr` refused on the owner's paths, merged by the owner 11:31 UTC (abfa126). Grade: strong. Dependencies: T01.
 - Files: agent-platform `scripts/merge-gate`, `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`,
   `scripts/test-merge-pr.py`.
 - Change: the gate's Renovate path (plan.md, "rudi reviews by the policy"): for a PR by `bendo-bot[bot]` the repository's `renovate`
@@ -75,7 +75,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T03 — `merge-watch` and `merge-report` for Renovate PRs
 
-- Status: in_progress (2026-12-30): a standard sub-agent started, in parallel with T02; merges after T02. Grade: standard. Dependencies: T01.
+- Status: blocked (2026-12-30): PR #79 after three reviews without approval; the owner decides. Review 1 (11:02): the report's link led to PRs not left to the owner; review 2 (11:06): one search link per repository required; fixed in cb531d0 and e53c758 (exact count and numbers, one search link per repository that may show more: GitHub has no search by a set of numbers, shown in the PR); review 3 (11:10): the finding resolved, its only failure CI missing, since CI started 7 s after the review; CI green on e53c758 at 11:13; #80 merged, #79 still merges cleanly; at the owner's request a comment asked for a fourth review (11:36 UTC). Grade: standard. Dependencies: T01.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report`,
   `scripts/merge-report.md`, `scripts/test-merge-report.sh`.
 - Change: the recovery PR of a Renovate merge carries `Policy: renovate` in place of `Plan:` and `Task:` (plan.md, "The watch and the
@@ -87,7 +87,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T04 — `renovate-merge` and `review-watch`
 
-- Status: planned. Grade: strong. Dependencies: T01; T02 for its tests against `merge-pr`.
+- Status: review (2026-12-30): PR #81; rudi's review 1 of 3 asked for changes (the window rechecked per attempt, a lost merge-pr answer, a corrupt state file, review-watch reading each check), the sub-agent fixes them; the owner confirmed the no-limit decision in a comment on #81 (2026-12-30 11:48 UTC). The owner's decision (2026-12-30): no daily merge limit for now, to be added later; T04 makes the key optional in `merge-gate` and `renovate-merge` and drops the value from the policy. Grade: strong. Dependencies: T01; T02 for its tests against `merge-pr`.
 - Files: agent-platform `scripts/renovate-merge` (new), `scripts/renovate-merge.md`, `scripts/test-renovate-merge.sh` (or `.py`),
   `scripts/review-watch`, `scripts/review-watch.md`, `scripts/test-review-watch.sh`, `.github/workflows/scripts-check.yaml`.
 - Change: `renovate-merge` as in plan.md, "Who merges": every 5 minutes, no model, the repositories with `renovate: merge`; one PR at a time

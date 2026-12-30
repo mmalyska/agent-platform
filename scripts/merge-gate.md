@@ -48,7 +48,9 @@ has not started yet and that the list does not require.
 
 Stage 5 of the merge policy ([plan](../docs/plans/merge-policy/stage-5/plan.md), "rudi reviews by the policy", D3, D6). The
 [Renovate policy](../agent-rules/renovate-policy.md) takes the place of the plan. Its YAML block (the denylist and the daily limit) is
-read from the default branch of agent-platform at every run, like repositories.yaml; a copy on a branch is never read.
+read from the default branch of agent-platform at every run, like repositories.yaml; a copy on a branch is never read. The daily
+limit, `merges_per_repository_per_day`, is optional: without the key there is no limit (the owner's decision of 2026-12-30); a key
+that is there must be a whole number, 0 or more, or the gate ends with an error. The gate checks it; `renovate-merge` applies it.
 
 **The repository's `renovate` setting decides, not `mode`,** for both kinds. The gate reads the PR first to know its kind, also when
 `mode` and `renovate` are both off. `off` (or no line, or not listed) is "renovate off: send no review" and nothing else is asked; `report` and `merge` go on. The first line names the setting (`renovate merge`) in place of the

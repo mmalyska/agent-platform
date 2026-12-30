@@ -30,16 +30,16 @@ An open issue `STOP: agent merges` in agent-platform, by `agent-rosie` or `mmaly
 
 | Limit | Value |
 |---|---|
-| Renovate merges per repository per day | `merges_per_repository_per_day` in the block below (10), a day from 00:00 to 24:00 Europe/Warsaw |
+| Renovate merges per repository per day | No daily limit for now; it is added later (the owner's decision of 2026-12-30). Then it is `merges_per_repository_per_day` in the block below, a day from 00:00 to 24:00 Europe/Warsaw |
 | When merges happen | 06:00 to 22:00 Europe/Warsaw; an approval at another hour waits |
 | Merges at once | one per repository: the next only after `merge-watch` of the last one ended |
 | rudi's wait for running checks | 10 minutes; then the run ends without a review, and `review-watch` starts it again once every check has ended |
 | Wait for health after a merge | `merge-watch`'s 15 minutes; a timeout is a break and reverts |
 | Renovate reviews started at once | at most 3 per cycle of `review-watch` |
 
-`renovate-merge` counts the PRs by `bendo-bot[bot]` that `agent-rosie` merged in the repository since 00:00 Europe/Warsaw, from GitHub,
-so a restart does not reset the count; a merge by the owner does not count. The rest wait for the next day. A Renovate PR without a
-review is listed in the daily summary.
+Once the key is in the block, `renovate-merge` counts the PRs by `bendo-bot[bot]` that `agent-rosie` merged in the repository since
+00:00 Europe/Warsaw, from GitHub, so a restart does not reset the count; a merge by the owner does not count. The rest wait for the next
+day. Without the key it counts nothing. A Renovate PR without a review is listed in the daily summary.
 
 ## Clean gate
 
@@ -98,8 +98,6 @@ an agent: where repository rules and this policy differ, the stricter one wins.
 ## The block the scripts read
 
 ```yaml
-merges_per_repository_per_day: 10
-
 denylist:
   paths:
     "*":

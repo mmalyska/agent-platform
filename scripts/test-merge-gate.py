@@ -511,10 +511,23 @@ class RenovateGateTest(Fakes):
                           (POLICY.replace("merges_per_repository_per_day: 10", "merges_per_repository_per_day: ten"), "not a number"),
                           (POLICY.replace("- name: Talos", "- nome: Talos"), "needs a name and a match"),
                           (POLICY.replace('- "deploy/core/**"', "deploy/core/**"), "denylist.paths"),
-                          ("# no block\n", "one YAML block")):
+                          ("# no block\n", "one YAML block"),
+                          (POLICY.replace("merges_per_repository_per_day: 10", "merges_per_repository_per_day: -1"), "not a number"),
+                          (POLICY.replace("merges_per_repository_per_day: 10", "merges_per_repository_per_day: true"), "not a number"),
+                          (POLICY.replace("merges_per_repository_per_day: 10", "merges_per_repository_per_day:"), "not a number")):
             with self.subTest(text):
                 self.files[POLICY_KEY] = bad
                 self.assert_error(text)
+
+    def test_daily_limit_is_optional(self):
+        """The owner's decision of 2026-12-30: no key, no daily limit. A key that is there is a whole number, 0 or more."""
+        for text, want in ((POLICY.replace("merges_per_repository_per_day: 10\n", ""), None), (POLICY, 10),
+                           (POLICY.replace("merges_per_repository_per_day: 10", "merges_per_repository_per_day: 0"), 0)):
+            with self.subTest(want=want):
+                self.files[POLICY_KEY] = text
+                with mock.patch.object(gate, "gh", self.gh):
+                    self.assertEqual(gate.read_policy()["merges_per_repository_per_day"], want)
+                self.assertEqual(self.run_gate()["verdict"], "may-approve")
 
     def test_the_real_policy(self):
         """agent-rules/renovate-policy.md as it is: it parses, and its matches catch what they should and nothing more."""
