@@ -10,9 +10,9 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T05 Image and pods
 - [x] H01 Merge T01 to T05
 - [x] T06 Tests in the scratch repository
-- [ ] T09 Fixes from stage 4's reviews and tests
-- [ ] T10 The orchestrator's rules from stage 4
-- [ ] T11 Image with T09 and T10
+- [x] T09 Fixes from stage 4's reviews and tests
+- [x] T10 The orchestrator's rules from stage 4
+- [x] T11 Image with T09 and T10
 - [ ] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
 - [ ] H04 Switch home-ops to merge
@@ -109,7 +109,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T09 — Fixes from stage 4's reviews and tests
 
-- Status: in_progress (2026-12-29): plan PR #73 merged by the owner 19:37 UTC; a strong sub-agent started. Grade: strong. Dependencies: T06.
+- Status: complete (2026-12-29): PR #75, two reviews (review 1: the new retry test patched the shared `time.sleep`, which Python 3.14's subprocess uses; fixed in ecc9756, review 2 would approve), merged by the owner 20:04 UTC (27a328f). Grade: strong. Dependencies: T06.
 - Files: agent-platform `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`, `scripts/merge-watch`,
   `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report.md`, `.github/workflows/scripts-check.yaml`.
 - Change, the remarks of rudi's approving reviews and the findings of T06's run (kept in `../handoff.md` until now):
@@ -131,7 +131,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T10 — The orchestrator's rules from stage 4
 
-- Status: in_progress (2026-12-29): a standard sub-agent started, in parallel with T09; T09 merges first. Grade: standard. Dependencies: T06.
+- Status: complete (2026-12-29): PR #74, two reviews (review 1: the `- recovery not opened` line, and a moved state without a fix to push; fixed in 87494e9, review 2 would approve), merged by the owner 20:05 UTC (032a26d). Grade: standard. Dependencies: T06.
 - Files: agent-platform `agent-rules/orchestrator.md`.
 - Change, the process gaps seen in T01 to T06 (kept in `../handoff.md` until now):
   - Step 11: quote the verdict's `- recovery` line only when it is there; when the deadline had passed `merge-watch` opens none, so
@@ -150,7 +150,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T11 — Image with T09 and T10
 
-- Status: planned. Grade: standard. Dependencies: T09 and T10 merged.
+- Status: complete (2026-12-30): containers #875 (agent-platform at 032a26d; one review, would approve) merged by the owner 2026-12-29 21:09 UTC, image published 21:21 UTC (digest bb25def3, revision b7083e7); home-ops #6907 (the digest; review 1 blocked only on a kubeconform schema download flake, rerun green, review 2 would approve) merged 2026-12-30 06:26 UTC; the four agent pods run bb25def3 since 06:27 UTC, the trial pod with the new `merge-pr` and rules; the `merge-report daily` schedule survived the restart. Grade: standard. Dependencies: T09 and T10 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Change: as T05: the image takes agent-platform at the commit with T09 and T10 (the scripts and `/opt/agent-rules` come from it),
   then the four agent pods take the new digest.
@@ -158,7 +158,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H02 — Switch agent-platform to merge
 
-- Status: planned. Owner: **owner**. Dependencies: T06, T11. The agent opens the PR; the owner merges it.
+- Status: in_progress (2026-12-30): the agent opens the PR. Owner: **owner**. Dependencies: T06, T11.
 - Change: in `agent-rules/repositories.yaml`, `merging: on`, and for agent-platform `mode: merge` with
   `hold_paths: ["scripts/merge-*", "agent-rules/**"]` (the owner's decision, 2026-12-29): no agent merges a change to its own merge
   tools or rules. `.github/CODEOWNERS` already makes `scripts/` and `agent-rules/` the owner's paths; the line is a second fence that
