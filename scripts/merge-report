@@ -96,6 +96,7 @@ for repo in $reno_repos; do
   # No GitHub search returns exactly a set of numbers (a number in the text also matches PRs that mention it), so the link is
   # the repository's open Renovate PRs that rudi reviewed, which holds the counted ones and may hold more. The line says so.
   q="is%3Apr+is%3Aopen+author%3A${reno_author//\//%2F}+reviewed-by%3A$reviewer"
+  # shellcheck disable=SC2086 # the numbers are split on purpose
   list=$(printf '#%s ' $nums); left=$((left + $(wc -w <<<"$nums")))
   left_links+="${left_links:+; }$repo ${list% }, search of its open Renovate PRs reviewed by $reviewer, which may show more: https://github.com/$repo/pulls?q=$q"
 done
