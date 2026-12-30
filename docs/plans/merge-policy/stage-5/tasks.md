@@ -87,7 +87,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T04 — `renovate-merge` and `review-watch`
 
-- Status: in_progress (2026-12-30): a strong sub-agent started. The owner's decision (2026-12-30): no daily merge limit for now, to be added later; T04 makes the key optional in `merge-gate` and `renovate-merge` and drops the value from the policy. Grade: strong. Dependencies: T01; T02 for its tests against `merge-pr`.
+- Status: review (2026-12-30): PR #81 opened, CI passed, waiting for rudi's first review; the owner confirms the no-limit decision in a comment on #81. The owner's decision (2026-12-30): no daily merge limit for now, to be added later; T04 makes the key optional in `merge-gate` and `renovate-merge` and drops the value from the policy. Grade: strong. Dependencies: T01; T02 for its tests against `merge-pr`.
 - Files: agent-platform `scripts/renovate-merge` (new), `scripts/renovate-merge.md`, `scripts/test-renovate-merge.sh` (or `.py`),
   `scripts/review-watch`, `scripts/review-watch.md`, `scripts/test-review-watch.sh`, `.github/workflows/scripts-check.yaml`.
 - Change: `renovate-merge` as in plan.md, "Who merges": every 5 minutes, no model, the repositories with `renovate: merge`; one PR at a time
