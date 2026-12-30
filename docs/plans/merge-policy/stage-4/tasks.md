@@ -12,7 +12,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T06 Tests in the scratch repository
 - [x] T09 Fixes from stage 4's reviews and tests
 - [x] T10 The orchestrator's rules from stage 4
-- [ ] T11 Image with T09 and T10
+- [x] T11 Image with T09 and T10
 - [ ] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
 - [ ] H04 Switch home-ops to merge
@@ -150,7 +150,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T11 — Image with T09 and T10
 
-- Status: review (2026-12-29): the image takes agent-platform at 032a26d (T09 and T10); containers #875 opened 20:06 UTC; one review, would approve (20:15), CI green (amd64 and arm64 build, Goss); merged by the owner 21:09 UTC (b7083e7), image published 21:21 UTC (digest bb25def3, revision b7083e7); home-ops #6907 (the digest) opened 21:27 UTC; review 1 (21:36) blocked only on CI: kubeconform could not download its schemas (a flake in every app); the rerun passed 21:39, a comment asked for review 2; review 2 (21:50): would approve, 10 checks green. Would merge home-ops #6907; its merge restarts the four agent pods. Left: check the pods on bb25def3, then complete. Grade: standard. Dependencies: T09 and T10 merged.
+- Status: complete (2026-12-30): containers #875 (agent-platform at 032a26d; one review, would approve) merged by the owner 2026-12-29 21:09 UTC, image published 21:21 UTC (digest bb25def3, revision b7083e7); home-ops #6907 (the digest; review 1 blocked only on a kubeconform schema download flake, rerun green, review 2 would approve) merged 2026-12-30 06:26 UTC; the four agent pods run bb25def3 since 06:27 UTC, the trial pod with the new `merge-pr` and rules; the `merge-report daily` schedule survived the restart. Grade: standard. Dependencies: T09 and T10 merged.
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml`.
 - Change: as T05: the image takes agent-platform at the commit with T09 and T10 (the scripts and `/opt/agent-rules` come from it),
   then the four agent pods take the new digest.
@@ -158,7 +158,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H02 — Switch agent-platform to merge
 
-- Status: planned. Owner: **owner**. Dependencies: T06, T11. The agent opens the PR; the owner merges it.
+- Status: in_progress (2026-12-30): the agent opens the PR. Owner: **owner**. Dependencies: T06, T11.
 - Change: in `agent-rules/repositories.yaml`, `merging: on`, and for agent-platform `mode: merge` with
   `hold_paths: ["scripts/merge-*", "agent-rules/**"]` (the owner's decision, 2026-12-29): no agent merges a change to its own merge
   tools or rules. `.github/CODEOWNERS` already makes `scripts/` and `agent-rules/` the owner's paths; the line is a second fence that
