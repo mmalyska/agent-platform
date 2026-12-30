@@ -128,7 +128,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H01 — Merge T01 to T06; the Hub App; Renovate in the scratch repository
 
-- Status: planned. Owner: **owner**. Dependencies: T01 to T06.
+- Status: in_progress (2026-12-30): at the owner's request, scratch PR #38 (Renovate as bendo-bot, `deps/` with old pins) and an agent-platform PR (`renovate: merge` for the scratch repository). The owner: install bendo-bot on the scratch repository, add its secrets `BOT_APP_CLIENT_ID` and `BOT_APP_PRIVATE_KEY`, and the Hub App where D10 needs it. Owner: **owner**. Dependencies: T01 to T06.
 - Merge in order. Install the Hub App on the repositories of D10 it does not reach yet. In the scratch repository, Renovate for the tests:
   `bendo-bot` installed there, its workflow and a `renovate.json5` (the owner's path `.github/`), a file with old pinned versions, and
   `renovate: merge` for it in `repositories.yaml`.
