@@ -25,6 +25,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 AUTHOR = "agent-rosie"
+RENOVATE = "bendo-bot[bot]"  # a PR by this account has no plan: its recovery PR names the policy
 LIST_REPO = "mmalyska/agent-platform"
 LIST_PATH = "agent-rules/repositories.yaml"
 STOP_TITLE = "STOP: agent merges"
@@ -415,7 +416,7 @@ class Watch:
 class MergeWatch:
     def __init__(self, repo, number, baseline=None, watch_only=False):
         self.repo, self.number, self.watch_only = repo, number, watch_only
-        self.baseline, self.watcher = baseline, None
+        self.baseline, self.watcher, self.renovate = baseline, None, False
         self.result = {"verdict": "error", "repository": repo, "pull_request": number, "commit": None, "checks": [], "notes": [],
                        "recovery": None, "stop_issue": None, "push": None, "error": None, "diagnostics": []}
 
@@ -494,7 +495,9 @@ class MergeWatch:
         self.result["verdict"] = "reverted"
         self.result["push"] = notify(
             f"{self.repo}#{self.number} broke and was reverted",
-            f"The revert {got['html_url']} is merged and healthy. The plan is paused until the owner writes Resume on it.",
+            f"The revert {got['html_url']} is merged and healthy. "
+            + ("Renovate merges in this repository are" if self.renovate else "The plan is")
+            + " paused until the owner writes Resume on it.",
             "high", got["html_url"])
 
     def finish(self, got, rec, cfg, deadline):
@@ -547,6 +550,7 @@ class MergeWatch:
 
     def open_recovery(self, pr, failed, deadline):
         marker = f"Revert-of: {self.repo}#{self.number}"
+        renovate = self.renovate = (pr.get("user") or {}).get("login") == RENOVATE
         for other in pages(f"repos/{self.repo}/pulls?state=open"):
             if other["user"]["login"] == AUTHOR and re.search(rf"^\s*{re.escape(marker)}\s*$", other.get("body") or "", re.M):
                 return other
@@ -559,10 +563,14 @@ class MergeWatch:
         lines = [f"Recovery of #{self.number} ({pr['title']}): its merge, {sha[:7]}, broke the default branch. "
                  "merge-watch opened this pull request.", "", "What failed:", ""]
         lines += [f"- {f}" for f in failed[:CAP]]
-        lines += ["", f"This reverts commit {sha} and so exactly the files of #{self.number}. The plan is paused until the owner "
+        paused = "Renovate merges in this repository are" if renovate else "The plan is"
+        lines += ["", f"This reverts commit {sha} and so exactly the files of #{self.number}. {paused} paused until the owner "
                   "writes `Resume` on this pull request; this one may merge meanwhile.", ""]
-        lines += plan[:1] + [f"Task: {t}" for t in task[:1]] + [marker]
-        title = f"{task[0]}: revert #{self.number}" if task else f"Revert #{self.number}"
+        if renovate:  # no plan, no task: the policy takes their place
+            lines += ["Policy: renovate", marker]
+        else:
+            lines += plan[:1] + [f"Task: {t}" for t in task[:1]] + [marker]
+        title = f"{task[0]}: revert #{self.number}" if task and not renovate else f"Revert #{self.number}"
         return gh_post(f"repos/{self.repo}/pulls", {"title": title, "head": branch, "base": default,
                                                     "body": "\n".join(lines) + "\n", "draft": False})
 

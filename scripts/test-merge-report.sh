@@ -13,6 +13,7 @@ if [ "$1" = api ]; then
   jq -nc --rawfile c "$FAKE/list" '{encoding: "base64", content: ($c | @base64)}'; exit 0
 fi
 f="$FAKE/prs-${repo//\//_}"
+case " $* " in *" --state open "*) f="$FAKE/open-${repo//\//_}" ;; esac
 [ -f "$f" ] || { echo "[]"; exit 0; }
 [ "$(cat "$f")" = FAIL ] && { echo "boom" >&2; exit 1; }
 cat "$f"
@@ -35,6 +36,9 @@ expect() { # expect <name> <pattern> <count> <file>
   local n; n=$(grep -cE "$2" "$4" 2>/dev/null); n=${n:-0}
   if [ "$n" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1: $n of '$2', wanted $3"; cat "$4" 2>/dev/null; failed=1; fi
 }
+# open <n> <headsha> <reviewer> <commit of the review> <body>: an open Renovate PR with one review
+open_pr() { jq -nc --arg n "$1" --arg h "$2" --arg u "$3" --arg c "$4" --arg b "$5" \
+  '{number: ($n|tonumber), headRefOid: $h, reviews: [{author: {login: $u}, commit: {oid: $c}, body: $b, state: "COMMENTED"}]}'; }
 run() { bash "$here/merge-report" "$@" >"$FAKE/out" 2>"$FAKE/err"; echo $? >"$FAKE/rc"; }
 
 # The window of 2026-12-27 in Warsaw (UTC+1) runs from 2026-12-26T19:00Z to 2026-12-27T19:00Z.
@@ -138,4 +142,45 @@ timeout 5 bash "$here/merge-report" --date >/dev/null 2>&1; rc=$?
 if [ "$rc" = 2 ]; then echo "PASS a missing --date value: exit 2 at once"; else echo "FAIL a missing --date value: exit $rc"; failed=1; fi
 run --date nonsense
 expect "a bad date: exit 2" "^2$" 1 "$FAKE/rc"
+
+# Renovate (T03): `renovate: merge` puts a repository in the list even with mode off; its merges are listed with the others.
+reset
+printf '%s\n' 'merging: on' 'repositories:' '  o/a:' '    mode: off' '    renovate: merge' '  o/b:' '    mode: off' '    renovate: report' \
+  '  o/c:' '    mode: off' '    renovate: off' >"$FAKE/list"
+echo "[$(pr 1 'Update dep' 2026-12-27T10:00:00Z agent-rosie)]" >"$FAKE/prs-o_a"
+echo "[$(pr 2 'in report, nobody merges' 2026-12-27T10:00:00Z agent-rosie)]" >"$FAKE/prs-o_b"
+echo "[$(pr 3 'off' 2026-12-27T10:00:00Z agent-rosie)]" >"$FAKE/prs-o_c"
+run --date 2026-12-27
+expect "Renovate merge day: the merge is listed" "o/a#1 Update dep" 1 "$FAKE/pushes"
+expect "Renovate merge day: a repository in renovate report has no merges read" "^gh pr list --repo o/b .*--state merged" 0 "$FAKE/gh-calls"
+expect "Renovate merge day: renovate off is not read" "o/c" 0 "$FAKE/gh-calls"
+expect "Renovate merge day: no left-to-owner line without such PRs" "left to the owner" 0 "$FAKE/pushes"
+
+# A merge day with PRs left to the owner: the merges, then one line with the count and the search link.
+echo "[$(open_pr 5 h5 rudi-the-brain h5 'Left to the owner: major update'), $(open_pr 6 h6 rudi-the-brain h6 'Approved'),
+  $(open_pr 7 h7 rudi-the-brain old 'Left to the owner: stale head'), $(open_pr 8 h8 someone h8 'Left to the owner: not rudi'),
+  $(open_pr 9 h9 rudi-the-brain h9 'Would approve')]" >"$FAKE/open-o_a"; rm -f "$FAKE/pushes"
+echo "[$(open_pr 4 h4 rudi-the-brain h4 'Left to the owner: denylisted')]" >"$FAKE/open-o_b"
+run --date 2026-12-27
+expect "left to the owner with merges: the merge list stays" "^ntfy Agents merged 1 PR" 1 "$FAKE/pushes"
+expect "left to the owner: one line" "^Renovate PRs left to the owner: 2 " 1 "$FAKE/pushes"
+expect "left to the owner: counts only rudi's review of the head" "^Renovate PRs left to the owner: 2 \(" 1 "$FAKE/pushes"
+expect "left to the owner: a link to the search of each repository" "o/a https://github.com/o/a/pulls\?q=is%3Apr\+is%3Aopen\+author%3Aapp%2Fbendo-bot\+reviewed-by%3Arudi-the-brain, o/b https://github.com/o/b/pulls" 1 "$FAKE/pushes"
+expect "left to the owner: a single line in the summary" "^Renovate PRs left" 1 "$FAKE/out"
+
+# A day with PRs left to the owner and no merge: that line alone, no merge list.
+reset
+printf '%s\n' 'repositories:' '  o/a:' '    mode: off' '    renovate: report' >"$FAKE/list"
+echo "[$(open_pr 5 h5 rudi-the-brain h5 'Left to the owner: major update')]" >"$FAKE/open-o_a"
+run --date 2026-12-27
+expect "left to the owner, no merge: one push" "^ntfy Renovate PRs left to the owner: 1 \(up to 2026-12-27 20:00\)" 1 "$FAKE/pushes"
+expect "left to the owner, no merge: one line in the body" "^Renovate PRs left to the owner: 1 \(o/a https://github.com/o/a/pulls" 1 "$FAKE/pushes"
+expect "left to the owner, no merge: no merge list" "Agents merged|^o/a#" 0 "$FAKE/pushes"
+expect "left to the owner, no merge: exit 0" "^0$" 1 "$FAKE/rc"
+echo "[]" >"$FAKE/open-o_a"; rm -f "$FAKE/pushes"
+run --date 2026-12-27
+expect "nothing merged, nothing left: no push" "." 0 "$FAKE/pushes"
+echo FAIL >"$FAKE/open-o_a"
+run --date 2026-12-27
+expect "the open PRs cannot be read: exit 1" "^1$" 1 "$FAKE/rc"
 exit "$failed"

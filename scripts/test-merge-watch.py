@@ -466,6 +466,47 @@ class MergeWatchTest(unittest.TestCase):
         self.assertIn("Resume", pr["body"])
         self.assertEqual(self.w.pushes[0][:1], ("mmalyska/app#7 broke, reverting",))
 
+    def renovate_pr(self):
+        self.w.prs[7].update(user={"login": "bendo-bot[bot]"}, title="Update dependency foo to v1.2.3",
+                             body="Bumps foo.\n\nPlan: someone/else:docs/plans/x/plan.md\nTask: T09\n")
+
+    def test_recovery_pr_of_a_renovate_merge(self):
+        self.renovate_pr()
+        self.break_it()
+        self.w.approve_at = 3
+        self.assertEqual(self.go()["verdict"], "reverted")
+        _, pr = self.w.posted[0]
+        self.assertEqual(pr["title"], "Revert #7")
+        body = pr["body"].splitlines()
+        self.assertEqual(body[-2:], ["Policy: renovate", "Revert-of: mmalyska/app#7"])
+        self.assertEqual(sum(l.startswith("Policy:") for l in body), 1)
+        self.assertFalse([l for l in body if l.startswith(("Plan:", "Task:"))], "no plan and no task: the policy takes their place")
+        self.assertIn("Renovate merges in this repository are paused until the owner writes `Resume` on this pull request", pr["body"])
+        self.assertNotIn("The plan is paused", pr["body"])
+        self.assertFalse(pr["draft"])
+        self.assertIn("Renovate merges in this repository are paused", self.w.pushes[-1][1])
+
+    def test_recovery_pr_of_a_plan_merge_still_names_the_plan(self):
+        self.break_it()
+        self.w.approve_at = 3
+        self.go()
+        body = self.w.posted[0][1]["body"]
+        self.assertIn("The plan is paused until the owner writes `Resume`", body)
+        self.assertNotIn("Policy:", body)
+        self.assertNotIn("Renovate", self.w.pushes[-1][1])
+
+    def test_existing_recovery_pr_of_a_renovate_merge_is_reused(self):
+        self.renovate_pr()
+        self.break_it()
+        self.w.prs[8] = {"number": 8, "title": "Revert #7", "body": "x\nPolicy: renovate\nRevert-of: mmalyska/app#7\n",
+                         "merged_at": None, "merge_commit_sha": None, "base": {"ref": "main"}, "state": "open",
+                         "user": {"login": "agent-rosie"}, "html_url": "https://github.com/mmalyska/app/pull/8"}
+        self.w.files[8] = self.w.files[7]
+        self.w.approve_at = 1
+        self.assertEqual(self.go()["verdict"], "reverted")
+        self.assertEqual((self.w.reverts, [p for p, _ in self.w.posted]), ([], []))
+        self.assertIn("Renovate merges in this repository are paused", self.w.pushes[-1][1])
+
     def test_recovery_merges_and_is_healthy(self):
         self.break_it()
         self.w.approve_at = 4
