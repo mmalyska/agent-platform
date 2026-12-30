@@ -368,6 +368,66 @@ class GateTest(Fakes):
         self.runs = []
         self.assert_no("CI", "Lint: missing")
 
+    # The wait for a plan's PR (the owner's decision of 2026-12-30): only checks that have not ended or not reported yet.
+    def plan_wait(self, text, wait=True):
+        result = self.assert_no("CI", text)
+        self.assertEqual((result["kind"], result["wait"]), ("plan", wait), result)
+        return result
+
+    def test_plan_pr_waits_for_running_checks(self):
+        for change, text in ((lambda: self.runs.append(check("Test", None, "in_progress")), "Test: still running"),
+                             (lambda: self.runs.append(check("Test", None, "queued")), "Test: still running"),
+                             (lambda: self.statuses.append({"context": "deploy", "state": "pending"}), "deploy: pending")):
+            with self.subTest(text):
+                self.setUp()
+                change()
+                self.plan_wait(text)
+
+    def test_plan_pr_waits_for_a_required_check_not_reported(self):
+        """#79: rudi ran 7 seconds after the push, before GitHub created the runs."""
+        self.runs = []
+        self.plan_wait("Lint: missing")
+        self.setUp()
+        self.runs = [check("Other", None, "queued")]
+        self.plan_wait("Lint: missing")
+
+    def test_plan_pr_wait_is_printed(self):
+        self.runs = []
+        out = io.StringIO()
+        with mock.patch.object(gate, "gh", self.gh), mock.patch.object(sys, "argv", ["merge-gate", "mmalyska/app", "7"]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(gate.main(), 1)
+        lines = out.getvalue().splitlines()
+        self.assertTrue(lines[0].startswith("merge-gate: may-not-approve (mmalyska/app#7, commit abc1234, mode approve"), lines)
+        self.assertTrue(lines[-1].startswith("- wait "), lines)
+
+    def test_plan_pr_failed_check_is_no_wait(self):
+        self.runs.append(check("Test", "failure"))
+        self.plan_wait("Test: failure", wait=False)
+        self.setUp()
+        self.runs += [check("Test", "failure"), check("Slow", None, "in_progress")]
+        self.plan_wait("Test: failure", wait=False)
+        self.setUp()
+        self.statuses = [{"context": "deploy", "state": "error"}]
+        self.runs.append(check("Slow", None, "in_progress"))
+        self.plan_wait("Slow: still running", wait=False)
+
+    def test_plan_pr_running_and_another_failure_is_no_wait(self):
+        for change, failing in ((lambda: self.pr.update(draft=True), ["pull request", "CI"]),
+                                (lambda: setattr(self, "changed", [{"filename": "lib/x.py"}]), ["scope", "CI"]),
+                                (lambda: setattr(self, "commits", [commit(verified=False)]), ["commits", "CI"]),
+                                (lambda: setattr(self, "rules", [{"type": "deletion"}]), ["CI", "ruleset"])):
+            with self.subTest(failing):
+                self.setUp()
+                self.runs.append(check("Test", None, "in_progress"))
+                change()
+                result = self.run_gate()
+                self.assertEqual([c["check"] for c in result["checks"] if not c["ok"]], failing, result)
+                self.assertFalse(result["wait"], result)
+
+    def test_plan_pr_that_passes_has_no_wait(self):
+        self.assertFalse(self.assert_yes()["wait"])
+
     def test_repeated_check_counts_once(self):
         self.runs = [check(conclusion="success", started="2026-01-01T00:02:00Z", number=2), check(conclusion="failure", number=1)]
         self.assert_yes()
@@ -651,15 +711,15 @@ class RenovateGateTest(Fakes):
         self.pr["mergeable"] = False
         self.wait("GitHub reports a conflict", wait=False)
 
-    def test_plan_pr_never_waits(self):
-        """The plan path is as before: no wait, no line."""
+    def test_plan_pr_waits_on_the_renovate_list_too(self):
+        """A plan's PR in a repository with renovate on: the same wait as a Renovate PR (the owner's decision of 2026-12-30)."""
         self.files[LIST_KEY] = RLIST.replace("mode: off", "mode: approve")
         self.pr.update({"user": {"login": "agent-rosie"}, "body": "Plan: mmalyska/agent-platform:docs/plans/p/plan.md\nTask: T03\n"})
         self.changed = [{"filename": "src/a.py"}]
         self.commits = [commit()]
         self.runs.append(check("Test", None, "in_progress"))
         result = self.assert_no("CI", "Test: still running")
-        self.assertEqual((result["kind"], result["wait"]), ("plan", False))
+        self.assertEqual((result["kind"], result["wait"]), ("plan", True))
 
     # G5
     def test_no_ruleset(self):
