@@ -3,7 +3,7 @@
 The plan is in [plan.md](plan.md). Status values: planned, in_progress, review, blocked, complete. T tasks are the agent's, H tasks the owner's.
 The state lives on the branch `docs/merge-policy-state`.
 
-- [ ] T01 The Renovate policy and the `renovate` key
+- [x] T01 The Renovate policy and the `renovate` key
 - [ ] T02 `merge-gate` and `merge-pr` for Renovate PRs
 - [ ] T03 `merge-watch` and `merge-report` for Renovate PRs
 - [ ] T04 `renovate-merge` and `review-watch`
@@ -41,7 +41,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T01 — The Renovate policy and the `renovate` key
 
-- Status: review (2026-12-30): stage 5 started by the owner's word ("start executing T08", after #77 merged); PR #78 opened 10:46 UTC (the policy with the denylist as a YAML block with match patterns, the `renovate` key, five repositories added with `mode: off`). Review 1 (10:47): denylist patterns broader than Hermes' list (`postgres`, `workspace`), the running-check exception in the recovery rule; fixed in 96c237e (patterns only for whole names, CNPG's images, home-ops' workspace groups); review 2 (10:52): approved. `merge-pr` refused on the owner's paths and `hold_paths` (`agent-rules/`): the owner merges #78. Grade: strong. Dependencies: none.
+- Status: complete (2026-12-30): PR #78 (`agent-rules/renovate-policy.md`, the `renovate` key, five repositories with `mode: off`), two reviews (review 1: denylist patterns broader than Hermes' list, the running-check exception; fixed in 96c237e), `merge-pr` refused on the owner's paths, merged by the owner 10:57 UTC (3d4fc26). Grade: strong. Dependencies: none.
 - Files: agent-platform `agent-rules/renovate-policy.md` (new), `agent-rules/repositories.yaml` (the key `renovate: off|report|merge`, all
   `off`; the repositories of D10 that are not in the list yet, with `mode: off`), `agent-rules/README.md`.
 - Change: the policy as in plan.md, "rudi reviews by the policy": the substance of home-ops `.agents/policy/hermes-merge-policy.md` on
@@ -56,7 +56,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T02 — `merge-gate` and `merge-pr` for Renovate PRs
 
-- Status: planned. Grade: strong. Dependencies: T01.
+- Status: in_progress (2026-12-30): a strong sub-agent started, in parallel with T03; T02 merges first. Grade: strong. Dependencies: T01.
 - Files: agent-platform `scripts/merge-gate`, `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`,
   `scripts/test-merge-pr.py`.
 - Change: the gate's Renovate path (plan.md, "rudi reviews by the policy"): for a PR by `bendo-bot[bot]` the repository's `renovate`
@@ -75,7 +75,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T03 — `merge-watch` and `merge-report` for Renovate PRs
 
-- Status: planned. Grade: standard. Dependencies: T01.
+- Status: in_progress (2026-12-30): a standard sub-agent started, in parallel with T02; merges after T02. Grade: standard. Dependencies: T01.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report`,
   `scripts/merge-report.md`, `scripts/test-merge-report.sh`.
 - Change: the recovery PR of a Renovate merge carries `Policy: renovate` in place of `Plan:` and `Task:` (plan.md, "The watch and the
