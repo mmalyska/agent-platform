@@ -7,7 +7,7 @@ as `/opt/agent-rules/`, owned by root, so no agent can change them. They change 
 |---|---|
 | [orchestrator.md](orchestrator.md) | The chat that carries out a plan, as `agent-rosie`, and merges in mode `merge` |
 | [sub-agent.md](sub-agent.md) | One task of the plan, as `agent-rosie` |
-| [reviewer.md](reviewer.md) | The review of a pull request, as `rudi-the-brain` |
+| [reviewer.md](reviewer.md) | The review of a pull request, as `rudi-the-brain`: a plan's, the owner's, and a Renovate PR or its recovery PR under the Renovate policy |
 | [models.md](models.md) | Grades and models |
 | [cluster.md](cluster.md) | What a pod with read access to the cluster can use, and its limits |
 | [repositories.yaml](repositories.yaml) | Which repositories rudi reviews, whether it approves or only comments, and where the orchestrator merges (mode `merge`, while `merging: on`); for Renovate PRs, the key `renovate: off\|report\|merge`. Read from the default branch, not from the image |
@@ -20,7 +20,11 @@ repository; an open issue `STOP: agent merges` by `agent-rosie` or `mmalyska` do
 
 **Renovate PRs** (merge policy, stage 5) come under [renovate-policy.md](renovate-policy.md) in place of a plan. Each repository's
 `renovate` key in repositories.yaml, apart from `mode`, says whether rudi reviews them (`report`, `merge`) and whether they are merged
-(`merge`, while `merging: on`); `off`, or no line, means neither.
+(`merge`, while `merging: on`); `off`, or no line, means neither. The Hub trigger `review-renovate` starts rudi on each Renovate PR,
+and [review-watch](../scripts/review-watch.md) starts a review that is missing once the PR's checks have ended. rudi approves or leaves
+the PR to the owner with a `COMMENT`, never with `REQUEST_CHANGES` or a label (reviewer.md, "Renovate PRs"), and
+[renovate-merge](../scripts/renovate-merge.md) in rosie's pod merges what rudi approved, one PR at a time per repository. The recovery
+PR of a Renovate merge carries `Policy: renovate`, not a plan, and has its own rule in reviewer.md.
 
 A repository adds only what is its own in its `AGENTS.md`: its checks, where its plans and their state live, and its owner's
 paths. Where the two disagree, the stricter rule wins.

@@ -271,6 +271,23 @@ class MergePrTest(Fakes):
         self.runs[0]["conclusion"] = "failure"
         self.assert_refused("gate", "CI: Lint: failure")
 
+    def test_wait_is_a_refusal(self):
+        """The gate's `wait` for a plan's PR (the owner's decision of 2026-12-30) is a no for merge-pr, like any other."""
+        for change, text in ((lambda: self.runs[0].update(status="in_progress", conclusion=None), "CI: Lint: still running"),
+                             (lambda: setattr(self, "runs", []), "CI: Lint: missing")):
+            with self.subTest(text):
+                self.setUp()
+                change()
+                seen = []
+                real = mp.merge_gate
+
+                def gate_seen(repo, number):
+                    seen.append(real(repo, number))
+                    return seen[-1]
+                with mock.patch.object(mp, "merge_gate", gate_seen):
+                    self.assert_refused("gate", text)
+                self.assertEqual([(g["kind"], g["wait"]) for g in seen], [("plan", True)])
+
     def test_new_commit_meanwhile(self):
         real = self.gh
         asked = []

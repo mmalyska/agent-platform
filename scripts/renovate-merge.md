@@ -30,7 +30,8 @@ from the default branch of agent-platform, through [merge-gate](merge-gate.md), 
 4. Nothing merges while `merging: off`, or outside **06:00 to 22:00 Europe/Warsaw** (D9; 22:00 itself is outside). The clock is read
    again before each `merge-pr` attempt, in every repository, and once more right before `merge-pr` starts (after the attempt was
    written), so a cycle that started at 21:59 starts nothing at or after 22:00; and `merge-pr` may run only until 22:00 (its timeout is
-   the time left). A watch goes on after 22:00.
+   the time left, in whole seconds, rounded down). With less than a second left, `merge-pr` is not started, since a timeout of one second
+   would run past 22:00. A watch goes on after 22:00.
 5. Only repositories with **`renovate: merge`** are looked at, read at every cycle: a repository set to `report` or `off` gets no merge
    from the next cycle on. Of those, one whose last merge is still being watched, whose last attempt has no known outcome, or that
    is held, is skipped.
