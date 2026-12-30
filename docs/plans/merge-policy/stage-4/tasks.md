@@ -13,7 +13,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T09 Fixes from stage 4's reviews and tests
 - [x] T10 The orchestrator's rules from stage 4
 - [x] T11 Image with T09 and T10
-- [ ] H02 Switch agent-platform to merge
+- [x] H02 Switch agent-platform to merge
 - [ ] H03 Switch containers to merge
 - [ ] H04 Switch home-ops to merge
 - [ ] T07 30 days, and the spec's success criteria
@@ -158,7 +158,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H02 — Switch agent-platform to merge
 
-- Status: review (2026-12-30): PR #76 opened by the agent; one review, would approve (07:45), CI green: would merge #76. Owner: **owner**. Dependencies: T06, T11.
+- Status: complete (2026-12-30): PR #76 (`merging: on`; agent-platform in `mode: merge` with `hold_paths: ["scripts/merge-*", "agent-rules/**"]`), one review, would approve, merged by the owner 07:47 UTC (4f841ea). Agent merges are on in agent-platform and the scratch repository. Owner: **owner**. Dependencies: T06, T11.
 - Change: in `agent-rules/repositories.yaml`, `merging: on`, and for agent-platform `mode: merge` with
   `hold_paths: ["scripts/merge-*", "agent-rules/**"]` (the owner's decision, 2026-12-29): no agent merges a change to its own merge
   tools or rules. `.github/CODEOWNERS` already makes `scripts/` and `agent-rules/` the owner's paths; the line is a second fence that

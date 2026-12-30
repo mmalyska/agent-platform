@@ -12,15 +12,18 @@
 # merge_paths: if set, merge-pr merges only a PR whose every changed file matches one of them; the owner merges the rest
 # hold_paths:  merge-pr never merges a PR that changes a file matching one of them; the owner does
 #              (`*` stays inside one folder, `**` crosses folders, as in a plan's scope)
-merging: off
+merging: on
 repositories:
   mmalyska/agent-platform-scratch:
     mode: merge
     # The test entry of the merge policy's test M7 (stage 4, T06).
     hold_paths: ["hold/**"]
   mmalyska/agent-platform:
-    mode: report
+    mode: merge
     checks: ["Typecheck and test (platform-resume)", "Scripts"]
+    # No agent merges a change to its own merge tools or rules (the owner's decision, 2026-12-29, stage 4 H02).
+    # CODEOWNERS makes both the owner's paths already; this holds if that changes.
+    hold_paths: ["scripts/merge-*", "agent-rules/**"]
   mmalyska/containers:
     mode: report
   mmalyska/home-ops:
