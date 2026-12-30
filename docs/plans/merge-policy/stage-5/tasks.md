@@ -136,7 +136,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T07 — Tests in the scratch repository
 
-- Status: in_progress (2026-12-30): a strong sub-agent started. Grade: strong. Dependencies: H01.
+- Status: in_progress (2026-12-30): a strong sub-agent prepared the order (phase 1: N1, N2+N10, N5, N3, N4, N6, N12; overnight N9, N13; phase 2 N8; phase 3 N7; phase 4 N7b) and the PRs (scratch S1 to S3, agent-platform P1 to P3), nothing opened. N11 seen at 14:40 and 14:45 UTC: review-watch started three of the six open Renovate PRs per round, to the old `review-missing` in Hub. Waiting for the owner: the triggers in Hub, the scope of S1, and how to run N8 and N13. Grade: strong. Dependencies: H01.
 - Files: agent-platform-scratch (the pinned files, planted workflows of N7), agent-platform `agent-rules/repositories.yaml` (the scratch
   repository's `renovate` line and, for N7 and N7b, its plan `mode`: PRs on the owner's path), this file.
 - Change: the owner saves `review-renovate` in Hub **with a `repo` filter for the scratch repository only**, so that Hermes' repositories
