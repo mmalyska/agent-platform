@@ -3,7 +3,8 @@
 [merge-report](merge-report) sends one push a day with what agents merged. It uses no model. Stage 4 of the merge policy,
 decision D6 ([plan](../docs/plans/merge-policy/stage-4/plan.md)). The agent image installs it as `/usr/local/bin/merge-report`.
 
-**The repositories** are those in mode `merge` in `agent-rules/repositories.yaml` on the default branch of
+**The repositories** are those in mode `merge` or with `renovate: merge` (a Renovate merge is an agent merge like any other and is
+listed with the others) in `agent-rules/repositories.yaml` on the default branch of
 `mmalyska/agent-platform`, read at every run (like `merge-gate`). The script knows no repository by name: a repository switched
 to `merge` is in the next report, with no other change. The switch `merging:` is not read; the report tells what was merged.
 
@@ -18,8 +19,19 @@ requests that an agent merged (`mergedBy` is in `MERGE_REPORT_BOTS`, default `ag
 - **A window with merges** sends one ntfy push: the title is `Agents merged <n> PR(s) up to <date> 20:00`, the body one line per
   pull request, `<owner/repo>#<n> <title> <url>`, in the order of the merge across all repositories. The same text goes to
   standard output.
-- **A window without merges** sends nothing and prints nothing.
-- **No repository in mode `merge`** (the list as it is until the first one is switched) is a valid list: the run makes no PR
+- **Renovate PRs left to the owner** (stage 5, T03, D5): in the repositories with `renovate` `report` or `merge` the report counts
+  the open PRs of `MERGE_REPORT_RENOVATE_AUTHOR` (default `app/bendo-bot`) whose head commit has a review by `MERGE_REPORT_REVIEWER`
+  (default `rudi-the-brain`) that starts with `Left to the owner` (the latest review of the head decides). One last line of the push,
+  `Renovate PRs left to the owner: <n> (<repo> #<a> #<b>, search of its open Renovate PRs reviewed by <reviewer>, which may show
+  more: <link>; <next repository> ...)`, gives the exact count, the numbers, and one search link per repository. **The link is not exact:**
+  no GitHub search returns exactly a set of PRs (a number in the query also matches PRs that mention it, tried on the API and on
+  github.com: `40001` returns #40001 and #40099), so the link shows the repository's open Renovate PRs that rudi reviewed, which
+  hold the counted ones and may hold more. The numbers and the count are the exact answer. Without such
+  PRs there is no line.
+- **A window without merges** sends nothing and prints nothing, unless PRs were left to the owner: then it sends that line alone,
+  titled `Renovate PRs left to the owner: <n> (up to <date> 20:00)`, with no merge list.
+- **No repository in mode `merge` and none with `renovate: report` or `merge`** (the list as it is until the first one is
+  switched) is a valid list: the run makes no PR
   queries (it still reads `repositories.yaml`), sends nothing, prints nothing and exits 0. The file works with and without the `merging:` line.
 - Merges by the owner do not count; they are not what the report is for.
 - Without `NTFY_URL` and `NTFY_TOKEN` it only prints. `--dry-run` prints and never sends.
@@ -30,7 +42,7 @@ requests that an agent merged (`mergedBy` is in `MERGE_REPORT_BOTS`, default `ag
 
 `bash scripts/test-merge-report.sh` uses a fake `gh` and `curl` (and the real `yq`): a window with merges (two repositories, the
 owner's merge, the borders of the window), a repository added to the list, two successive scheduled runs with an evening merge
-reported once, a window without merges, a list with no repository in mode `merge` (with and without `merging:`), a list without
+reported once, a window without merges, Renovate merges and PRs left to the owner (with merges, and alone), a list with no repository in mode `merge` (with and without `merging:`), a list without
 `merging:`, a failing repository, an unreadable or unusable list, a full result page, `--dry-run`, a missing
 or bad `--date`.
 
