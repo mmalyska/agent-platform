@@ -75,7 +75,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T03 — `merge-watch` and `merge-report` for Renovate PRs
 
-- Status: review (2026-12-30): PR #79 opened 11:01 UTC, in parallel with T02; merges after T02. Grade: standard. Dependencies: T01.
+- Status: review (2026-12-30): PR #79 opened 11:01 UTC, in parallel with T02; merges after T02. Review 1 (11:02): the report's link must lead only to the PRs left to the owner; fix round started. Grade: standard. Dependencies: T01.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-report`,
   `scripts/merge-report.md`, `scripts/test-merge-report.sh`.
 - Change: the recovery PR of a Renovate merge carries `Policy: renovate` in place of `Plan:` and `Task:` (plan.md, "The watch and the
