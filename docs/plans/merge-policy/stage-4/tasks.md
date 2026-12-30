@@ -158,7 +158,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H02 — Switch agent-platform to merge
 
-- Status: in_progress (2026-12-30): the agent opens the PR. Owner: **owner**. Dependencies: T06, T11.
+- Status: review (2026-12-30): PR #76 opened by the agent. Owner: **owner**. Dependencies: T06, T11.
 - Change: in `agent-rules/repositories.yaml`, `merging: on`, and for agent-platform `mode: merge` with
   `hold_paths: ["scripts/merge-*", "agent-rules/**"]` (the owner's decision, 2026-12-29): no agent merges a change to its own merge
   tools or rules. `.github/CODEOWNERS` already makes `scripts/` and `agent-rules/` the owner's paths; the line is a second fence that
