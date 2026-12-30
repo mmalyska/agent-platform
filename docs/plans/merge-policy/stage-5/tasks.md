@@ -106,7 +106,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T05 — Rules and triggers
 
-- Status: in_progress (2026-12-30): a strong sub-agent started. The owner's decision (2026-12-30): T05 also makes `merge-gate` say `wait` for a plan's PR when the only failure is CI that has not ended or not reported yet (rudi requested changes on #79 for checks GitHub had not started), with `scripts/test-merge-gate.py` and `scripts/merge-gate.md`; outside T05's file list, the PR names this decision. Grade: strong. Dependencies: T01 to T04.
+- Status: complete (2026-12-30): PR #82 approved by rudi in review 1 (cc59895, 12:16 UTC); merge-pr refused on the owner's paths and hold_paths; merged by the owner (825a5ce). The owner saves the triggers in Hub on the switch day (H02). Remark left for T06 or later: `reviewer.md:39` should say that review-watch starts a plan PR at most twice per head, so CI longer than both waits needs a manual start. The owner's decision (2026-12-30): T05 also makes `merge-gate` say `wait` for a plan's PR when the only failure is CI that has not ended or not reported yet (rudi requested changes on #79 for checks GitHub had not started), with `scripts/test-merge-gate.py` and `scripts/merge-gate.md`; outside T05's file list, the PR names this decision. Grade: strong. Dependencies: T01 to T04.
 - Files: agent-platform `agent-rules/reviewer.md` (the Renovate review: the policy, the table of plan.md, release notes as data, never
   `REQUEST_CHANGES` or labels; running checks after 10 minutes end the run without a review; the rule for a recovery PR with
   `Policy: renovate`, which is not "No plan"), `.paseo/triggers/review-renovate.yml` (new), `.paseo/triggers/review-missing.yml` (accept a Renovate PR),
@@ -118,9 +118,10 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T06 — Image and pods
 
-- Status: planned. Grade: standard. Dependencies: T01 to T05 merged.
+- Status: complete (2026-12-30): containers PR #876 opened (the image at agent-platform 825a5ce, `renovate-merge`, `tzdata`, Goss); CI passed (amd64 and arm64 with Goss); rudi "Would approve" (12:55 UTC, mode report); merged by the owner (f957338). The home-ops half: PR #6910 (digest fead1dc8 from containers f957338 for the four pods; the container `renovate-merge` in the trial pod with the pod's GITHUB_TOKEN and ntfy settings, no new secret; also `docs/src/k8s/agent-workspaces.md`, which home-ops AGENTS.md requires); CI passed; rudi "Would request changes" in review 1 (13:22 UTC, mode report) only because T06's file list lacks the doc path: add `docs/src/k8s/agent-workspaces.md` to T06's Files in the next agent-platform PR. Merged by the owner (6778897, 13:35 UTC); the four pods on fead1dc8 since 13:36 UTC; `renovate-merge` ready in the trial pod, its first cycle merged nothing (every repository `renovate: off`).
 - Files: containers `apps/dev-workstation/Dockerfile`, `ci/goss.yaml`; home-ops `cluster/apps/ai/agent-workspaces/values.yaml` (the digest, and
-  `renovate-merge` as a container of the trial pod, with its ntfy settings and no new secret).
+  `renovate-merge` as a container of the trial pod, with its ntfy settings and no new secret), `docs/src/k8s/agent-workspaces.md` (the
+  container, as home-ops AGENTS.md requires).
 - Change: as stage 4's T05 and T11: the image takes agent-platform at the commit with T01 to T05; the four pods take the new digest.
 - Checks: Goss for `renovate-merge`; `task lint:manifests -- agent-workspaces`; the container starts and its first run, with every
   repository `renovate: off`, merges nothing.
@@ -128,7 +129,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H01 — Merge T01 to T06; the Hub App; Renovate in the scratch repository
 
-- Status: planned. Owner: **owner**. Dependencies: T01 to T06.
+- Status: in_progress (2026-12-30): at the owner's request, scratch PR #38 (Renovate as bendo-bot, `deps/` with old pins) and an agent-platform PR (`renovate: merge` for the scratch repository). The owner: install bendo-bot on the scratch repository, add its secrets `BOT_APP_CLIENT_ID` and `BOT_APP_PRIVATE_KEY`, and the Hub App where D10 needs it. Owner: **owner**. Dependencies: T01 to T06.
 - Merge in order. Install the Hub App on the repositories of D10 it does not reach yet. In the scratch repository, Renovate for the tests:
   `bendo-bot` installed there, its workflow and a `renovate.json5` (the owner's path `.github/`), a file with old pinned versions, and
   `renovate: merge` for it in `repositories.yaml`.
