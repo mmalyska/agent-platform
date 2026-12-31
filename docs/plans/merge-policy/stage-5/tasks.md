@@ -146,7 +146,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T12 — Three fixes from T07's findings
 
-- Status: in_progress (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); placed after T07, numbered T12 because `merge-gate` accepts only a task ID of letters and digits that is in tasks.md on main (rudi on #89). PR #89: review 1 (07:58 UTC) asked for a closed-PR lookup that covers 90 days at home-ops' volume, and this ID. Grade: strong. Dependencies: T07.
+- Status: in_progress (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); placed after T07, numbered T12 because `merge-gate` accepts only a task ID of letters and digits that is in tasks.md on main (rudi on #89). PR #89: review 1 (07:58 UTC) asked for a closed-PR lookup that covers 90 days at home-ops' volume, and this ID. The state reached main with state PR #90 (merged by merge-pr at 08:29 UTC, a37f68d), the owner's one-time exception to "the state has no PR of its own" (08:20 UTC); GitHub deleted the state branch with the merge and the orchestrator pushed it back from its worktree. Grade: strong. Dependencies: T07.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-gate`,
   `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`,
   `agent-rules/renovate-policy.md`, `agent-rules/reviewer.md` if its wording
