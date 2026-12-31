@@ -10,7 +10,6 @@ access to Argo CD's Applications, `yq` and `merge-pr`. Takes up to 30 minutes: r
 """
 import argparse
 import base64
-import fnmatch
 import json
 import os
 import pathlib
@@ -178,19 +177,84 @@ def refresh_paths(annotation, source_path):
     return [i[1:] if i.startswith("/") else posixpath.join(source_path or "", i) for i in items]
 
 
+def go_glob(pattern):
+    """Go's filepath.Match pattern as a regular expression, or None if Go calls it malformed (ErrBadPattern, which never
+    matches). `*` and `?` stay within one path segment; `[...]` is a class, `[^...]` its negation (`!` is a plain
+    character, unlike Python's fnmatch); `\\` escapes the next character, also in a class; a class may not start with
+    `-` or `]` unescaped, and not be empty."""
+    out, i, n = [], 0, len(pattern)
+
+    def char(i):
+        if i >= n or pattern[i] in "-]":
+            return None, i
+        if pattern[i] == "\\":
+            i += 1
+            if i >= n:
+                return None, i
+        return pattern[i], i + 1
+
+    while i < n:
+        c = pattern[i]
+        if c == "*":
+            out.append("[^/]*")
+        elif c == "?":
+            out.append("[^/]")
+        elif c == "\\":
+            i += 1
+            if i >= n:
+                return None
+            out.append(re.escape(pattern[i]))
+        elif c == "[":
+            i += 1
+            negate = i < n and pattern[i] == "^"
+            i += negate
+            ranges = []
+            while not (i < n and pattern[i] == "]" and ranges):
+                lo, i = char(i)
+                if lo is None:
+                    return None
+                if i < n and pattern[i] == "-":
+                    hi, i = char(i + 1)
+                    if hi is None:
+                        return None
+                    ranges.append(f"{re.escape(lo)}-{re.escape(hi)}")
+                else:
+                    ranges.append(re.escape(lo))
+            out.append(f"[{'^' if negate else ''}{''.join(ranges)}]")
+        else:
+            out.append(re.escape(c))
+        i += 1
+    try:
+        return re.compile("".join(out) + r"\Z")
+    except re.error:
+        return None
+
+
 def covered(paths, files):
     """Argo CD's AppFilesHaveChanged: a changed file is one of the paths, under one, or matches one as a glob
-    (Go's filepath.Match: `*`, `?` and `[...]` within one path segment)."""
+    (Go's filepath.Match, go_glob)."""
     for item in paths:
         item = posixpath.normpath("/" + item).lstrip("/")
         if under(item, files):
             return True
-        if any(c in item for c in "*?["):
-            pattern = item.replace("[^", "[!").split("/")
-            if any(len(f.split("/")) == len(pattern) and all(fnmatch.fnmatchcase(a, b) for a, b in zip(f.split("/"), pattern))
-                   for f in files):
-                return True
+        if any(c in item for c in "*?[") and (rx := go_glob(item)) and any(rx.match(f) for f in files):
+            return True
     return False
+
+
+def refreshed_sources(repo, sources, annotation, files):
+    """The indices of the sources, as (repoURL, path), that are this repository and that a push of the changed files
+    refreshes. With the manifest-generate-paths annotation, a source counts when a changed file is under one of its refresh
+    paths; without it (None, or empty), when its path holds a changed file. merge-pr picks the apps of its baseline with
+    this as well, so the watch never meets an app without one."""
+    hits = []
+    for i, (url, path) in enumerate(sources):
+        if repo_of_url(url) != repo.lower():
+            continue
+        paths = refresh_paths(annotation, path)
+        if covered(paths, files) if paths is not None else under(path, files):
+            hits.append(i)
+    return hits
 
 
 def matching_apps(repo, files):
@@ -207,9 +271,7 @@ def matching_apps(repo, files):
         annotation = parts[5] if len(parts) == 6 else None
         sources = [(parts[2], parts[3])] if parts[2] else []
         sources += [tuple((s.split(" ", 1) + [""])[:2]) for s in parts[4].split(";") if s.strip()]
-        mine = [p for u, p in sources if repo_of_url(u) == repo.lower()]
-        if any(covered(paths, files) if (paths := refresh_paths(annotation, p)) is not None else under(p, files)
-               for p in mine):
+        if refreshed_sources(repo, sources, annotation, files):
             found.append(f"{parts[0]}/{parts[1]}")
     return sorted(found)
 

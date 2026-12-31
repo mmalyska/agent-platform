@@ -60,7 +60,11 @@ stop, bare or in backticks (`Resume.` then a reason on the next lines is fine, a
 **Affected Applications** are found the way merge-watch finds them: every `applications.argoproj.io` in the cluster with a source
 (`spec.source`, or one of `spec.sources`) whose `repoURL` is this repository on `github.com` (https or ssh, with or without `.git`, host
 and name in any case) and whose `path` holds a changed file. The path is normalized first (`./deploy/web/`, `deploy//web` and
-`deploy/x/../web` are `deploy/web`); an empty path or `.` holds all. A repository nothing deploys from has none and passes.
+`deploy/x/../web` are `deploy/web`); an empty path or `.` holds all. An app with the annotation
+`argocd.argoproj.io/manifest-generate-paths` is affected instead when a changed file is under one of its paths, Argo CD's rule
+for which apps a push refreshes ([merge-watch.md](merge-watch.md)). merge-pr calls merge-watch's own `refreshed_sources`, so the
+baseline holds every app the watch counts, and an app already broken is refused before the merge. A repository nothing deploys
+from has none and passes.
 
 ## The merge and the baseline
 
@@ -91,5 +95,5 @@ the error line says so.
 `merging: off` in repositories.yaml stops every merge at the next run, in every repository. An open stop issue does the same, and is
 the agents' own brake: the switch is on the owner's path.
 
-It needs `gh`, logged in as `agent-rosie`, `yq`, `kubectl` with read access to Argo CD's Applications, and `merge-gate` in its own
-folder. Tests: `python3 scripts/test-merge-pr.py` (GitHub's and Argo CD's answers are faked; merge-gate runs on the same fakes).
+It needs `gh`, logged in as `agent-rosie`, `yq`, `kubectl` with read access to Argo CD's Applications, and `merge-gate` and `merge-watch`
+in its own folder. Tests: `python3 scripts/test-merge-pr.py` (GitHub's and Argo CD's answers are faked; merge-gate runs on the same fakes).

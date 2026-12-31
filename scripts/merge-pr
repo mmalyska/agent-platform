@@ -26,6 +26,11 @@ sys.dont_write_bytecode = True
 _loader = SourceFileLoader("merge_gate", str(pathlib.Path(__file__).resolve().parent / "merge-gate"))
 gate = module_from_spec(spec_from_loader("merge_gate", _loader))
 _loader.exec_module(gate)
+# merge-watch's rule for which Applications a push refreshes (Argo CD's manifest-generate-paths), so the baseline here
+# holds every app the watch counts.
+_loader = SourceFileLoader("merge_watch", str(pathlib.Path(__file__).resolve().parent / "merge-watch"))
+watch = module_from_spec(spec_from_loader("merge_watch", _loader))
+_loader.exec_module(watch)
 
 REVIEWER = "rudi-the-brain"
 STOPPERS = (gate.AUTHOR, gate.OWNER)  # only their stop issues count
@@ -107,20 +112,6 @@ def merge_gate(repo, number):
     return result
 
 
-def repo_of_url(url):
-    """owner/name in lower case of a GitHub URL (https, ssh, scp form; any case; with or without .git), else None."""
-    m = re.search(r"(?:^|[/@])github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/*$", url or "", re.I)
-    return m.group(1).lower() if m else None
-
-
-def under(path, files):
-    """Does the source path hold one of the files? `./deploy/web/`, `deploy//web` and `deploy/x/../web` are `deploy/web`."""
-    path = posixpath.normpath("/" + (path or "")).lstrip("/")
-    if path == "":
-        return bool(files)
-    return any(f == path or f.startswith(path + "/") for f in files)
-
-
 def automated(spec):
     """Argo CD syncs by itself when syncPolicy.automated is set, also as `{}`, unless it says `enabled: false`."""
     auto = (spec.get("syncPolicy") or {}).get("automated")
@@ -128,8 +119,9 @@ def automated(spec):
 
 
 def applications(repo, files):
-    """The Argo CD Applications this merge changes: a source whose repoURL is the repository and whose path holds a changed
-    file. Their state now is the baseline for merge-watch."""
+    """The Argo CD Applications this merge changes, by merge-watch's rule (refreshed_sources): a source whose repoURL is the
+    repository and whose path holds a changed file, or, with the manifest-generate-paths annotation, under whose refresh
+    paths a changed file is. Their state now is the baseline for merge-watch."""
     code, out, err = run(["kubectl", "get", "applications.argoproj.io", "--all-namespaces", "-o", "json"])
     if code != 0:
         raise MergeError(f"kubectl, Argo CD Applications: {err.strip()[:200]}")
@@ -142,7 +134,9 @@ def applications(repo, files):
         spec, status = app.get("spec") or {}, app.get("status") or {}
         multi = bool(spec.get("sources"))
         sources = spec.get("sources") or [spec.get("source") or {}]
-        hits = [i for i, s in enumerate(sources) if repo_of_url(s.get("repoURL")) == repo.lower() and under(s.get("path"), files)]
+        annotation = ((app.get("metadata") or {}).get("annotations") or {}).get(watch.ANNOTATION)
+        hits = watch.refreshed_sources(repo, [(s.get("repoURL"), s.get("path")) for s in sources],
+                                       annotation if isinstance(annotation, str) else None, files)
         if not hits:
             continue
         meta, sync = app.get("metadata") or {}, status.get("sync") or {}

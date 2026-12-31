@@ -455,6 +455,22 @@ class MergeWatchTest(unittest.TestCase):
         self.assertEqual(result["verdict"], "broken")
         self.assertEqual(self.check(result, "app argocd/web")["detail"], "synced; Healthy -> Degraded")
 
+    def test_annotation_app_degraded_by_the_first_poll(self):
+        """#94 review 1: source `cluster/a`, annotation `.;/shared`, a change in `shared/config.yaml`. merge-pr recorded it
+        Healthy; synced and Degraded at the first look, it fails instead of taking Degraded as its baseline."""
+        self.w.files[7] = [{"filename": "shared/config.yaml"}]
+        self.w.apps = [app("a", path="cluster/a", paths=".;/shared", health="Degraded")]
+        path_ = self.baseline({"a": "Healthy"})
+        result = self.go("--watch-only", "--baseline", path_)
+        self.assertEqual(result["verdict"], "broken")
+        self.assertEqual(self.check(result, "app argocd/a")["detail"], "synced; Healthy -> Degraded")
+
+    def test_annotation_app_degraded_before_passes_with_a_note(self):
+        self.w.files[7] = [{"filename": "shared/config.yaml"}]
+        self.w.apps = [app("a", path="cluster/a", paths=".;/shared", health="Degraded")]
+        result = self.assert_healthy("--baseline", self.baseline({"a": "Degraded"}))
+        self.assertIn("app argocd/a: was Degraded before the merge", result["notes"])
+
     def test_progressing_is_waited_for(self):
         self.w.apps = lambda m: [app("web", health="Progressing" if m < 6 else "Healthy")]
         path_ = self.baseline({"web": "Healthy"})
@@ -1027,6 +1043,28 @@ class MatchingAppsTest(unittest.TestCase):
         apps = [app("g", repo=self.HOME, path="cluster/apps/x", paths="/shared/*-secret.yaml")]
         self.assertEqual(self.match(apps, ["shared/db-secret.yaml"]), ["argocd/g"])
         self.assertEqual(self.match(apps, ["shared/a/db-secret.yaml", "shared/db.yaml"]), [], "`*` stays within a segment")
+
+    def test_go_character_classes(self):
+        """Go's filepath.Match, not Python's fnmatch: `[^a]` negates, `!` is a plain character, `\\` escapes; a malformed
+        pattern never matches."""
+        def g(pattern, files):
+            return self.match([app("g", repo=self.HOME, path="x", paths=pattern)], files) == ["argocd/g"]
+        self.assertTrue(g("/s/[^a].yaml", ["s/b.yaml"]))
+        self.assertFalse(g("/s/[^a].yaml", ["s/a.yaml"]))
+        self.assertTrue(g("/s/[!a].yaml", ["s/a.yaml"]), "in Go `[!a]` is `!` or `a`")
+        self.assertTrue(g("/s/[!a].yaml", ["s/!.yaml"]))
+        self.assertFalse(g("/s/[!a].yaml", ["s/b.yaml"]))
+        self.assertTrue(g("/s/[a-c]x.yaml", ["s/bx.yaml"]))
+        self.assertFalse(g("/s/[a-c]x.yaml", ["s/dx.yaml"]))
+        self.assertTrue(g("/s/\\*.yaml", ["s/*.yaml"]))
+        self.assertFalse(g("/s/\\*.yaml", ["s/a.yaml"]))
+        self.assertTrue(g("/s/[\\]].yaml", ["s/].yaml"]))
+        self.assertTrue(g("/s/?.yaml", ["s/a.yaml"]))
+        self.assertFalse(g("/s?a.yaml", ["s/a.yaml"]), "`?` does not match `/`")
+        for bad in ("/s/[a.yaml", "/s/[].yaml", "/s/[-a].yaml", "/s/[a-].yaml"):
+            self.assertIsNone(mw.go_glob(bad.lstrip("/")), bad)
+            self.assertFalse(g(bad, ["s/a.yaml", "s/-.yaml"]), bad)
+        self.assertTrue(g("/s/[a.yaml", ["s/[a.yaml"]), "a malformed pattern still covers the same path (equality)")
 
     def test_without_annotation_unchanged(self):
         apps = [app("web", repo=self.HOME, path="cluster/apps/web"), self.root(paths=None)]

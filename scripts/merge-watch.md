@@ -52,7 +52,9 @@ and the webhook's code, `GetSourceRefreshPaths` and `AppFilesHaveChanged` in
 - for a multi-source app, the annotation is the app's, but only the sources of this repository count, each with its own path
   (Argo CD checks each source whose repository matches the push); absolute items are the same for all of them;
 - a changed file counts if it is the item (so an item that names a file covers that file), lies under it, or matches it as a
-  glob (Go's `filepath.Match`: `*`, `?`, `[...]` within one path segment; `[^...]` as `[!...]`);
+  glob with Go's `filepath.Match` semantics, not Python's: `*` and `?` stay within one path segment, `[...]` is a class and
+  `[^...]` its negation (`[!a]` is `!` or `a`), `\` escapes the next character; a malformed pattern (`[a`, `[]`, `[-a]`)
+  matches nothing as a glob;
 - with the annotation, the source path alone no longer counts: an app is watched for a change the annotation covers, also
   outside its source path, and not for one it does not.
 
@@ -60,8 +62,8 @@ and the webhook's code, `GetSourceRefreshPaths` and `AppFilesHaveChanged` in
 cannot be read: a record cut short falls back to the path, toward watching, never toward ignoring. (Argo CD's webhook refreshes
 an app without the annotation for any push to its repository; merge-watch still watches only those whose path holds a change.)
 The branch a source tracks (`targetRevision`) is not compared. The same matching serves the watch of the merge and of its
-recovery PR. merge-pr's record of the health before the merge keeps the path rule: an app more in the record is not watched, and one the
-annotation adds outside its source path has no entry there, so its first look after the merge is its baseline.
+recovery PR. merge-pr picks the apps of its record of the health before the merge with the same function (`refreshed_sources`), so every
+app the watch counts has its baseline there, and one already `Degraded` or `Missing` is refused before the merge.
 
 **Each check is read on its own,** and so is each list GitHub gives for the first one (workflow runs, check suites, check runs,
 statuses). A failure counts at once, even when another check or list could not be read (that line says `unknown`). At the end of
