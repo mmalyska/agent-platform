@@ -12,8 +12,8 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] H01 Merge T01 to T06; the Hub App; Renovate in the scratch repository
 - [x] T07 Tests in the scratch repository
 - [x] T12 Three fixes from T07's findings
-- [ ] T08 The PRs of the switch
-- [ ] H02 The switch
+- [x] T08 The PRs of the switch
+- [x] H02 The switch
 - [ ] T09 A week of Renovate PRs
 - [ ] H03 Say whether the week held
 - [ ] T10 Remove Hermes
@@ -159,7 +159,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T08 — The PRs of the switch
 
-- Status: in_progress (2026-12-31): PRs open and green: home-ops #6914 (`merge_enabled: false`; rudi "Would approve"), home-ops #6915 (`AGENTS.md`, `permissions.md`, new-repository doc; review 1 asked to separate approval from merge in `AGENTS.md`, fixed in 133d9d0, review 2 "Would approve"), agent-platform #88 (`renovate` for D10; approved). The trigger file already has no `repo` filter; the owner saves it in Hub without the scratch filter in H02. Reverting #88 leaves scratch `renovate: merge`; Rollback step 1 sets it off too. The PRs wait for the owner's merges in H02. Grade: standard. Dependencies: T07.
+- Status: complete (2026-12-31): all three merged by the owner in H02: home-ops #6914 (`merge_enabled: false`; rudi "Would approve"), home-ops #6915 (`AGENTS.md`, `permissions.md`, new-repository doc; review 1 asked to separate approval from merge in `AGENTS.md`, fixed in 133d9d0, review 2 "Would approve"), agent-platform #88 (`renovate` for D10; approved). The trigger file already has no `repo` filter; the owner saves it in Hub without the scratch filter in H02. Reverting #88 leaves scratch `renovate: merge`; Rollback step 1 sets it off too. #88 got the state merged in (6f800d0) and was approved again. Grade: standard. Dependencies: T07.
 - Files: home-ops `.agents/policy/hermes-merge-policy.md` (`merge_enabled: false`), `AGENTS.md` (the standing authorization for Hermes
   becomes one for Renovate merges by the platform: rudi approves under `agent-rules/renovate-policy.md`, `renovate-merge` merges with
   `merge-pr`), `.agents/policy/permissions.md` (GITOPS_TRIGGER names the same exception), `docs/src/contributing/new-repository.md`;
@@ -171,14 +171,14 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H02 — The switch
 
-- Status: in_progress (2026-12-31): home-ops #6914 (`merge_enabled: false`) merged by the owner at 09:26:39 UTC (302d20f6); the owner paused `renovate-daily`, `renovate-post` and `renovate-cleanup` and saw no card on the board `renovate` running. home-ops #6915 (`AGENTS.md`, `permissions.md`) merged by the owner at 09:28:45 UTC (67519588). The owner saved `review-renovate` in Hub without filters (reported 09:30 UTC). Next: #88 (its conflict with main in tasks.md resolved by merging this state in). Owner: **owner**. Dependencies: T08; no broken merge or open stop issue from stage 4.
+- Status: complete (2026-12-31), the switch at 09:35:10 UTC: home-ops #6914 (`merge_enabled: false`) merged by the owner at 09:26:39 UTC (302d20f6); the owner paused `renovate-daily`, `renovate-post` and `renovate-cleanup` and saw no card on the board `renovate` running. home-ops #6915 (`AGENTS.md`, `permissions.md`) merged by the owner at 09:28:45 UTC (67519588). The owner saved `review-renovate` in Hub without filters (reported 09:30 UTC). agent-platform #88 (`renovate` for D10) merged by the owner at 09:35:10 UTC (7d08fbd), after rudi's approval of 6f800d0 (the state merged in to resolve a conflict with main in tasks.md). Owner: **owner**. Dependencies: T08; no broken merge or open stop issue from stage 4.
 - On one day, in this order (D8): merge `merge_enabled: false`; `hermes cron pause renovate-daily`, `renovate-post`, `renovate-cleanup`;
   check that no card on the board `renovate` is running; merge home-ops `AGENTS.md` and `permissions.md`; save `review-renovate` in Hub;
   merge `repositories.yaml`. Write the time here.
 
 ## T09 — A week of Renovate PRs
 
-- Status: planned. Grade: standard. Dependencies: H02.
+- Status: in_progress (2026-12-31): from the switch at 09:35 UTC; a line a day, written by the orchestrator's daily heartbeat at 21:30 Europe/Warsaw until 2027-01-06. Grade: standard. Dependencies: H02.
 - Files: this file.
 - Change: each day one line: Renovate PRs opened, reviewed, approved, merged, left to the owner, reverted; the time from the PR to the merge;
   Codex use (the owner's ChatGPT figures); every merge read once more for a wrong verdict; how the backlog of the switch day went down.

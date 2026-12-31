@@ -26,33 +26,33 @@ repositories:
     hold_paths: ["hold/**"]
   mmalyska/agent-platform:
     mode: merge
-    renovate: off
+    renovate: merge
     checks: ["Typecheck and test (platform-resume)", "Scripts"]
     # No agent merges a change to its own merge tools or rules (the owner's decision, 2026-12-29, stage 4 H02).
     # CODEOWNERS makes both the owner's paths already; this holds if that changes.
     hold_paths: ["scripts/merge-*", "agent-rules/**"]
   mmalyska/containers:
     mode: report
-    renovate: off
+    renovate: merge
   mmalyska/home-ops:
     mode: report
-    renovate: off
+    renovate: merge
     checks: ["Lint", "Helm Lint", "No Claude attribution"]
     # Merges that restart a workspace stay with the owner (merge policy, stage 4, D7).
     hold_paths: ["cluster/apps/ai/agent-workspaces/**", "cluster/apps/system/dev-workspace/**"]
   # Repositories only for their Renovate PRs (merge policy, stage 5, D10): no plan work, so mode off.
   mmalyska/argocd-secret-replacer:
     mode: off
-    renovate: off
+    renovate: merge
   mmalyska/dotfiles:
     mode: off
-    renovate: off
+    renovate: merge
   mmalyska/github-workflows:
     mode: off
-    renovate: off
+    renovate: report
   mmalyska/homelab-portal:
     mode: off
-    renovate: off
+    renovate: merge
   mmalyska/renovate-config:
     mode: off
-    renovate: off
+    renovate: report
