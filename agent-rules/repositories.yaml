@@ -34,6 +34,10 @@ repositories:
   mmalyska/containers:
     mode: report
     renovate: merge
+    # The image build on main runs longer than the watch (19 minutes for containers #861) and only rebuilds and publishes what the
+    # PR's own checks built and tested: it does not count (the owner's decision, 2026-12-31, after the wrong revert containers #878).
+    watch:
+      ignore: ["Image: Rebuild"]
   mmalyska/home-ops:
     mode: report
     renovate: merge
