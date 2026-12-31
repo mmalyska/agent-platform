@@ -11,7 +11,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T06 Image and pods
 - [x] H01 Merge T01 to T06; the Hub App; Renovate in the scratch repository
 - [x] T07 Tests in the scratch repository
-- [ ] T07b Two fixes from T07's findings
+- [ ] T07b Three fixes from T07's findings
 - [ ] T08 The PRs of the switch
 - [ ] H02 The switch
 - [ ] T09 A week of Renovate PRs
@@ -144,16 +144,18 @@ The state lives on the branch `docs/merge-policy-state`.
   are not touched; run N1 to N13 and record the results.
 - Done: N1 to N13 have a result; a failure is fixed and tried again.
 
-## T07b — Two fixes from T07's findings
+## T07b — Three fixes from T07's findings
 
 - Status: in_progress (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); a strong sub-agent works on it. Grade: strong. Dependencies: T07.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-gate`,
-  `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `agent-rules/renovate-policy.md`, `agent-rules/reviewer.md` if its wording
+  `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`,
+  `agent-rules/renovate-policy.md`, `agent-rules/reviewer.md` if its wording
   depends on them, this file.
 - Change: (3) a Renovate run on the default branch during a watch no longer counts as a run of the merge commit, so that a failing or
   flaky Renovate run cannot revert a good merge; (5) the gate refuses a Renovate PR whose update a merged recovery PR (`Policy: renovate`,
-  `Revert-of:`) already reverted (same branch and version, or the same head commit): `may-not-approve`, so rudi leaves it to the owner.
-- Done: tests for both, including the cases of N5 and #57; merged before H02.
+  `Revert-of:`) already reverted (same branch and version, or the same head commit): `may-not-approve`, so rudi leaves it to the owner; (6, added by the owner) `merge-pr`'s pause row says what it checked: a plan PR is held only by a
+  plan recovery PR, a Renovate pause holds only Renovate merges (#58's case); the decision is unchanged.
+- Done: tests for all three, including the cases of N5, #57 and #58; merged before H02.
 
 ## T08 — The PRs of the switch
 
