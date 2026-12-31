@@ -10,6 +10,7 @@ access to Argo CD's Applications, `yq` and `merge-pr`. Takes up to 30 minutes: r
 """
 import argparse
 import base64
+import fnmatch
 import json
 import os
 import pathlib
@@ -42,8 +43,12 @@ CAP = 10                 # lines per kind in the short verdict
 # Health, from good to bad. An app fails only when it got worse than its baseline; Progressing and Unknown are waited for.
 RANK = {"Healthy": 0, "Suspended": 0, "Progressing": 1, "Unknown": 1, "": 1, "Degraded": 2, "Missing": 3}
 WAIT_HEALTH = ("Progressing", "Unknown", "")
+# Argo CD refreshes an app on a push only where its manifest-generate-paths annotation (if set) covers a changed file.
+ANNOTATION = "argocd.argoproj.io/manifest-generate-paths"
+END = "\t<end>\n"        # ends a record of PROJECTION, so a newline or tab in the annotation cannot split or shift one
 PROJECTION = ('{range .items[*]}{.metadata.namespace}{"\\t"}{.metadata.name}{"\\t"}{.spec.source.repoURL}{"\\t"}'
-              '{.spec.source.path}{"\\t"}{range .spec.sources[*]}{.repoURL}{" "}{.path}{";"}{end}{"\\n"}{end}')
+              '{.spec.source.path}{"\\t"}{range .spec.sources[*]}{.repoURL}{" "}{.path}{";"}{end}{"\\t"}'
+              '{.metadata.annotations.' + ANNOTATION.replace(".", "\\.") + '}{"\\t<end>\\n"}{end}')
 
 now = time.time
 sleep = time.sleep
@@ -164,18 +169,47 @@ def under(path, files):
     return any(f == path or f.startswith(path + "/") for f in files)
 
 
+def refresh_paths(annotation, source_path):
+    """Argo CD's GetSourceRefreshPaths for one source: the annotation split at `;`, each item trimmed, empty ones
+    dropped; `/x` is from the repository root, anything else relative to the source's path. None without the annotation."""
+    items = [i.strip() for i in (annotation or "").split(";") if i.strip()]
+    if not items:
+        return None
+    return [i[1:] if i.startswith("/") else posixpath.join(source_path or "", i) for i in items]
+
+
+def covered(paths, files):
+    """Argo CD's AppFilesHaveChanged: a changed file is one of the paths, under one, or matches one as a glob
+    (Go's filepath.Match: `*`, `?` and `[...]` within one path segment)."""
+    for item in paths:
+        item = posixpath.normpath("/" + item).lstrip("/")
+        if under(item, files):
+            return True
+        if any(c in item for c in "*?["):
+            pattern = item.replace("[^", "[!").split("/")
+            if any(len(f.split("/")) == len(pattern) and all(fnmatch.fnmatchcase(a, b) for a, b in zip(f.split("/"), pattern))
+                   for f in files):
+                return True
+    return False
+
+
 def matching_apps(repo, files):
-    """Applications, as namespace/name, that deploy from this repository and from a changed path. Reads only namespace,
-    name, repoURL and path of each."""
+    """Applications, as namespace/name, that deploy from this repository and that a push of the changed files refreshes.
+    Reads only namespace, name, repoURL and path of each, and its manifest-generate-paths annotation. Without the
+    annotation (or if it cannot be read) an app counts when one of its source paths holds a changed file; with it, only
+    when a changed file is under one of its paths, for some source of this repository (Argo CD's rule, merge-watch.md)."""
     found = []
     out = kubectl(["get", "applications.argoproj.io", "--all-namespaces", "-o", f"jsonpath={PROJECTION}"])
-    for line in out.splitlines():
-        parts = line.split("\t")
+    for record in out.split(END):
+        parts = record.strip("\n").split("\t", 5)
         if len(parts) < 5 or not parts[1]:
             continue
+        annotation = parts[5] if len(parts) == 6 else None
         sources = [(parts[2], parts[3])] if parts[2] else []
         sources += [tuple((s.split(" ", 1) + [""])[:2]) for s in parts[4].split(";") if s.strip()]
-        if any(repo_of_url(u) == repo.lower() and under(p, files) for u, p in sources):
+        mine = [p for u, p in sources if repo_of_url(u) == repo.lower()]
+        if any(covered(paths, files) if (paths := refresh_paths(annotation, p)) is not None else under(p, files)
+               for p in mine):
             found.append(f"{parts[0]}/{parts[1]}")
     return sorted(found)
 

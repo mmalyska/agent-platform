@@ -32,9 +32,36 @@ For the merge commit of the pull request, for **at most 15 minutes after the mer
 | Check | Passes when |
 |---|---|
 | workflows | Every workflow run on the default branch, every check suite of the default branch and its check runs, and every status of the merge commit ended with success, skipped or neutral. A suite without check runs yet counts as running. Suites and runs of another branch (the same commit pushed elsewhere) do not count. An empty list is an answer only 3 minutes after the merge ("nothing runs on the default branch"); a run that appears later is waited for. **A Renovate run does not count** (below) |
-| app `<namespace>/<name>` | One line per Argo CD Application, in any namespace, whose `spec.source.repoURL` (or one of `spec.sources`) is this repository and whose `path` holds a changed file. Passes when the merge was applied and the app's health is not worse than before |
+| app `<namespace>/<name>` | One line per Argo CD Application, in any namespace, that a push of the changed files refreshes: one of its sources (`spec.source` or `spec.sources`) is this repository, and its `path` holds a changed file, or, if the app has the annotation `argocd.argoproj.io/manifest-generate-paths`, a changed file is under one of the annotation's paths (below). Passes when the merge was applied and the app's health is not worse than before |
 
 **A Renovate run does not count.** A workflow run that calls the owner's reusable Renovate workflow, `mmalyska/github-workflows/.github/workflows/run-renovate.yaml` at any ref, is neither a failure nor waited for, and its check suite and check runs go with it (stage 5, T12; seen in test N5, where the scheduled Renovate workflow started on the merge commit and the watch waited for it). Renovate's workflow runs on a schedule, by hand and on a push to the default branch, so it often starts on the merge commit; it tests nothing of the merge, and a failure of its own (a flake, a token) would revert a good merge. The rule is GitHub's own record: every run lists the reusable workflows it called in `referenced_workflows`, so it needs no extra read, no list per repository, and no name of a workflow file or job, which differ between the owner's repositories (home-ops, containers, the scratch repository). It matches only that one workflow of the owner, by repository and path: a test that calls another reusable workflow, or a `run-renovate.yaml` from elsewhere, still counts. Keep tests out of a workflow that calls it, since the whole run is skipped. **Without the list of runs** a check suite of GitHub Actions cannot be told apart from Renovate's: it stays unknown, neither failed nor waited for, as for an ignored workflow; statuses and suites of other apps still count, and a look with the list judges it.
+
+**Which apps a push refreshes is Argo CD's rule.** An app with `argocd.argoproj.io/manifest-generate-paths` is refreshed by a
+push only if a changed file is under one of its paths; otherwise Argo CD keeps its cached manifests for the new commit and
+reconciles it only with the next hard reconciliation (an hour in home-ops). merge-watch would wait for it and, after 15 minutes,
+count "not observed yet" as a failure: that reverted home-ops #6917 (azerothcore images, stage 5, T09), where `argocd/root-app`
+has the source path `cluster`, which holds every change, and the annotation `/cluster/projects;/cluster/appsets;/cluster/bootstrap-application.yaml`;
+`argocd/wow` (`.`) deployed it. So, as Argo CD does it
+([Manifest Paths Annotation](https://argo-cd.readthedocs.io/en/stable/operator-manual/high_availability/#manifest-paths-annotation),
+and the webhook's code, `GetSourceRefreshPaths` and `AppFilesHaveChanged` in
+[util/app/path/path.go](https://github.com/argoproj/argo-cd/blob/master/util/app/path/path.go), used by `HandleEvent` in
+[util/webhook/webhook.go](https://github.com/argoproj/argo-cd/blob/master/util/webhook/webhook.go)):
+
+- the value is split at `;`, each item trimmed, empty items dropped; an empty value counts as no annotation;
+- an item starting with `/` is from the repository root; any other (`.`, `..`, `../x`, `x`) is relative to the source's path;
+- for a multi-source app, the annotation is the app's, but only the sources of this repository count, each with its own path
+  (Argo CD checks each source whose repository matches the push); absolute items are the same for all of them;
+- a changed file counts if it is the item (so an item that names a file covers that file), lies under it, or matches it as a
+  glob (Go's `filepath.Match`: `*`, `?`, `[...]` within one path segment; `[^...]` as `[!...]`);
+- with the annotation, the source path alone no longer counts: an app is watched for a change the annotation covers, also
+  outside its source path, and not for one it does not.
+
+**Without the annotation the rule stays as before** (a source path that holds a changed file), and so it does when the annotation
+cannot be read: a record cut short falls back to the path, toward watching, never toward ignoring. (Argo CD's webhook refreshes
+an app without the annotation for any push to its repository; merge-watch still watches only those whose path holds a change.)
+The branch a source tracks (`targetRevision`) is not compared. The same matching serves the watch of the merge and of its
+recovery PR. merge-pr's record of the health before the merge keeps the path rule: an app more in the record is not watched, and one the
+annotation adds outside its source path has no entry there, so its first look after the merge is its baseline.
 
 **Each check is read on its own,** and so is each list GitHub gives for the first one (workflow runs, check suites, check runs,
 statuses). A failure counts at once, even when another check or list could not be read (that line says `unknown`). At the end of
@@ -62,8 +89,8 @@ the owner's.
 
 Whatever is still waiting after 15 minutes fails. A repository nothing deploys from passes the second check at once.
 
-**To keep the chat small** merge-watch first reads only the namespace, name, `repoURL` and `path` of every Application (about 6 KB for 79
-apps), matches the changed files itself, and reads the full Application only for those that match, keeping a few fields.
+**To keep the chat small** merge-watch first reads only the namespace, name, `repoURL` and `path` of every Application and its
+`manifest-generate-paths` annotation (about 8 KB for 77 apps), matches the changed files itself, and reads the full Application only for those that match, keeping a few fields.
 
 ## If something fails
 
