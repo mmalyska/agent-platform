@@ -11,7 +11,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T06 Image and pods
 - [x] H01 Merge T01 to T06; the Hub App; Renovate in the scratch repository
 - [x] T07 Tests in the scratch repository
-- [ ] T07b Two fixes from T07's findings
+- [x] T12 Three fixes from T07's findings
 - [ ] T08 The PRs of the switch
 - [ ] H02 The switch
 - [ ] T09 A week of Renovate PRs
@@ -144,20 +144,22 @@ The state lives on the branch `docs/merge-policy-state`.
   are not touched; run N1 to N13 and record the results.
 - Done: N1 to N13 have a result; a failure is fixed and tried again.
 
-## T07b — Two fixes from T07's findings
+## T12 — Three fixes from T07's findings
 
-- Status: in_progress (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); a strong sub-agent works on it. Grade: strong. Dependencies: T07.
+- Status: complete (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); placed after T07, numbered T12 because `merge-gate` accepts only a task ID of letters and digits that is in tasks.md on main (rudi on #89). PR #89: review 1 (07:58 UTC) asked for a closed-PR lookup that covers 90 days at home-ops' volume, and this ID. The state reached main with state PR #90 (merged by merge-pr at 08:29 UTC, a37f68d), the owner's one-time exception to "the state has no PR of its own" (08:20 UTC); GitHub deleted the state branch with the merge and the orchestrator pushed it back from its worktree. Review 2 (08:35 UTC, 841f71b): approved; merge-pr refused on the owner's paths and hold_paths; merged by the owner at 08:40 UTC (19cb531). Image: containers #877 (AGENT_PLATFORM_SHA 19cb531; rudi "Would approve"; merged by the owner 08:53 UTC, e87a41f; digest a0739374, revision label e87a41f); home-ops #6916 (the digest for the four pods): rudi "Would approve" 09:08 UTC; merged by the owner at 09:18 UTC (6b7f8ade). The four pods run digest a0739374 since 09:19 UTC; the installed merge-gate, merge-watch and merge-pr have the fixes. Grade: strong. Dependencies: T07.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-gate`,
-  `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `agent-rules/renovate-policy.md`, `agent-rules/reviewer.md` if its wording
+  `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`,
+  `agent-rules/renovate-policy.md`, `agent-rules/reviewer.md` if its wording
   depends on them, this file.
 - Change: (3) a Renovate run on the default branch during a watch no longer counts as a run of the merge commit, so that a failing or
   flaky Renovate run cannot revert a good merge; (5) the gate refuses a Renovate PR whose update a merged recovery PR (`Policy: renovate`,
-  `Revert-of:`) already reverted (same branch and version, or the same head commit): `may-not-approve`, so rudi leaves it to the owner.
-- Done: tests for both, including the cases of N5 and #57; merged before H02.
+  `Revert-of:`) already reverted (same branch and version, or the same head commit): `may-not-approve`, so rudi leaves it to the owner; (6, added by the owner) `merge-pr`'s pause row says what it checked: a plan PR is held only by a
+  plan recovery PR, a Renovate pause holds only Renovate merges (#58's case); the decision is unchanged.
+- Done: tests for all three, including the cases of N5, #57 and #58; merged before H02.
 
 ## T08 — The PRs of the switch
 
-- Status: in_progress (2026-12-31): a standard sub-agent prepares the three PRs. Grade: standard. Dependencies: T07.
+- Status: in_progress (2026-12-31): PRs open and green: home-ops #6914 (`merge_enabled: false`; rudi "Would approve"), home-ops #6915 (`AGENTS.md`, `permissions.md`, new-repository doc; review 1 asked to separate approval from merge in `AGENTS.md`, fixed in 133d9d0, review 2 "Would approve"), agent-platform #88 (`renovate` for D10; approved). The trigger file already has no `repo` filter; the owner saves it in Hub without the scratch filter in H02. Reverting #88 leaves scratch `renovate: merge`; Rollback step 1 sets it off too. The PRs wait for the owner's merges in H02. Grade: standard. Dependencies: T07.
 - Files: home-ops `.agents/policy/hermes-merge-policy.md` (`merge_enabled: false`), `AGENTS.md` (the standing authorization for Hermes
   becomes one for Renovate merges by the platform: rudi approves under `agent-rules/renovate-policy.md`, `renovate-merge` merges with
   `merge-pr`), `.agents/policy/permissions.md` (GITOPS_TRIGGER names the same exception), `docs/src/contributing/new-repository.md`;
@@ -169,7 +171,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H02 — The switch
 
-- Status: planned. Owner: **owner**. Dependencies: T08; no broken merge or open stop issue from stage 4.
+- Status: in_progress (2026-12-31): home-ops #6914 (`merge_enabled: false`) merged by the owner at 09:26:39 UTC (302d20f6); the owner paused `renovate-daily`, `renovate-post` and `renovate-cleanup` and saw no card on the board `renovate` running. Next: #6915, `review-renovate` in Hub, #88 (its conflict with main in tasks.md resolved by merging this state in). Owner: **owner**. Dependencies: T08; no broken merge or open stop issue from stage 4.
 - On one day, in this order (D8): merge `merge_enabled: false`; `hermes cron pause renovate-daily`, `renovate-post`, `renovate-cleanup`;
   check that no card on the board `renovate` is running; merge home-ops `AGENTS.md` and `permissions.md`; save `review-renovate` in Hub;
   merge `repositories.yaml`. Write the time here.

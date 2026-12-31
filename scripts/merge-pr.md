@@ -34,7 +34,7 @@ It merges only when all of them hold, and names every one that does not.
 | hold_paths | No changed file matches the repository's `hold_paths` (D7) |
 | merge_paths | If the repository has `merge_paths`, every changed file matches one of them (D4) |
 | stop | No open issue in agent-platform (the repository that holds repositories.yaml) whose title starts with `STOP:`, by `agent-rosie` or `mmalyska`. An issue by anyone else does not count. It holds every PR, recovery PRs too |
-| pause | The plan is not paused: no recovery PR of the same plan, open or merged, by `agent-rosie`, without the owner's `Resume` comment on it. A recovery PR itself is not held by its plan's pause. For a Renovate PR, the repository's Renovate pause instead (below) |
+| pause | The plan is not paused: no recovery PR of the same plan, open or merged, by `agent-rosie`, without the owner's `Resume` comment on it. A recovery PR itself is not held by its plan's pause. For a Renovate PR, the repository's Renovate pause instead (below). The row says what it checked: `no plan recovery PR without Resume` for a plan's PR, which also names a Renovate pause in its repository, `(a Renovate pause on <owner/name>#<n> holds only Renovate merges)`, since that does not hold it; `no Renovate recovery PR of <owner/name> without Resume (a plan's pause does not hold it)` for a Renovate PR |
 | Argo CD | No affected Application is `Degraded` or `Missing` ("app already unhealthy: the owner decides") |
 
 **A recovery PR** is one by `agent-rosie` with a line `Revert-of: <owner/repo>#<n>` and the same `Plan:` line as the PR. merge-watch
@@ -51,7 +51,7 @@ while a recovery PR in this repository by `agent-rosie` with `Policy: renovate` 
 merged without the owner's `Resume` on it, no Renovate PR merges there (found the same way as above, in this repository only).
 `Resume` counts only on a merged one (D6); the plan's pause keeps its stage 4 reading. A Renovate recovery PR is not held
 by it (the one exception), and the stop issue holds it like every PR. The Renovate pause does not hold a plan's PR, and a plan's pause
-does not hold a Renovate PR. The window (06:00 to 22:00) and the daily limit are `renovate-merge`'s, not merge-pr's.
+does not hold a Renovate PR. Naming a Renovate pause in a plan PR's row is only words: a read that fails there leaves them out and changes no decision. The window (06:00 to 22:00) and the daily limit are `renovate-merge`'s, not merge-pr's.
 
 **`Resume`** is a comment by `mmalyska` on the recovery PR whose first line is the word `Resume`, in any case, with or without a full
 stop, bare or in backticks (`Resume.` then a reason on the next lines is fine, and so is `` `Resume` ``; `Resume later` and
