@@ -178,7 +178,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T09 — A week of Renovate PRs
 
-- Status: in_progress (2026-12-31): from the switch at 09:35 UTC; a line a day, written by the orchestrator's daily heartbeat at 21:30 Europe/Warsaw until 2027-01-06. Grade: standard. Dependencies: H02.
+- Status: in_progress (2026-12-31): from the switch at 09:35 UTC; a line a day, written by the orchestrator's daily heartbeat at 21:30 Europe/Warsaw until 2027-01-06. Grade: standard. Dependencies: H02. First wrong revert (2026-12-31): renovate-merge merged containers #861 (azerothcore images) at 09:40:32 UTC (cfe216b); merge-watch's 15-minute window ended while `Image: Rebuild` on main still ran (it passed at 09:59:49, 19 minutes), so it counted as failed and recovery PR containers #878 opened at 09:55:35. The owner closed #878 unmerged at 10:02:03; merge-watch ended `stopped` and opened the stop issue agent-platform #91; renovate-merge holds containers until `Resume` on #878. The owner's decision (10:03 UTC): `watch: ignore: ["Image: Rebuild"]` for containers in repositories.yaml (the PR's own checks build and test the image before a merge; the run on main rebuilds and publishes it).
 - Files: this file.
 - Change: each day one line: Renovate PRs opened, reviewed, approved, merged, left to the owner, reverted; the time from the PR to the merge;
   Codex use (the owner's ChatGPT figures); every merge read once more for a wrong verdict; how the backlog of the switch day went down.
