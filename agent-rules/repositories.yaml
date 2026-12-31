@@ -16,13 +16,13 @@
 #           off      no review (also with no line, or the repository not listed)
 #           report   comments only: "Would approve" or "Left to the owner". The owner merges
 #           merge    real approvals of clean PRs. renovate-merge merges them with merge-pr while merging is on
-# Off for the stage 5 test N8 (T07): no agent merges anywhere until the next PR turns it on again.
-merging: off
+merging: on
 repositories:
   mmalyska/agent-platform-scratch:
-    mode: merge
-    # Renovate's tests of stage 5 (T07), test N8: comments only ("Would approve"); renovate-merge merges nothing here.
-    renovate: report
+    # Off for the stage 5 test N7 (T07): a Renovate recovery PR must pass whatever the plan mode is. No plan PR here meanwhile.
+    mode: off
+    # Renovate's tests of stage 5 (T07): renovate-merge merges the Renovate PRs rudi approved here (stage 5 H01).
+    renovate: merge
     # The test entry of the merge policy's test M7 (stage 4, T06).
     hold_paths: ["hold/**"]
   mmalyska/agent-platform:
