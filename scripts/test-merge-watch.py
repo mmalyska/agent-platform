@@ -59,13 +59,17 @@ def renovate_check(conclusion="failure", status="completed", suite=6):
 
 
 def app(name, path="deploy/web", repo=REPO_URL, health="Healthy", sync_rev="m1", op_phase="Succeeded", op_rev="m1",
-        automated=True, resources=(), sources=None):
+        automated=True, resources=(), sources=None, paths=None):
+    """paths: the argocd.argoproj.io/manifest-generate-paths annotation, None for none."""
     spec = {"syncPolicy": {"automated": {"prune": False}} if automated else {}}
     if sources:
         spec["sources"] = sources
     else:
         spec["source"] = {"repoURL": repo, "path": path, "targetRevision": "main"}
-    return {"metadata": {"name": name, "namespace": "argocd"}, "spec": spec,
+    meta = {"name": name, "namespace": "argocd"}
+    if paths is not None:
+        meta["annotations"] = {mw.ANNOTATION: paths}
+    return {"metadata": meta, "spec": spec,
             "status": {"health": {"status": health}, "sync": {"revision": sync_rev, "status": "Synced"},
                        "operationState": {"phase": op_phase, "syncResult": {"revision": op_rev}},
                        "resources": list(resources)}}
@@ -183,8 +187,10 @@ class World:
                 src = a["spec"].get("source") or {}
                 multi = "".join(f"{s.get('repoURL', '')} {s.get('path', '')};" for s in a["spec"].get("sources") or [])
                 meta = a["metadata"]
-                lines.append(f"{meta['namespace']}\t{meta['name']}\t{src.get('repoURL', '')}\t{src.get('path', '')}\t{multi}")
-            return "\n".join(lines) + "\n"
+                paths = (meta.get("annotations") or {}).get(mw.ANNOTATION, "")
+                lines.append(f"{meta['namespace']}\t{meta['name']}\t{src.get('repoURL', '')}\t{src.get('path', '')}\t{multi}"
+                             f"\t{paths}{mw.END}")
+            return "".join(lines)
         if args[0] == "-n" and args[2:4] == ["get", "applications.argoproj.io"] and args[5:] == ["-o", "json"]:
             self.full.append(f"{args[1]}/{args[4]}")
             return json.dumps(next(a for a in self.value(self.apps)
@@ -449,6 +455,22 @@ class MergeWatchTest(unittest.TestCase):
         self.assertEqual(result["verdict"], "broken")
         self.assertEqual(self.check(result, "app argocd/web")["detail"], "synced; Healthy -> Degraded")
 
+    def test_annotation_app_degraded_by_the_first_poll(self):
+        """#94 review 1: source `cluster/a`, annotation `.;/shared`, a change in `shared/config.yaml`. merge-pr recorded it
+        Healthy; synced and Degraded at the first look, it fails instead of taking Degraded as its baseline."""
+        self.w.files[7] = [{"filename": "shared/config.yaml"}]
+        self.w.apps = [app("a", path="cluster/a", paths=".;/shared", health="Degraded")]
+        path_ = self.baseline({"a": "Healthy"})
+        result = self.go("--watch-only", "--baseline", path_)
+        self.assertEqual(result["verdict"], "broken")
+        self.assertEqual(self.check(result, "app argocd/a")["detail"], "synced; Healthy -> Degraded")
+
+    def test_annotation_app_degraded_before_passes_with_a_note(self):
+        self.w.files[7] = [{"filename": "shared/config.yaml"}]
+        self.w.apps = [app("a", path="cluster/a", paths=".;/shared", health="Degraded")]
+        result = self.assert_healthy("--baseline", self.baseline({"a": "Degraded"}))
+        self.assertIn("app argocd/a: was Degraded before the merge", result["notes"])
+
     def test_progressing_is_waited_for(self):
         self.w.apps = lambda m: [app("web", health="Progressing" if m < 6 else "Healthy")]
         path_ = self.baseline({"web": "Healthy"})
@@ -483,6 +505,21 @@ class MergeWatchTest(unittest.TestCase):
         self.w.apps[0]["status"]["operationState"] = {"phase": "Succeeded", "syncResult": {"revisions": ["o1", "m1"]}}
         result = self.assert_healthy()
         self.assertEqual(self.check(result, "app argocd/root")["detail"], "synced; Healthy")
+
+    def test_home_ops_6917_root_app_not_refreshed(self):
+        """home-ops #6917: files under cluster/apps/games/wow/. root-app's source `cluster` holds them, but its annotation
+        does not cover them, so Argo CD never refreshes it for this push: only wow counts."""
+        home = "https://github.com/mmalyska/app"
+        self.w.files[7] = [{"filename": "cluster/apps/games/wow/values.yaml"}]
+        self.w.apps = [app("root-app", sync_rev="old", op_rev="old",
+                           sources=[{"repoURL": home, "path": "cluster/projects"}, {"repoURL": home, "path": "cluster/appsets"},
+                                    {"repoURL": home, "path": "cluster"}],
+                           paths="/cluster/projects;/cluster/appsets;/cluster/bootstrap-application.yaml"),
+                       app("wow", path="cluster/apps/games/wow", paths=".")]
+        self.w.later[("m1", "old")] = "behind"
+        result = self.assert_healthy()
+        self.assertEqual([c["check"] for c in result["checks"]], ["workflows", "app argocd/wow"])
+        self.assertEqual(self.w.full, ["argocd/wow"])
 
     def test_no_application(self):
         result = self.assert_healthy()
@@ -940,6 +977,120 @@ class MergeWatchTest(unittest.TestCase):
         path_ = where or os.path.join(self.state, f"given-{number}.json")
         pathlib.Path(path_).write_text(json.dumps(record, indent=2) + "\n")
         return path_
+
+
+class MatchingAppsTest(unittest.TestCase):
+    """Which apps a push refreshes: Argo CD's manifest-generate-paths rule, else the source path."""
+    HOME = "https://github.com/mmalyska/home-ops"
+    ROOT = "/cluster/projects;/cluster/appsets;/cluster/bootstrap-application.yaml"
+
+    def match(self, apps, files, repo="mmalyska/home-ops"):
+        world = World(self)
+        world.apps = apps
+        with mock.patch.object(mw, "kubectl", world.kubectl):
+            return mw.matching_apps(repo, files)
+
+    def root(self, paths=ROOT):
+        return app("root-app", sources=[{"repoURL": self.HOME, "path": "cluster/projects"},
+                                        {"repoURL": self.HOME, "path": "cluster/appsets"},
+                                        {"repoURL": self.HOME, "path": "cluster"}], paths=paths)
+
+    def test_6917(self):
+        apps = [self.root(), app("wow", repo=self.HOME, path="cluster/apps/games/wow", paths=".")]
+        self.assertEqual(self.match(apps, ["cluster/apps/games/wow/values.yaml", "cluster/apps/games/wow/db.yaml"]),
+                         ["argocd/wow"])
+
+    def test_appsets_change_counts_root_app(self):
+        self.assertEqual(self.match([self.root()], ["cluster/appsets/apps.yaml"]), ["argocd/root-app"])
+        self.assertEqual(self.match([self.root()], ["cluster/projects/default.yaml"]), ["argocd/root-app"])
+
+    def test_file_path_in_annotation(self):
+        """A path naming a file covers that file only (Argo CD compares it for equality)."""
+        self.assertEqual(self.match([self.root()], ["cluster/bootstrap-application.yaml"]), ["argocd/root-app"])
+        self.assertEqual(self.match([self.root()], ["cluster/bootstrap-application.yaml.bak"]), [])
+        self.assertEqual(self.match([self.root()], ["cluster/bootstrap-application.yaml/x"]), ["argocd/root-app"])
+
+    def test_relative_dot(self):
+        apps = [app("wow", repo=self.HOME, path="cluster/apps/games/wow", paths=".")]
+        self.assertEqual(self.match(apps, ["cluster/apps/games/wow/a/b.yaml"]), ["argocd/wow"])
+        self.assertEqual(self.match(apps, ["cluster/apps/games/wowx/b.yaml", "cluster/apps/games/c.yaml"]), [])
+
+    def test_relative_dotdot_and_plain(self):
+        """`..` and a plain relative path resolve against the source path, also outside it."""
+        apps = [app("wow", repo=self.HOME, path="cluster/apps/games/wow", paths=".;../shared;values")]
+        self.assertEqual(self.match(apps, ["cluster/apps/games/shared/cm.yaml"]), ["argocd/wow"])
+        self.assertEqual(self.match(apps, ["cluster/apps/games/wow/values/x.yaml"]), ["argocd/wow"])
+        self.assertEqual(self.match(apps, ["cluster/apps/games/other/cm.yaml"]), [])
+        up = [app("up", repo=self.HOME, path="cluster/apps/games/wow", paths="../../../..")]
+        self.assertEqual(self.match(up, ["README.md"]), ["argocd/up"], "`..` past the root is the root")
+
+    def test_annotation_covers_more_than_the_source_path(self):
+        apps = [app("wow", repo=self.HOME, path="cluster/apps/games/wow", paths="/shared/games")]
+        self.assertEqual(self.match(apps, ["shared/games/x.yaml"]), ["argocd/wow"])
+        self.assertEqual(self.match(apps, ["cluster/apps/games/wow/x.yaml"]), [], "the annotation replaces the source path")
+
+    def test_multi_source_relative_to_each_source_of_this_repository(self):
+        apps = [app("multi", sources=[{"repoURL": "https://github.com/mmalyska/other", "path": "charts/x"},
+                                      {"repoURL": self.HOME, "path": "cluster/a"},
+                                      {"repoURL": self.HOME, "path": "cluster/b"}], paths=".")]
+        self.assertEqual(self.match(apps, ["cluster/a/v.yaml"]), ["argocd/multi"])
+        self.assertEqual(self.match(apps, ["cluster/b/v.yaml"]), ["argocd/multi"])
+        self.assertEqual(self.match(apps, ["charts/x/v.yaml"]), [], "a source of another repository does not count")
+        self.assertEqual(self.match(apps, ["charts/x/v.yaml"], repo="mmalyska/other"), ["argocd/multi"])
+        self.assertEqual(self.match(apps, ["cluster/a/v.yaml"], repo="mmalyska/other"), [])
+
+    def test_glob(self):
+        apps = [app("g", repo=self.HOME, path="cluster/apps/x", paths="/shared/*-secret.yaml")]
+        self.assertEqual(self.match(apps, ["shared/db-secret.yaml"]), ["argocd/g"])
+        self.assertEqual(self.match(apps, ["shared/a/db-secret.yaml", "shared/db.yaml"]), [], "`*` stays within a segment")
+
+    def test_go_character_classes(self):
+        """Go's filepath.Match, not Python's fnmatch: `[^a]` negates, `!` is a plain character, `\\` escapes; a malformed
+        pattern never matches."""
+        def g(pattern, files):
+            return self.match([app("g", repo=self.HOME, path="x", paths=pattern)], files) == ["argocd/g"]
+        self.assertTrue(g("/s/[^a].yaml", ["s/b.yaml"]))
+        self.assertFalse(g("/s/[^a].yaml", ["s/a.yaml"]))
+        self.assertTrue(g("/s/[!a].yaml", ["s/a.yaml"]), "in Go `[!a]` is `!` or `a`")
+        self.assertTrue(g("/s/[!a].yaml", ["s/!.yaml"]))
+        self.assertFalse(g("/s/[!a].yaml", ["s/b.yaml"]))
+        self.assertTrue(g("/s/[a-c]x.yaml", ["s/bx.yaml"]))
+        self.assertFalse(g("/s/[a-c]x.yaml", ["s/dx.yaml"]))
+        self.assertTrue(g("/s/\\*.yaml", ["s/*.yaml"]))
+        self.assertFalse(g("/s/\\*.yaml", ["s/a.yaml"]))
+        self.assertTrue(g("/s/[\\]].yaml", ["s/].yaml"]))
+        self.assertTrue(g("/s/?.yaml", ["s/a.yaml"]))
+        self.assertFalse(g("/s?a.yaml", ["s/a.yaml"]), "`?` does not match `/`")
+        for bad in ("/s/[a.yaml", "/s/[].yaml", "/s/[-a].yaml", "/s/[a-].yaml"):
+            self.assertIsNone(mw.go_glob(bad.lstrip("/")), bad)
+            self.assertFalse(g(bad, ["s/a.yaml", "s/-.yaml"]), bad)
+        self.assertTrue(g("/s/[a.yaml", ["s/[a.yaml"]), "a malformed pattern still covers the same path (equality)")
+
+    def test_without_annotation_unchanged(self):
+        apps = [app("web", repo=self.HOME, path="cluster/apps/web"), self.root(paths=None)]
+        self.assertEqual(self.match(apps, ["cluster/apps/web/values.yaml"]), ["argocd/root-app", "argocd/web"])
+        self.assertEqual(self.match(apps, ["cluster/apps/other/values.yaml"]), ["argocd/root-app"])
+        self.assertEqual(self.match(apps, ["README.md"]), [])
+
+    def test_empty_annotation_is_none(self):
+        """Argo CD treats an empty value (or only `;` and spaces) as no annotation."""
+        apps = [app("web", repo=self.HOME, path="cluster/apps/web", paths=" ; ")]
+        self.assertEqual(self.match(apps, ["cluster/apps/web/values.yaml"]), ["argocd/web"])
+        self.assertEqual(self.match(apps, ["README.md"]), [])
+
+    def test_annotation_with_newlines_and_tabs(self):
+        """A block scalar leaves a newline in the value; records end with END, so it neither splits nor drops one."""
+        apps = [app("wow", repo=self.HOME, path="cluster/apps/games/wow", paths="\n/shared;\t.\n"),
+                app("web", repo=self.HOME, path="cluster/apps/web")]
+        self.assertEqual(self.match(apps, ["shared/x.yaml", "cluster/apps/web/v.yaml"]), ["argocd/web", "argocd/wow"])
+        self.assertEqual(self.match(apps, ["cluster/apps/games/wow/v.yaml"]), ["argocd/wow"])
+
+    def test_unreadable_annotation_keeps_the_path_rule(self):
+        """A record without the annotation column (cut short) falls back to the source path: toward watching."""
+        out = f"argocd\twow\t{self.HOME}\tcluster/apps/games/wow\t{mw.END}argocd\troot-app\t\t\t{self.HOME} cluster;"
+        with mock.patch.object(mw, "kubectl", lambda args: out):
+            self.assertEqual(mw.matching_apps("mmalyska/home-ops", ["cluster/apps/games/wow/v.yaml"]),
+                             ["argocd/root-app", "argocd/wow"])
 
 
 class RevertTest(unittest.TestCase):

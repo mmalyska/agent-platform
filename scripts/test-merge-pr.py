@@ -73,13 +73,17 @@ def comment(body, login="mmalyska"):
 
 
 def app(name="web", path="deploy/web", health="Healthy", sync="Synced", repo="https://github.com/mmalyska/app.git", resources=(),
-        automated=True, sources=None):
+        automated=True, sources=None, paths=None):
+    """paths: the argocd.argoproj.io/manifest-generate-paths annotation, None for none."""
     spec = {"syncPolicy": {"automated": {"prune": False}} if automated else {}}
     if sources:
         spec["sources"] = sources
     else:
         spec["source"] = {"repoURL": repo, "path": path}
-    return {"metadata": {"name": name, "namespace": "argocd"}, "spec": spec,
+    meta = {"name": name, "namespace": "argocd"}
+    if paths is not None:
+        meta["annotations"] = {"argocd.argoproj.io/manifest-generate-paths": paths}
+    return {"metadata": meta, "spec": spec,
             "status": {"health": {"status": health}, "sync": {"status": sync, "revision": "old1234"}, "resources": list(resources)}}
 
 
@@ -460,6 +464,28 @@ class MergePrTest(Fakes):
         for health in ("Degraded", "Missing"):
             self.apps = [app(health=health)]
             self.assert_refused("Argo CD", f"app already unhealthy, the owner decides: argocd/web is {health}")
+
+    def test_annotation_selects_like_merge_watch(self):
+        """#94 review 1: the baseline holds every app merge-watch counts. Source `deploy/a` with the annotation `.;/deploy/shared`
+        and a change in `deploy/shared/config.yaml`: the app is affected, so an already Degraded one is refused."""
+        self.changed = [{"filename": "deploy/shared/config.yaml"}]
+        for health in ("Degraded", "Missing"):
+            with self.subTest(health):
+                self.apps = [app("a", path="deploy/a", health=health, paths=".;/deploy/shared")]
+                self.assert_refused("Argo CD", f"app already unhealthy, the owner decides: argocd/a is {health}")
+
+    def test_annotation_baseline_and_exclusion(self):
+        """A healthy app the annotation covers is in the baseline; one whose path holds the change but whose annotation does
+        not (home-ops #6917's root-app) is not, and its health does not refuse the merge."""
+        self.changed = [{"filename": "deploy/apps/games/wow/values.yaml"}]
+        self.apps = [app("root-app", health="Degraded", sources=[{"repoURL": "https://github.com/mmalyska/app", "path": "deploy"}],
+                         paths="/deploy/projects;/deploy/appsets;/deploy/bootstrap-application.yaml"),
+                     app("wow", path="deploy/apps/games/wow", paths="."),
+                     app("shared", path="deploy/apps/x", paths="/deploy/apps/games/*/values.yaml")]
+        result = self.assert_merged()
+        self.assertEqual([a["name"] for a in result["baseline"]], ["shared", "wow"])
+        saved = json.loads(pathlib.Path(result["baseline_file"]).read_text())["applications"]
+        self.assertEqual([(a["name"], a["health"]) for a in saved], [("shared", "Healthy"), ("wow", "Healthy")])
 
     def test_out_of_sync_only_through_pruning(self):
         self.changed = [{"filename": "deploy/web/values.yaml"}]
