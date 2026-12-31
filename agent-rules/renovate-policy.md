@@ -259,7 +259,7 @@ on the recovery PR whose first line is the word `Resume` ([merge-pr.md](../scrip
 not paused by it.
 
 **A reverted update is not approved again.** Renovate offers the reverted version again, often within minutes, on the same branch with
-the same title and often the same head commit. If a merged recovery PR of the repository (in the last 90 days) reverted a Renovate PR
+the same title and often the same head commit. If a merged recovery PR of the repository, merged in the last 90 days, reverted a Renovate PR
 with the same head commit, or the same branch and title, `merge-gate` says `may-not-approve` with `FAIL reverted before`, naming the
 recovery PR and the reverted PR. rudi leaves it to the owner (`Left to the owner: <reason>`), also after `Resume`; a newer version is
 not held. The owner merges it by hand if the version turns out fine.

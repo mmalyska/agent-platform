@@ -345,7 +345,7 @@ class MergeWatchTest(unittest.TestCase):
         self.assertEqual(self.go("--watch-only", repo="mmalyska/slow")["verdict"], "broken")
         self.assertAlmostEqual(self.w.minutes(), 25, delta=0.1)
 
-    # A Renovate run on the default branch (T07b): neither a failure nor a wait.
+    # A Renovate run on the default branch (T12): neither a failure nor a wait.
     def test_failed_renovate_run_is_no_failure(self):
         """N5: the scheduled Renovate workflow started on the merge commit; its failure must not revert a good merge."""
         self.w.runs["m1"] = [run_("Lint"), renovate_run()]

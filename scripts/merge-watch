@@ -30,7 +30,7 @@ LIST_REPO = "mmalyska/agent-platform"
 LIST_PATH = "agent-rules/repositories.yaml"
 STOP_TITLE = "STOP: agent merges"
 GOOD = ("success", "skipped", "neutral")
-# A run of this reusable workflow is a Renovate run, not a test of the merge: it neither fails nor holds a watch (stage 5, T07b).
+# A run of this reusable workflow is a Renovate run, not a test of the merge: it neither fails nor holds a watch (stage 5, T12).
 RENOVATE_WORKFLOW = "mmalyska/github-workflows/.github/workflows/run-renovate.yaml"
 FIND_MINUTES = 15        # to find a break, from the merge
 RECOVER_MINUTES = 30     # for the whole recovery, from the original merge

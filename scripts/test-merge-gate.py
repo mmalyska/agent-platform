@@ -11,6 +11,7 @@ import unittest
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from unittest import mock
+from urllib.parse import unquote
 
 sys.dont_write_bytecode = True
 path = pathlib.Path(__file__).parent / "merge-gate"
@@ -71,12 +72,21 @@ class Fakes(unittest.TestCase):
         self.asked = []
         self.extra = {}  # more answers, by the path after repos/<owner>/<name>/
         self.closed = []  # closed PRs, the most recently updated first
+        self.found = []   # hits of GitHub's search
+        self.search, self.search_state = None, {}
 
     def gh(self, path, missing_ok=False):
         self.asked.append(path)
         url, _, query = path.partition("?")
         page = int(dict(q.split("=") for q in query.split("&") if q).get("page", 1))
         part = slice((page - 1) * 100, page * 100)
+        if url == "search/issues":
+            self.search = unquote(dict(q.split("=") for q in query.split("&") if q)["q"])
+            items = copy.deepcopy(self.found[part])
+            for i in items if self.search_state.get("no_merge_time") else []:
+                del i["pull_request"]["merged_at"]
+            return {"incomplete_results": bool(self.search_state.get("incomplete")),
+                    "total_count": self.search_state.get("total", len(self.found)), "items": items}
         repo, rest = "/".join(url.split("/")[1:3]), "/".join(url.split("/")[3:])
         if rest == "":
             return {"default_branch": "main"}
@@ -569,28 +579,49 @@ class RenovateGateTest(Fakes):
         result = self.run_gate()
         self.assertEqual((result["kind"], result["checks"][0]["detail"]), ("plan", "not on the list, or off: send no review"))
 
-    # G6 (T07b): an update a merged recovery PR reverted already.
+    # T12: an update a merged recovery PR reverted already.
+    NOW = "2026-12-31T10:00:00Z"
+
+    def recovery_pr(self, number, original, merged, updated=None, author="agent-rosie", target="mmalyska/app"):
+        return {"number": number, "user": {"login": author}, "updated_at": updated or merged, "merged_at": merged,
+                "title": f"Revert {target}#{original}",
+                "body": f"merge-watch found a break.\n\nRevert-of: {target}#{original}\nPolicy: renovate\n"}
+
     def reverted(self, number=56, original=55, head="abc1234def", ref="renovate/redis-7.x",
-                 title="chore(deps): update redis docker tag to v7.2.5", updated="2026-12-30T10:00:00Z", merged=True,
-                 author="agent-rosie", target="mmalyska/app", by="bendo-bot[bot]"):
-        """A recovery PR of #original, as stage 5's test N7 left it (#56 reverted #55; #57 came with the same head)."""
-        self.closed.append({"number": number, "user": {"login": author}, "updated_at": updated,
-                            "merged_at": "2026-12-30T09:00:00Z" if merged else None, "title": f"Revert {target}#{original}",
-                            "body": f"merge-watch found a break.\n\nRevert-of: {target}#{original}\nPolicy: renovate\n"})
+                 title="chore(deps): update redis docker tag to v7.2.5", merged="2026-12-30T09:00:00Z", updated=None,
+                 author="agent-rosie", target="mmalyska/app", by="bendo-bot[bot]", where="closed"):
+        """A recovery PR of #original, as stage 5's test N7 left it (#56 reverted #55; #57 came with the same head). `where`:
+        in the list of closed PRs, in the search, or both."""
+        rec = self.recovery_pr(number, original, merged, updated, author, target)
+        if where in ("closed", "both"):
+            self.closed.append(rec)
+        if where in ("search", "both"):
+            self.found.append(self.hit(rec))
         self.extra[f"pulls/{original}"] = {"number": original, "user": {"login": by}, "head": {"sha": head, "ref": ref},
                                            "title": title, "merged_at": "2026-12-30T08:00:00Z"}
 
-    def at(self, when="2026-12-31T10:00:00Z"):
+    @staticmethod
+    def hit(pr):
+        """The PR as GitHub's search gives it."""
+        return {"number": pr["number"], "user": pr["user"], "body": pr["body"], "pull_request": {"merged_at": pr["merged_at"]}}
+
+    def at(self, when=NOW):
         return mock.patch.object(gate, "now", lambda: gate.stamp(when))
 
+    def listed(self):
+        return sum(p.startswith("repos/mmalyska/app/pulls?") for p in self.asked)
+
     def test_same_head_reverted_before(self):
-        """#57's case: the same branch, title and head commit as #55, which recovery PR #56 reverted."""
+        """#57's case: the same branch, title and head commit as #55, which recovery PR #56 reverted minutes before (the
+        search has not indexed it yet: the list of recent closed PRs finds it)."""
         self.closed.append({"number": 54, "user": {"login": "bendo-bot[bot]"}, "updated_at": "2026-12-30T11:00:00Z",
                             "merged_at": "2026-12-30T10:00:00Z", "body": "An update."})
         self.reverted()
         with self.at():
             result = self.assert_no("reverted before", "recovery PR #56 reverted #55, the same update (the same head commit abc1234)")
         self.assertFalse(result["wait"])
+        self.assertIn('repo:mmalyska/app is:pr is:merged author:agent-rosie "Policy: renovate" in:body merged:>=2026-10-02',
+                      self.search)
         out = io.StringIO()
         with self.at(), mock.patch.object(gate, "gh", self.gh), mock.patch.object(sys, "argv", ["merge-gate", "mmalyska/app", "7"]), \
                 contextlib.redirect_stdout(out):
@@ -599,46 +630,53 @@ class RenovateGateTest(Fakes):
                       "leave it to the owner", out.getvalue())
 
     def test_same_branch_and_title_reverted_before(self):
-        """Renovate rebased the branch: a new head, the same version."""
-        self.reverted(head="0ld0ld0")
+        """Renovate rebased the branch: a new head, the same version. Found in both places, named once."""
+        self.reverted(head="0ld0ld0", where="both")
         with self.at():
-            self.assert_no("reverted before", "the same branch renovate/redis-7.x and title")
+            result = self.assert_no("reverted before", "the same branch renovate/redis-7.x and title")
+        self.assertEqual(result["checks"][-3]["detail"].count("#56"), 1)
 
     def test_other_updates_pass(self):
         """A newer version on the same branch, or another dependency, was not reverted."""
         self.reverted(head="0ld0ld0", title="chore(deps): update redis docker tag to v7.2.4")
-        self.reverted(number=60, original=59, head="1ld1ld1", ref="renovate/mdurl-0.x", title=self.pr["title"])
+        self.reverted(number=60, original=59, head="1ld1ld1", ref="renovate/mdurl-0.x", title=self.pr["title"], where="search")
         with self.at():
             self.assert_yes()
 
     def test_recovery_prs_that_do_not_count(self):
-        for kw in ({"merged": False}, {"author": "somebody"}, {"target": "mmalyska/other"}, {"by": "agent-rosie"},
-                   {"updated": "2026-09-01T10:00:00Z"}):
+        for kw in ({"merged": None}, {"author": "somebody"}, {"target": "mmalyska/other"}, {"by": "agent-rosie"},
+                   {"merged": "2026-09-01T10:00:00Z", "where": "search"}):
             with self.subTest(**kw):
-                self.closed, self.extra = [], {}
+                self.closed, self.found, self.extra = [], [], {}
                 self.reverted(**kw)
                 with self.at():
                     self.assert_yes()
 
-    def test_reads_back_ninety_days_and_no_further(self):
-        """Pages of closed PRs are read until one reaches past 90 days; a recovery PR on the second page still counts."""
-        self.closed = [{"number": 100 + i, "user": {"login": "bendo-bot[bot]"}, "updated_at": "2026-12-31T09:00:00Z",
-                        "merged_at": None, "body": ""} for i in range(100)]
-        self.reverted(updated="2026-10-15T10:00:00Z")
-        with self.at():
-            self.assert_no("reverted before", "recovery PR #56 reverted #55")
-        self.assertEqual(sum(p.startswith("repos/mmalyska/app/pulls?") for p in self.asked), 2)
-        self.asked = []
-        self.closed = [dict(p, updated_at="2026-09-01T10:00:00Z") for p in self.closed]
+    def test_merged_more_than_ninety_days_ago_with_a_recent_comment(self):
+        """rudi, review 1 of #89: the update time brings an old recovery PR into the list; its merge time keeps it out."""
+        self.reverted(merged="2026-09-22T10:00:00Z", updated="2026-12-31T09:00:00Z", where="both")
         with self.at():
             self.assert_yes()
-        self.assertEqual(sum(p.startswith("repos/mmalyska/app/pulls?") for p in self.asked), 1, "the first page is past the cutoff")
 
-    def test_too_many_closed_prs_is_an_error(self):
-        self.closed = [{"number": i, "user": {"login": "bendo-bot[bot]"}, "updated_at": "2026-12-31T09:00:00Z", "merged_at": None,
-                        "body": ""} for i in range(1000, 2001)]
+    def test_beyond_a_thousand_closed_prs(self):
+        """rudi, review 1 of #89: home-ops closes more than 1,000 PRs in 90 days. Only the last 7 days are listed; a recovery
+        merged 60 days ago comes from the search."""
+        self.closed = [{"number": 5000 - i, "user": {"login": "bendo-bot[bot]"}, "merged_at": "2026-12-01T09:00:00Z",
+                        "updated_at": "2026-12-30T09:00:00Z" if i < 150 else "2026-12-01T09:00:00Z", "body": ""} for i in range(1500)]
+        self.reverted(merged="2026-11-01T10:00:00Z", where="search")
         with self.at():
-            self.assert_error("more than 1000 PRs closed in 90 days")
+            self.assert_no("reverted before", "recovery PR #56 reverted #55")
+        self.assertEqual(self.listed(), 2, "the second page reaches past the 7 days")
+
+    def test_search_that_cannot_be_read_in_full_is_an_error(self):
+        self.reverted(where="search")
+        for change, text in (({"incomplete": True}, "search for recovery PRs is incomplete"),
+                             ({"total": 1001}, "GitHub finds 1001 recovery PRs"),
+                             ({"no_merge_time": True}, "without its merge time")):
+            with self.subTest(text=text):
+                self.search_state = change
+                with self.at():
+                    self.assert_error(text)
 
     def test_policy_missing_or_broken(self):
         del self.files[POLICY_KEY]

@@ -64,7 +64,7 @@ def closed(pr, merged=True, **kw):
 
 def found(pr):
     """The same PR as GitHub's search gives it."""
-    return {"number": pr["number"], "user": pr["user"], "body": pr["body"],
+    return {"number": pr["number"], "user": pr["user"], "body": pr["body"], "pull_request": {"merged_at": ago(hours=1)},
             "repository_url": f"https://api.github.com/repos/{pr['base']['repo']['full_name']}"}
 
 
