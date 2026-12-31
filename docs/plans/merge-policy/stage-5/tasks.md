@@ -11,7 +11,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T06 Image and pods
 - [x] H01 Merge T01 to T06; the Hub App; Renovate in the scratch repository
 - [x] T07 Tests in the scratch repository
-- [ ] T07b Three fixes from T07's findings
+- [ ] T12 Three fixes from T07's findings
 - [ ] T08 The PRs of the switch
 - [ ] H02 The switch
 - [ ] T09 A week of Renovate PRs
@@ -144,9 +144,9 @@ The state lives on the branch `docs/merge-policy-state`.
   are not touched; run N1 to N13 and record the results.
 - Done: N1 to N13 have a result; a failure is fixed and tried again.
 
-## T07b — Three fixes from T07's findings
+## T12 — Three fixes from T07's findings
 
-- Status: in_progress (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); a strong sub-agent works on it. Grade: strong. Dependencies: T07.
+- Status: in_progress (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); placed after T07, numbered T12 because `merge-gate` accepts only a task ID of letters and digits that is in tasks.md on main (rudi on #89). PR #89: review 1 (07:58 UTC) asked for a closed-PR lookup that covers 90 days at home-ops' volume, and this ID. Grade: strong. Dependencies: T07.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-gate`,
   `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`,
   `agent-rules/renovate-policy.md`, `agent-rules/reviewer.md` if its wording
@@ -159,7 +159,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T08 — The PRs of the switch
 
-- Status: in_progress (2026-12-31): a standard sub-agent prepares the three PRs. Grade: standard. Dependencies: T07.
+- Status: in_progress (2026-12-31): PRs open and green: home-ops #6914 (`merge_enabled: false`; rudi "Would approve"), home-ops #6915 (`AGENTS.md`, `permissions.md`, new-repository doc; review 1 asked to separate approval from merge in `AGENTS.md`, fixed in 133d9d0, review 2 "Would approve"), agent-platform #88 (`renovate` for D10; approved). The trigger file already has no `repo` filter; the owner saves it in Hub without the scratch filter in H02. Reverting #88 leaves scratch `renovate: merge`; Rollback step 1 sets it off too. The PRs wait for the owner's merges in H02. Grade: standard. Dependencies: T07.
 - Files: home-ops `.agents/policy/hermes-merge-policy.md` (`merge_enabled: false`), `AGENTS.md` (the standing authorization for Hermes
   becomes one for Renovate merges by the platform: rudi approves under `agent-rules/renovate-policy.md`, `renovate-merge` merges with
   `merge-pr`), `.agents/policy/permissions.md` (GITOPS_TRIGGER names the same exception), `docs/src/contributing/new-repository.md`;
