@@ -43,6 +43,21 @@ def run_(name, conclusion="success", status="completed", suite=1, branch="main")
             "head_branch": branch, "check_suite_id": suite}
 
 
+RENOVATE_REF = "mmalyska/github-workflows/.github/workflows/run-renovate.yaml@main"
+
+
+def renovate_run(conclusion="failure", status="completed", suite=6, ref=RENOVATE_REF):
+    """The scheduled Renovate workflow of the owner's repositories, started on the merge commit (stage 5's test N5)."""
+    r = run_("Renovate", conclusion, status, suite)
+    r["referenced_workflows"] = [{"path": ref, "ref": "refs/heads/main", "sha": "b5cb213"}]
+    return r
+
+
+def renovate_check(conclusion="failure", status="completed", suite=6):
+    return {"id": 9, "name": "Renovate / renovate", "status": status, "conclusion": conclusion if status == "completed" else None,
+            "app": {"slug": "github-actions"}, "check_suite": {"id": suite}}
+
+
 def app(name, path="deploy/web", repo=REPO_URL, health="Healthy", sync_rev="m1", op_phase="Succeeded", op_rev="m1",
         automated=True, resources=(), sources=None):
     spec = {"syncPolicy": {"automated": {"prune": False}} if automated else {}}
@@ -329,6 +344,56 @@ class MergeWatchTest(unittest.TestCase):
         self.w.runs["m1"] = [run_("Image: Rebuild", status="in_progress")]
         self.assertEqual(self.go("--watch-only", repo="mmalyska/slow")["verdict"], "broken")
         self.assertAlmostEqual(self.w.minutes(), 25, delta=0.1)
+
+    # A Renovate run on the default branch (T12): neither a failure nor a wait.
+    def test_failed_renovate_run_is_no_failure(self):
+        """N5: the scheduled Renovate workflow started on the merge commit; its failure must not revert a good merge."""
+        self.w.runs["m1"] = [run_("Lint"), renovate_run()]
+        self.w.checks["m1"].append(renovate_check())
+        result = self.assert_healthy()
+        self.assertEqual(self.check(result, "workflows")["detail"], "2 runs and checks passed")
+        self.assertEqual(self.w.reverts, [])
+
+    def test_running_renovate_run_does_not_hold_the_watch(self):
+        self.w.runs["m1"] = [run_("Lint"), renovate_run(status="in_progress")]
+        self.w.checks["m1"].append(renovate_check(status="in_progress"))
+        self.assert_healthy()
+        self.assertLess(self.w.minutes(), 1, "a running Renovate run is not waited for")
+
+    def test_renovate_run_at_another_ref_is_skipped_too(self):
+        self.w.runs["m1"] = [run_("Lint"), renovate_run(ref="MMalyska/github-workflows/.github/workflows/run-renovate.yaml@v2")]
+        self.w.checks["m1"].append(renovate_check())
+        self.assert_healthy()
+
+    def test_test_workflows_still_count_beside_a_renovate_run(self):
+        self.w.runs["m1"] = [run_("Lint"), renovate_run("success"), run_("test", "failure", suite=2)]
+        self.assert_broken("workflows", "workflow test: failure")
+
+    def test_other_reusable_workflows_still_count(self):
+        """Only the owner's run-renovate workflow is skipped: a test that calls another reusable workflow, or a workflow of
+        the same name from elsewhere, still counts."""
+        for ref in ("mmalyska/github-workflows/.github/workflows/test.yaml@main",
+                    "someone/github-workflows/.github/workflows/run-renovate.yaml@main",
+                    "mmalyska/app/.github/workflows/run-renovate.yaml@main"):
+            with self.subTest(ref=ref):
+                self.setUp()
+                self.w.runs["m1"] = [run_("Lint"), renovate_run(ref=ref)]
+                self.w.checks["m1"].append(renovate_check())
+                self.assert_broken("workflows", "workflow Renovate: failure")
+
+    def test_actions_suites_unknown_while_runs_cannot_be_read(self):
+        """Without the runs a failing GitHub Actions suite may be Renovate's: unknown, never a revert. A status still counts."""
+        self.w.checks["m1"].append(renovate_check())
+        real = self.w.gh
+        self.w.gh = lambda p, missing_ok=False: (_ for _ in ()).throw(mw.WatchError("HTTP 502")) if "/actions/" in p else real(p, missing_ok)
+        result = self.go()
+        self.assertEqual((result["verdict"], self.check(result, "workflows")["state"]), ("error", "unknown"), result)
+        self.assertEqual((self.w.reverts, self.w.posted), ([], []))
+        self.setUp()
+        self.w.checks["m1"].append(renovate_check())
+        self.w.statuses["m1"] = [{"context": "deploy", "state": "failure"}]
+        self.w.gh = lambda p, missing_ok=False: (_ for _ in ()).throw(mw.WatchError("HTTP 502")) if "/actions/" in p else World.gh(self.w, p, missing_ok)
+        self.assertEqual(self.go("--watch-only")["verdict"], "broken")
 
     # The second check: Argo CD.
     def test_sync_of_the_merge_commit_succeeded(self):

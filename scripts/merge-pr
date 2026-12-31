@@ -82,6 +82,10 @@ def revert_of(body):
     return found[0] if len(found) == 1 else None
 
 
+def is_renovate_recovery(body):
+    return "renovate" in gate.POLICY_LINE.findall(body or "")
+
+
 def resumed(comment):
     """The owner's `Resume`: a comment by mmalyska whose first line is the word, in any case, with or without a full stop,
     also in backticks (`Resume`, `Resume`.)."""
@@ -257,10 +261,22 @@ class Merge:
         if revert_of(pr.get("body")):
             self.check("pause", [], "a recovery PR: its plan's pause does not hold it")
             return
+        found = self.candidates(sorted(self.repos))
         paused = [f"{key} (Revert-of: {revert_of(body)})"
-                  for key, body in self.recovery_prs(lambda body: plan_of(body) == plan, sorted(self.repos))]
-        self.check("pause", [f"the plan is paused until the owner writes Resume on: {', '.join(paused)}"] if paused else [],
-                   "no recovery PR without Resume")
+                  for key, body in self.recovery_prs(lambda body: plan_of(body) == plan, found=found)]
+        if paused:
+            self.check("pause", f"the plan is paused until the owner writes Resume on: {', '.join(paused)}")
+            return
+        # Finding 6 of stage 5: say what was checked. A Renovate pause in this repository is named, since it does not hold a
+        # plan's PR (D6). Only words: a read that fails here leaves them out and changes nothing.
+        try:
+            mine = {k: v for k, v in found.items() if k.lower().startswith(self.repo.lower() + "#")}
+            held = sorted((key for key, _ in self.recovery_prs(is_renovate_recovery, found=mine, resume_open=False)),
+                          key=lambda k: int(k.split("#")[1]))
+        except MergeError:
+            held = []
+        self.check("pause", [], "no plan recovery PR without Resume"
+                   + (f" (a Renovate pause on {', '.join(held)} holds only Renovate merges)" if held else ""))
 
     def renovate_pause(self):
         """A Renovate PR waits while a Renovate recovery PR of its repository is open, or merged without the owner's Resume.
@@ -270,17 +286,15 @@ class Merge:
             return
         # D6: an open one holds unconditionally, whatever is written on it; Resume counts only on a merged one.
         paused = [f"{key} (Revert-of: {revert_of(body)})"
-                  for key, body in self.recovery_prs(lambda body: "renovate" in gate.POLICY_LINE.findall(body or ""), [self.repo],
-                                                     resume_open=False)]
+                  for key, body in self.recovery_prs(is_renovate_recovery, found=self.candidates([self.repo]), resume_open=False)]
         self.check("pause", [f"Renovate merges in {self.repo} are paused until the owner writes Resume on: {', '.join(paused)}"]
-                   if paused else [], "no Renovate recovery PR without Resume")
+                   if paused else [], f"no Renovate recovery PR of {self.repo} without Resume (a plan's pause does not hold it)")
 
-    def recovery_prs(self, belongs, repos, resume_open=True):
-        """(repo#number, body) of each recovery PR in `repos` for which `belongs(body)` holds (the plan's, or Renovate's), open
-        or merged, by agent-rosie, without the owner's Resume. GitHub's search lags: it may miss a PR that was just opened, and
-        still index one that was just merged as open. So per repository, the open PRs and the PRs closed in the last RECENT
-        days are listed; only merged PRs older than that come from the search, long after it indexed them. With
-        `resume_open` False (Renovate's pause), Resume counts only on a merged recovery PR: an open one always holds."""
+    def candidates(self, repos):
+        """{repo#number: (author, body, open)} of the PRs in `repos` that may be recovery PRs, open or merged. GitHub's search
+        lags: it may miss a PR that was just opened, and still index one that was just merged as open. So per repository, the
+        open PRs and the PRs closed in the last RECENT days are listed; only merged PRs older than that come from the search,
+        long after it indexed them."""
         found = {}
         since = (datetime.now(timezone.utc) - RECENT).strftime("%Y-%m-%dT%H:%M:%SZ")
         for r in repos:
@@ -304,6 +318,12 @@ class Merge:
             if len(got["items"]) < 100:
                 break
             page += 1
+        return found
+
+    def recovery_prs(self, belongs, found, resume_open=True):
+        """(repo#number, body) of each recovery PR among `found` (see candidates) for which `belongs(body)` holds (the plan's,
+        or Renovate's), by agent-rosie, without the owner's Resume. With `resume_open` False (Renovate's pause), Resume counts
+        only on a merged recovery PR: an open one always holds."""
         out = []
         for key, (login, body, is_open) in sorted(found.items()):
             if login != gate.AUTHOR or not revert_of(body) or not belongs(body):
