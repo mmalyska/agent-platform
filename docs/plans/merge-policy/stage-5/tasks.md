@@ -146,7 +146,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T07b — Two fixes from T07's findings
 
-- Status: planned (2026-12-31, the owner's decision: before H02, alongside T08). Grade: strong. Dependencies: T07.
+- Status: in_progress (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); a strong sub-agent works on it. Grade: strong. Dependencies: T07.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-gate`,
   `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `agent-rules/renovate-policy.md`, `agent-rules/reviewer.md` if its wording
   depends on them, this file.
@@ -157,7 +157,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T08 — The PRs of the switch
 
-- Status: planned. Grade: standard. Dependencies: T07.
+- Status: in_progress (2026-12-31): a standard sub-agent prepares the three PRs. Grade: standard. Dependencies: T07.
 - Files: home-ops `.agents/policy/hermes-merge-policy.md` (`merge_enabled: false`), `AGENTS.md` (the standing authorization for Hermes
   becomes one for Renovate merges by the platform: rudi approves under `agent-rules/renovate-policy.md`, `renovate-merge` merges with
   `merge-pr`), `.agents/policy/permissions.md` (GITOPS_TRIGGER names the same exception), `docs/src/contributing/new-repository.md`;
