@@ -171,7 +171,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## H02 — The switch
 
-- Status: planned. Owner: **owner**. Dependencies: T08; no broken merge or open stop issue from stage 4.
+- Status: in_progress (2026-12-31): home-ops #6914 (`merge_enabled: false`) merged by the owner at 09:26:39 UTC (302d20f6); the owner paused `renovate-daily`, `renovate-post` and `renovate-cleanup` and saw no card on the board `renovate` running. Next: #6915, `review-renovate` in Hub, #88 (its conflict with main in tasks.md resolved by merging this state in). Owner: **owner**. Dependencies: T08; no broken merge or open stop issue from stage 4.
 - On one day, in this order (D8): merge `merge_enabled: false`; `hermes cron pause renovate-daily`, `renovate-post`, `renovate-cleanup`;
   check that no card on the board `renovate` is running; merge home-ops `AGENTS.md` and `permissions.md`; save `review-renovate` in Hub;
   merge `repositories.yaml`. Write the time here.
