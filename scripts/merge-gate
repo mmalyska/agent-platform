@@ -16,6 +16,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+from datetime import datetime
 from urllib.parse import quote
 
 OWNER = "mmalyska"
@@ -40,9 +42,21 @@ MODES = ("off", "report", "approve", "merge")
 SWITCH = {"on": True, "off": False, True: True, False: False}
 GOOD = ("success", "skipped", "neutral")
 AI = r"(?:claude|anthropic|codex|openai|chatgpt|copilot|cursor|gemini)"
+# How far back a Renovate PR is held against the merged recovery PRs of its repository (see merge-gate.md, "Renovate PRs").
+REVERTED_DAYS = 90
+REVERTED_PAGES = 10  # at most this many pages of 100 closed PRs; more within the 90 days is an error, never a guess
 ATTRIBUTION = re.compile(
     rf"^\s*co-authored-by:.*\b{AI}\b|generated (?:with|by) \W*{AI}\b|https://claude\.ai/code/|^\s*claude-session:",
     re.I | re.M)
+
+
+def now():
+    return time.time()
+
+
+def stamp(text):
+    """Seconds of a GitHub time such as 2026-12-30T10:00:00Z."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
 
 
 class GateError(Exception):
@@ -340,7 +354,47 @@ class Gate:
                 if d["pattern"].search(pr["head"]["ref"]) or d["pattern"].search(pr["title"] or "")]
         self.check("denylisted dependencies", [f"the branch or title names {', '.join(hits)}"] if hits else [],
                    "none in the branch or title (rudi checks the diff)")
+        self.reverted_before(pr, base)
         self.ci(entry, base, pr)
+
+    def reverted_before(self, pr, base):
+        """The same update, reverted already (stage 5, T07b). A merged recovery PR (by agent-rosie, `Policy: renovate`) of
+        this repository whose `Revert-of:` names a PR by bendo-bot[bot] with the same head commit, or with the same branch and
+        title (the same version), refuses this one: Renovate offers a reverted version again at once (stage 5's test N7: #57
+        after #56)."""
+        cutoff, closed = now() - REVERTED_DAYS * 86400, []
+        for page in range(1, REVERTED_PAGES + 2):
+            if page > REVERTED_PAGES:
+                raise GateError(f"more than {REVERTED_PAGES * 100} PRs closed in {REVERTED_DAYS} days: "
+                                "the earlier recovery PRs cannot all be read")
+            got = gh(f"{base}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}")
+            closed += [p for p in got if stamp(p["updated_at"]) >= cutoff]
+            # Sorted by the last update, which is never before the merge: a page that reaches past the cutoff is the last.
+            if len(got) < 100 or stamp(got[-1]["updated_at"]) < cutoff:
+                break
+        title, bad, originals = (pr["title"] or "").strip(), [], {}
+        for rec in sorted(closed, key=lambda p: p["number"]):
+            if not rec.get("merged_at") or kind_of(rec) != RECOVERY_PR:
+                continue
+            reverts = REVERT_LINE.findall(rec.get("body") or "")
+            target = REVERT_OF.fullmatch(reverts[0]) if len(reverts) == 1 else None
+            if target is None or target.group(1).lower() != self.repo.lower() or int(target.group(2)) == self.number:
+                continue
+            n = int(target.group(2))
+            if n not in originals:
+                originals[n] = gh(f"{base}/pulls/{n}", missing_ok=True) or {}
+            old = originals[n]
+            if (old.get("user") or {}).get("login") != RENOVATE:
+                continue
+            head = old.get("head") or {}
+            if head.get("sha") == self.sha:
+                why = f"the same head commit {self.sha[:7]}"
+            elif head.get("ref") == pr["head"]["ref"] and (old.get("title") or "").strip() == title:
+                why = f"the same branch {head['ref']} and title"
+            else:
+                continue
+            bad.append(f"recovery PR #{rec['number']} reverted #{n}, the same update ({why}): leave it to the owner")
+        self.check("reverted before", bad, f"no merged recovery PR of the last {REVERTED_DAYS} days reverted this update")
 
     def recovery_pr(self, pr, default, base, entry):
         """A recovery PR of a Renovate merge: one Verified commit by agent-rosie, exactly `git revert` of the merge of a PR by

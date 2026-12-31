@@ -70,6 +70,7 @@ class Fakes(unittest.TestCase):
         self.later_sha = None
         self.asked = []
         self.extra = {}  # more answers, by the path after repos/<owner>/<name>/
+        self.closed = []  # closed PRs, the most recently updated first
 
     def gh(self, path, missing_ok=False):
         self.asked.append(path)
@@ -93,6 +94,9 @@ class Fakes(unittest.TestCase):
                 self.assertTrue(missing_ok)
                 return None
             return {"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
+        if rest == "pulls":
+            self.assertEqual(query.split("&per_page")[0], "state=closed&sort=updated&direction=desc")
+            return copy.deepcopy(self.closed[part])
         return {"pulls/7/files": self.changed[part], "pulls/7/commits": self.commits[part],
                 "commits/abc1234def/check-runs": {"check_runs": self.runs[part]},
                 "commits/abc1234def/status": {"statuses": self.statuses}, "rules/branches/main": self.rules}[rest]
@@ -522,7 +526,8 @@ class RenovateGateTest(Fakes):
         result = self.assert_yes()
         self.assertEqual((result["kind"], result["renovate"], result["mode"], result["wait"]), ("renovate", "merge", "off", False))
         self.assertEqual([c["check"] for c in result["checks"]],
-                         ["repository", "pull request", "commits", "denylisted paths", "denylisted dependencies", "CI", "ruleset"])
+                         ["repository", "pull request", "commits", "denylisted paths", "denylisted dependencies", "reverted before", "CI",
+                          "ruleset"])
 
     def test_first_line_names_renovate(self):
         out = io.StringIO()
@@ -563,6 +568,77 @@ class RenovateGateTest(Fakes):
         self.commits = [commit()]
         result = self.run_gate()
         self.assertEqual((result["kind"], result["checks"][0]["detail"]), ("plan", "not on the list, or off: send no review"))
+
+    # G6 (T07b): an update a merged recovery PR reverted already.
+    def reverted(self, number=56, original=55, head="abc1234def", ref="renovate/redis-7.x",
+                 title="chore(deps): update redis docker tag to v7.2.5", updated="2026-12-30T10:00:00Z", merged=True,
+                 author="agent-rosie", target="mmalyska/app", by="bendo-bot[bot]"):
+        """A recovery PR of #original, as stage 5's test N7 left it (#56 reverted #55; #57 came with the same head)."""
+        self.closed.append({"number": number, "user": {"login": author}, "updated_at": updated,
+                            "merged_at": "2026-12-30T09:00:00Z" if merged else None, "title": f"Revert {target}#{original}",
+                            "body": f"merge-watch found a break.\n\nRevert-of: {target}#{original}\nPolicy: renovate\n"})
+        self.extra[f"pulls/{original}"] = {"number": original, "user": {"login": by}, "head": {"sha": head, "ref": ref},
+                                           "title": title, "merged_at": "2026-12-30T08:00:00Z"}
+
+    def at(self, when="2026-12-31T10:00:00Z"):
+        return mock.patch.object(gate, "now", lambda: gate.stamp(when))
+
+    def test_same_head_reverted_before(self):
+        """#57's case: the same branch, title and head commit as #55, which recovery PR #56 reverted."""
+        self.closed.append({"number": 54, "user": {"login": "bendo-bot[bot]"}, "updated_at": "2026-12-30T11:00:00Z",
+                            "merged_at": "2026-12-30T10:00:00Z", "body": "An update."})
+        self.reverted()
+        with self.at():
+            result = self.assert_no("reverted before", "recovery PR #56 reverted #55, the same update (the same head commit abc1234)")
+        self.assertFalse(result["wait"])
+        out = io.StringIO()
+        with self.at(), mock.patch.object(gate, "gh", self.gh), mock.patch.object(sys, "argv", ["merge-gate", "mmalyska/app", "7"]), \
+                contextlib.redirect_stdout(out):
+            gate.main()
+        self.assertIn("- FAIL reverted before: recovery PR #56 reverted #55, the same update (the same head commit abc1234): "
+                      "leave it to the owner", out.getvalue())
+
+    def test_same_branch_and_title_reverted_before(self):
+        """Renovate rebased the branch: a new head, the same version."""
+        self.reverted(head="0ld0ld0")
+        with self.at():
+            self.assert_no("reverted before", "the same branch renovate/redis-7.x and title")
+
+    def test_other_updates_pass(self):
+        """A newer version on the same branch, or another dependency, was not reverted."""
+        self.reverted(head="0ld0ld0", title="chore(deps): update redis docker tag to v7.2.4")
+        self.reverted(number=60, original=59, head="1ld1ld1", ref="renovate/mdurl-0.x", title=self.pr["title"])
+        with self.at():
+            self.assert_yes()
+
+    def test_recovery_prs_that_do_not_count(self):
+        for kw in ({"merged": False}, {"author": "somebody"}, {"target": "mmalyska/other"}, {"by": "agent-rosie"},
+                   {"updated": "2026-09-01T10:00:00Z"}):
+            with self.subTest(**kw):
+                self.closed, self.extra = [], {}
+                self.reverted(**kw)
+                with self.at():
+                    self.assert_yes()
+
+    def test_reads_back_ninety_days_and_no_further(self):
+        """Pages of closed PRs are read until one reaches past 90 days; a recovery PR on the second page still counts."""
+        self.closed = [{"number": 100 + i, "user": {"login": "bendo-bot[bot]"}, "updated_at": "2026-12-31T09:00:00Z",
+                        "merged_at": None, "body": ""} for i in range(100)]
+        self.reverted(updated="2026-10-15T10:00:00Z")
+        with self.at():
+            self.assert_no("reverted before", "recovery PR #56 reverted #55")
+        self.assertEqual(sum(p.startswith("repos/mmalyska/app/pulls?") for p in self.asked), 2)
+        self.asked = []
+        self.closed = [dict(p, updated_at="2026-09-01T10:00:00Z") for p in self.closed]
+        with self.at():
+            self.assert_yes()
+        self.assertEqual(sum(p.startswith("repos/mmalyska/app/pulls?") for p in self.asked), 1, "the first page is past the cutoff")
+
+    def test_too_many_closed_prs_is_an_error(self):
+        self.closed = [{"number": i, "user": {"login": "bendo-bot[bot]"}, "updated_at": "2026-12-31T09:00:00Z", "merged_at": None,
+                        "body": ""} for i in range(1000, 2001)]
+        with self.at():
+            self.assert_error("more than 1000 PRs closed in 90 days")
 
     def test_policy_missing_or_broken(self):
         del self.files[POLICY_KEY]

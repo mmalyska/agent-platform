@@ -595,6 +595,9 @@ class RenovateMergeTest(Fakes):
         self.pr.update({"user": {"login": "bendo-bot[bot]"}, "head": {"sha": HEAD, "ref": "renovate/redis-7.x"},
                         "title": "chore(deps): update redis docker tag to v7.2.5", "mergeable": True, "body": "Renovate."})
         self.commits[0]["author"]["login"] = "bendo-bot[bot]"
+        # The PR the recovery PRs below revert: another update, so the gate's "reverted before" passes.
+        self.extra["pulls/5"] = {"user": {"login": "bendo-bot[bot]"}, "head": {"sha": "0ld0ld0", "ref": "renovate/mdurl-0.x"},
+                                 "title": "fix(deps): update mdurl to 0.1.2"}
 
     def stop_issue(self, login):
         self.issues = [{"number": 4, "title": "STOP: agent merges", "user": {"login": login}}]
@@ -677,7 +680,9 @@ class RenovateMerge(RenovateMergeTest):
     def test_resume_by_the_owner(self):
         self.merged_prs = [renovate_recovery(9)]
         self.comments = {"mmalyska/app#9": [comment("Resume.\n\nThe new version is fixed upstream.")]}
-        self.assert_merged()
+        result = self.assert_merged()
+        self.assertEqual([c for c in result["checks"] if c["check"] == "pause"][0]["detail"],
+                         "no Renovate recovery PR of mmalyska/app without Resume (a plan's pause does not hold it)")
 
     def test_pause_is_per_repository_and_kind(self):
         """A Renovate recovery PR elsewhere, a plan's recovery PR here, one by a stranger: none pauses this repository."""
@@ -735,7 +740,32 @@ class PlanInPausedRepository(Fakes):
         self.merged_prs = [renovate_recovery(10)]
         result = self.assert_merged()
         self.assertEqual(result["kind"], "plan")
-        self.assertEqual([c for c in result["checks"] if c["check"] == "pause"][0]["detail"], "no recovery PR without Resume")
+        self.assertEqual(self.pause_row(result),
+                         "no plan recovery PR without Resume (a Renovate pause on mmalyska/app#9, mmalyska/app#10 holds only Renovate merges)")
+
+    def pause_row(self, result):
+        return [c for c in result["checks"] if c["check"] == "pause"][0]["detail"]
+
+    def test_pause_row_of_a_plan_pr_says_what_it_checked(self):
+        """Finding 6 (stage 5, N7): plan PR scratch #58 merged while Renovate recovery PR #56 was merged without Resume, and
+        the row read "no recovery PR without Resume". It names the plan's recovery PRs and the Renovate pause it left alone."""
+        self.files[LIST_KEY] = LIST.replace("mode: merge", "mode: merge, renovate: merge")
+        self.closed_prs = {"mmalyska/app": [closed(renovate_recovery(56), minutes=5)]}
+        self.assertEqual(self.pause_row(self.assert_merged()),
+                         "no plan recovery PR without Resume (a Renovate pause on mmalyska/app#56 holds only Renovate merges)")
+        for resume in (True, False):
+            self.setUp()
+            if resume:
+                self.closed_prs = {"mmalyska/app": [closed(renovate_recovery(56), minutes=5)]}
+                self.comments = {"mmalyska/app#56": [comment("Resume")]}
+            self.assertEqual(self.pause_row(self.assert_merged()), "no plan recovery PR without Resume")
+
+    def test_pause_row_words_never_change_the_decision(self):
+        """The Renovate part of the row is only words: a comment read that fails there leaves it out, and the PR merges."""
+        self.closed_prs = {"mmalyska/app": [closed(renovate_recovery(56), minutes=5)]}
+        self.fail_reads = {"repos/mmalyska/app/issues/56/comments": 2}
+        with mock.patch.object(mp.time, "sleep", lambda s: None):
+            self.assertEqual(self.pause_row(self.assert_merged()), "no plan recovery PR without Resume")
 
 
 if __name__ == "__main__":

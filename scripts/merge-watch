@@ -30,6 +30,8 @@ LIST_REPO = "mmalyska/agent-platform"
 LIST_PATH = "agent-rules/repositories.yaml"
 STOP_TITLE = "STOP: agent merges"
 GOOD = ("success", "skipped", "neutral")
+# A run of this reusable workflow is a Renovate run, not a test of the merge: it neither fails nor holds a watch (stage 5, T07b).
+RENOVATE_WORKFLOW = "mmalyska/github-workflows/.github/workflows/run-renovate.yaml"
 FIND_MINUTES = 15        # to find a break, from the merge
 RECOVER_MINUTES = 30     # for the whole recovery, from the original merge
 EMPTY_MINUTES = 3        # an empty list of runs is an answer only after this
@@ -205,6 +207,13 @@ def app_status(key, repo):
             "needs_prune": [f"{r.get('kind')}/{r.get('name')}" for r in resources if r.get("requiresPruning")]}
 
 
+def is_renovate_run(run):
+    """Does the workflow run call RENOVATE_WORKFLOW (at any ref)? GitHub lists the reusable workflows of a run in
+    `referenced_workflows` as `<owner>/<repo>/<path>@<ref>`."""
+    return any((w.get("path") or "").split("@", 1)[0].lower() == RENOVATE_WORKFLOW.lower()
+               for w in run.get("referenced_workflows") or [])
+
+
 def baseline_path(repo, number):
     folder = pathlib.Path(os.environ.get("MERGE_PR_STATE") or pathlib.Path.home() / ".local/state/merge-pr")
     return folder / f"{repo.replace('/', '.')}-{number}.json"
@@ -251,16 +260,20 @@ class Watch:
 
         runs = read("workflow runs", lambda: [r for r in pages(f"{self.base}/actions/runs?head_sha={sha}", "workflow_runs")
                                               if r.get("head_branch") == self.default])
-        # An ignored workflow takes its check suite along. A suite of another branch (the same commit pushed elsewhere) does not count.
-        skip = {r.get("check_suite_id") for r in runs or [] if r.get("name") in ignore}
-        # Without the list of runs it cannot be told which suite of GitHub Actions belongs to an ignored workflow (its jobs have
-        # names of their own): those suites and their check runs stay unknown, neither failed nor waiting. Statuses and the
-        # suites of other apps still count.
-        unsure = runs is None and bool(ignore)
+        # An ignored workflow takes its check suite along, and so does a Renovate run (a scheduled or pushed run of Renovate that
+        # started on the merge commit tests nothing of it). A suite of another branch (the same commit pushed elsewhere) does
+        # not count.
+        def skipped(r):
+            return r.get("name") in ignore or is_renovate_run(r)
+        skip = {r.get("check_suite_id") for r in runs or [] if skipped(r)}
+        # Without the list of runs it cannot be told which suite of GitHub Actions belongs to an ignored workflow or to Renovate
+        # (their jobs have names of their own): those suites and their check runs stay unknown, neither failed nor waiting.
+        # Statuses and the suites of other apps still count.
+        unsure = runs is None
 
         def unresolved(suite):
             return unsure and (suite.get("app") or {}).get("slug") == "github-actions"
-        runs = [r for r in runs or [] if r.get("name") not in ignore] if runs is not None else None
+        runs = [r for r in runs or [] if not skipped(r)] if runs is not None else None
         suites = read("check suites", lambda: {
             s["id"]: s for s in pages(f"{self.base}/commits/{sha}/check-suites", "check_suites")
             if s.get("head_branch") in (self.default, None) and s["id"] not in skip and (s.get("app") or {}).get("slug") not in ignore})

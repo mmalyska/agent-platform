@@ -44,7 +44,7 @@ day. Without the key it counts nothing. A Renovate PR without a review is listed
 ## Clean gate
 
 A Renovate PR is clean only if all gates hold. Patch, minor, digest and major updates are all eligible. `merge-gate` checks G1, G3, G5
-and G2 by path, branch and title itself, without a model; rudi judges G6 to G8, and G2 again from the diff, and gives evidence for each.
+and G2 by path, branch and title itself, and the revert rule's "reverted before" (below), without a model; rudi judges G6 to G8, and G2 again from the diff, and gives evidence for each.
 Only rudi's `APPROVE` of the head commit authorizes a merge, and `merge-pr` runs the gate again before it merges.
 
 - **G1 Author:** opened by `bendo-bot[bot]` (the app `app/bendo-bot`) from a `renovate/` branch, not a draft, no `do-not-merge` label,
@@ -257,6 +257,12 @@ opens the stop issue.
 Renovate PR merges there; otherwise Renovate would offer the reverted version again within the hour. `Resume` is a comment by `mmalyska`
 on the recovery PR whose first line is the word `Resume` ([merge-pr.md](../scripts/merge-pr.md)). Plan merges in that repository are
 not paused by it.
+
+**A reverted update is not approved again.** Renovate offers the reverted version again, often within minutes, on the same branch with
+the same title and often the same head commit. If a merged recovery PR of the repository (in the last 90 days) reverted a Renovate PR
+with the same head commit, or the same branch and title, `merge-gate` says `may-not-approve` with `FAIL reverted before`, naming the
+recovery PR and the reverted PR. rudi leaves it to the owner (`Left to the owner: <reason>`), also after `Resume`; a newer version is
+not held. The owner merges it by hand if the version turns out fine.
 
 ## The owner's part
 
