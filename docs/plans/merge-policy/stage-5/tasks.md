@@ -11,7 +11,7 @@ The state lives on the branch `docs/merge-policy-state`.
 - [x] T06 Image and pods
 - [x] H01 Merge T01 to T06; the Hub App; Renovate in the scratch repository
 - [x] T07 Tests in the scratch repository
-- [ ] T12 Three fixes from T07's findings
+- [x] T12 Three fixes from T07's findings
 - [ ] T08 The PRs of the switch
 - [ ] H02 The switch
 - [ ] T09 A week of Renovate PRs
@@ -146,7 +146,7 @@ The state lives on the branch `docs/merge-policy-state`.
 
 ## T12 — Three fixes from T07's findings
 
-- Status: in_progress (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); placed after T07, numbered T12 because `merge-gate` accepts only a task ID of letters and digits that is in tasks.md on main (rudi on #89). PR #89: review 1 (07:58 UTC) asked for a closed-PR lookup that covers 90 days at home-ops' volume, and this ID. The state reached main with state PR #90 (merged by merge-pr at 08:29 UTC, a37f68d), the owner's one-time exception to "the state has no PR of its own" (08:20 UTC); GitHub deleted the state branch with the merge and the orchestrator pushed it back from its worktree. Review 2 (08:35 UTC, 841f71b): approved; merge-pr refused on the owner's paths and hold_paths; merged by the owner at 08:40 UTC (19cb531). Image: containers #877 (AGENT_PLATFORM_SHA 19cb531; rudi "Would approve"; merged by the owner 08:53 UTC, e87a41f; digest a0739374, revision label e87a41f); home-ops #6916 (the digest for the four pods): rudi "Would approve" 09:08 UTC; merge-pr refused (mode report); waits for the owner's merge. Grade: strong. Dependencies: T07.
+- Status: complete (2026-12-31): the owner decided on it at the close of T07 (before H02, alongside T08); placed after T07, numbered T12 because `merge-gate` accepts only a task ID of letters and digits that is in tasks.md on main (rudi on #89). PR #89: review 1 (07:58 UTC) asked for a closed-PR lookup that covers 90 days at home-ops' volume, and this ID. The state reached main with state PR #90 (merged by merge-pr at 08:29 UTC, a37f68d), the owner's one-time exception to "the state has no PR of its own" (08:20 UTC); GitHub deleted the state branch with the merge and the orchestrator pushed it back from its worktree. Review 2 (08:35 UTC, 841f71b): approved; merge-pr refused on the owner's paths and hold_paths; merged by the owner at 08:40 UTC (19cb531). Image: containers #877 (AGENT_PLATFORM_SHA 19cb531; rudi "Would approve"; merged by the owner 08:53 UTC, e87a41f; digest a0739374, revision label e87a41f); home-ops #6916 (the digest for the four pods): rudi "Would approve" 09:08 UTC; merged by the owner at 09:18 UTC (6b7f8ade). The four pods run digest a0739374 since 09:19 UTC; the installed merge-gate, merge-watch and merge-pr have the fixes. Grade: strong. Dependencies: T07.
 - Files: agent-platform `scripts/merge-watch`, `scripts/merge-watch.md`, `scripts/test-merge-watch.py`, `scripts/merge-gate`,
   `scripts/merge-gate.md`, `scripts/test-merge-gate.py`, `scripts/merge-pr`, `scripts/merge-pr.md`, `scripts/test-merge-pr.py`,
   `agent-rules/renovate-policy.md`, `agent-rules/reviewer.md` if its wording
