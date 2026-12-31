@@ -19,8 +19,7 @@
 merging: on
 repositories:
   mmalyska/agent-platform-scratch:
-    # Off for the stage 5 test N7 (T07): a Renovate recovery PR must pass whatever the plan mode is. No plan PR here meanwhile.
-    mode: off
+    mode: merge
     # Renovate's tests of stage 5 (T07): renovate-merge merges the Renovate PRs rudi approved here (stage 5 H01).
     renovate: merge
     # The test entry of the merge policy's test M7 (stage 4, T06).
