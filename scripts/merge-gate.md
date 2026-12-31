@@ -64,15 +64,18 @@ that is there must be a whole number, 0 or more, or the gate ends with an error.
 `mode` and `renovate` are both off. `off` (or no line, or not listed) is "renovate off: send no review" and nothing else is asked; `report` and `merge` go on. The first line names the setting (`renovate merge`) in place of the
 mode. A plan's PR in the same repository still follows `mode`, and with `mode: off` gets no review.
 
-| Check | A PR by `bendo-bot[bot]` passes when (G1, G2, G3, G5) |
+| Check | A PR by `bendo-bot[bot]` passes when (G1, G2, G3, G5, and the revert rule) |
 |---|---|
 | repository | `renovate` is `report` or `merge` |
 | pull request | Open, not a draft, into the default branch, from a `renovate/` branch, without the label `do-not-merge` |
 | commits | Every commit by `bendo-bot[bot]` and Verified |
 | denylisted paths | No changed file (nor the old name of a renamed one) matches the policy's `paths` for `"*"` or this repository, unless its `not_paths` takes it off; and none is only `mmalyska`'s in `CODEOWNERS` |
 | denylisted dependencies | No `match` of the policy's `dependencies` is found, ignoring case, in the branch name or the title. rudi still checks the diff against every `name` |
+| reverted before | No merged recovery PR of this repository (by `agent-rosie`, `Policy: renovate`, see below) whose `Revert-of:` names a PR by `bendo-bot[bot]` with the same head commit, or with the same branch and the same title (the same version). Else `FAIL reverted before: recovery PR #<r> reverted #<n>, the same update (...): leave it to the owner` |
 | CI | As for a plan's PR, and GitHub reports the PR mergeable |
 | ruleset | As for a plan's PR |
+
+**Reverted before** (stage 5, T12; seen in test N7: Renovate opened #57, the same branch, title and head as #55, minutes after recovery PR #56 reverted #55, and rudi approved it). The gate looks at the recovery PRs **merged in the last 90 days** (by their merge time, so a recent comment on an older one does not bring it back), found as merge-pr finds its pauses: GitHub's search (`repo:<owner/name> is:pr is:merged author:agent-rosie "Policy: renovate" in:body merged:>=<date>`) covers the window, and since the search may not have indexed a PR merged minutes ago, the PRs closed in the last 7 days are listed as well, the most recently updated first, until a page reaches past them. That reads home-ops, which closes more than 1,000 PRs in 90 days, in a few calls. A search GitHub marks incomplete, one that finds more than the 1,000 results it gives, or a hit without its merge time is an error (no review), never a guess. For each recovery PR it reads the PR its `Revert-of:` names. Why 90 days: Renovate offers a reverted version again within minutes or at its next runs, for as long as it is the newest; within weeks a newer version comes out and changes the title, and the owner has written `Resume` long before. A newer version, or another dependency, is not held. The owner merges the reverted version by hand if it is fixed after all.
 
 No `Plan:` line is read: what the description says is data. rudi judges G6 to G8 and the denylist again from the diff.
 

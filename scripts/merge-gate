@@ -16,6 +16,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 OWNER = "mmalyska"
@@ -40,9 +42,21 @@ MODES = ("off", "report", "approve", "merge")
 SWITCH = {"on": True, "off": False, True: True, False: False}
 GOOD = ("success", "skipped", "neutral")
 AI = r"(?:claude|anthropic|codex|openai|chatgpt|copilot|cursor|gemini)"
+# How far back a Renovate PR is held against the merged recovery PRs of its repository (see merge-gate.md, "Renovate PRs").
+REVERTED_DAYS = 90
+REVERTED_RECENT = 7  # days of closed PRs that are listed, as GitHub's search may not have indexed them yet (as in merge-pr)
 ATTRIBUTION = re.compile(
     rf"^\s*co-authored-by:.*\b{AI}\b|generated (?:with|by) \W*{AI}\b|https://claude\.ai/code/|^\s*claude-session:",
     re.I | re.M)
+
+
+def now():
+    return time.time()
+
+
+def stamp(text):
+    """Seconds of a GitHub time such as 2026-12-30T10:00:00Z."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
 
 
 class GateError(Exception):
@@ -340,7 +354,70 @@ class Gate:
                 if d["pattern"].search(pr["head"]["ref"]) or d["pattern"].search(pr["title"] or "")]
         self.check("denylisted dependencies", [f"the branch or title names {', '.join(hits)}"] if hits else [],
                    "none in the branch or title (rudi checks the diff)")
+        self.reverted_before(pr, base)
         self.ci(entry, base, pr)
+
+    def reverted_before(self, pr, base):
+        """The same update, reverted already (stage 5, T12). A merged recovery PR (by agent-rosie, `Policy: renovate`) of
+        this repository whose `Revert-of:` names a PR by bendo-bot[bot] with the same head commit, or with the same branch and
+        title (the same version), refuses this one: Renovate offers a reverted version again at once (stage 5's test N7: #57
+        after #56)."""
+        cutoff = now() - REVERTED_DAYS * 86400
+        found = {}  # number -> PR (from the list) or search hit, each merged within the 90 days
+        # GitHub's search lags: it may miss a PR merged minutes ago (#56 before #57). So the PRs closed in the last
+        # REVERTED_RECENT days are listed, newest update first (an update is never before the merge), until a page reaches
+        # past them; the search covers the whole window, long after it indexed the older ones.
+        recent, page = now() - REVERTED_RECENT * 86400, 1
+        while True:
+            got = gh(f"{base}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}")
+            for p in got:
+                if p.get("merged_at") and stamp(p["merged_at"]) >= cutoff:
+                    found[p["number"]] = p
+            if len(got) < 100 or stamp(got[-1]["updated_at"]) < recent:
+                break
+            page += 1
+        since = datetime.fromtimestamp(cutoff, timezone.utc).strftime("%Y-%m-%d")
+        q = f'repo:{self.repo} is:pr is:merged author:{AUTHOR} "Policy: renovate" in:body merged:>={since}'
+        page = 1
+        while True:
+            got = gh(f"search/issues?q={quote(q)}&per_page=100&page={page}")
+            if got.get("incomplete_results"):
+                raise GateError("GitHub's search for recovery PRs is incomplete: the earlier reverts cannot all be read")
+            if got.get("total_count", 0) > 1000:
+                raise GateError(f"GitHub finds {got['total_count']} recovery PRs, more than its search gives")
+            for i in got["items"]:
+                merged = (i.get("pull_request") or {}).get("merged_at")
+                if not merged:
+                    raise GateError(f"GitHub's search gives #{i['number']} without its merge time")
+                # The search's date has no time of day: the exact cutoff is checked here.
+                if stamp(merged) >= cutoff:
+                    found.setdefault(i["number"], i)
+            if len(got["items"]) < 100:
+                break
+            page += 1
+        title, bad, originals = (pr["title"] or "").strip(), [], {}
+        for _, rec in sorted(found.items()):
+            if kind_of(rec) != RECOVERY_PR:
+                continue
+            reverts = REVERT_LINE.findall(rec.get("body") or "")
+            target = REVERT_OF.fullmatch(reverts[0]) if len(reverts) == 1 else None
+            if target is None or target.group(1).lower() != self.repo.lower() or int(target.group(2)) == self.number:
+                continue
+            n = int(target.group(2))
+            if n not in originals:
+                originals[n] = gh(f"{base}/pulls/{n}", missing_ok=True) or {}
+            old = originals[n]
+            if (old.get("user") or {}).get("login") != RENOVATE:
+                continue
+            head = old.get("head") or {}
+            if head.get("sha") == self.sha:
+                why = f"the same head commit {self.sha[:7]}"
+            elif head.get("ref") == pr["head"]["ref"] and (old.get("title") or "").strip() == title:
+                why = f"the same branch {head['ref']} and title"
+            else:
+                continue
+            bad.append(f"recovery PR #{rec['number']} reverted #{n}, the same update ({why}): leave it to the owner")
+        self.check("reverted before", bad, f"no merged recovery PR of the last {REVERTED_DAYS} days reverted this update")
 
     def recovery_pr(self, pr, default, base, entry):
         """A recovery PR of a Renovate merge: one Verified commit by agent-rosie, exactly `git revert` of the merge of a PR by
