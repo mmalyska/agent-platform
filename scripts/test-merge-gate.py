@@ -743,6 +743,32 @@ class RenovateGateTest(Fakes):
         with self.at():
             self.assert_yes()
 
+    def test_reverted_lockfile_without_patch_not_touched(self):
+        """A reverted PR whose only file is a big lockfile (no patch): a PR that does not change that file is another update,
+        not an error that blocks every Renovate PR of the repository for 90 days."""
+        self.reverted(head="0ld0ld0", files=[{"filename": "package-lock.json", "status": "modified"}])
+        with self.at():
+            self.assert_yes()
+        # A patchless reverted file that this PR does not change tells them apart, also next to a file that matches.
+        self.extra["pulls/55/files"].insert(0, copy.deepcopy(self.changed[0]))
+        self.extra["pulls/55"]["changed_files"] = 2
+        with self.at():
+            self.assert_yes()
+        # Both change it, neither has a patch: an error.
+        self.changed.append({"filename": "package-lock.json", "status": "modified"})
+        self.pr["changed_files"] = 2
+        with self.at():
+            self.assert_error("no patch (large or binary) for package-lock.json of #55")
+
+    def test_reverted_pr_with_only_trivial_lines_not_touched(self):
+        """"No line with a letter or digit" is an error only when this PR changes the reverted PR's files."""
+        self.reverted(head="0ld0ld0", files=[{"filename": "deploy/other.yaml", "status": "modified", "patch": patch("}", "")}])
+        with self.at():
+            self.assert_yes()
+        self.extra["pulls/55/files"][0]["filename"] = "deploy/redis/values.yaml"
+        with self.at():
+            self.assert_error("#55 added no line with a letter or digit")
+
     def test_files_of_the_reverted_pr_cut_off(self):
         self.reverted(head="0ld0ld0")
         self.extra["pulls/55"]["changed_files"] = 2

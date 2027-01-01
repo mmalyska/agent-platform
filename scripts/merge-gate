@@ -438,14 +438,19 @@ class Gate:
     def same_lines(self, base, n, old, files):
         """What this PR adds again of the reverted PR #n: every non-trivial line #n added, per file (T09, the owner's
         decision of 2027-01-01). None when a file of #n has a line this PR does not add. A file whose lines GitHub does not
-        give (no `patch`: large or binary) cannot be compared: an error, unless another file already tells them apart."""
+        give (no `patch`: large or binary) cannot be compared: an error when both PRs change it, unless another file already
+        tells them apart. A patchless file of #n that this PR does not change is a difference (it is large: it added lines)."""
         theirs = pages(f"{base}/pulls/{n}/files")
         if len(theirs) != old.get("changed_files"):
             raise GateError(f"GitHub lists {len(theirs)} of {old.get('changed_files')} changed files of #{n}")
         ours = {f["filename"]: f for f in files}
+        if not any(f["filename"] in ours for f in theirs):
+            return None  # this PR changes none of #n's files
         unknown, seen = [], []
         for f in theirs:
             want = added_lines(f)
+            if want is None and f["filename"] not in ours:
+                return None  # a file without patch is large: it added lines, and this PR adds none there
             got = added_lines(ours[f["filename"]]) if f["filename"] in ours else set()
             if want is None or (got is None and want):
                 unknown.append(f["filename"])
