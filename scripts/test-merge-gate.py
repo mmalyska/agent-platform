@@ -744,21 +744,41 @@ class RenovateGateTest(Fakes):
             self.assert_yes()
 
     def test_reverted_lockfile_without_patch_not_touched(self):
-        """A reverted PR whose only file is a big lockfile (no patch): a PR that does not change that file is another update,
-        not an error that blocks every Renovate PR of the repository for 90 days."""
-        self.reverted(head="0ld0ld0", files=[{"filename": "package-lock.json", "status": "modified"}])
+        """A reverted PR whose only file is a big lockfile (no patch): a PR that changes none of its files is another
+        update, not an error that blocks every Renovate PR of the repository for 90 days. Next to a file that matches, the
+        untouched patchless lockfile cannot be compared: an error, the owner decides (rudi, review 2 of #96)."""
+        lock = {"filename": "package-lock.json", "status": "modified", "additions": 40}
+        self.reverted(head="0ld0ld0", files=[dict(lock)])
         with self.at():
             self.assert_yes()
-        # A patchless reverted file that this PR does not change tells them apart, also next to a file that matches.
         self.extra["pulls/55/files"].insert(0, copy.deepcopy(self.changed[0]))
         self.extra["pulls/55"]["changed_files"] = 2
         with self.at():
-            self.assert_yes()
+            self.assert_error("no patch (large or binary) for package-lock.json of #55")
         # Both change it, neither has a patch: an error.
-        self.changed.append({"filename": "package-lock.json", "status": "modified"})
+        self.changed.append(dict(lock))
         self.pr["changed_files"] = 2
         with self.at():
             self.assert_error("no patch (large or binary) for package-lock.json of #55")
+
+    def test_patchless_lockfile_and_the_pin(self):
+        """A reverted pin in package.json next to a lockfile without patch, which this PR does not change."""
+        pin = {"filename": "package.json", "status": "modified", "patch": patch('"mdurl": "2.0.1"', removed=['"mdurl": "2.0.0"'])}
+        self.changed = [copy.deepcopy(pin)]
+        for lock, how in (({"filename": "yarn.lock.bin", "status": "modified", "additions": 0}, "same"),
+                          ({"filename": "package-lock.json", "status": "modified", "additions": 40}, "error")):
+            with self.subTest(lock=lock["filename"]):
+                self.closed, self.found, self.extra = [], [], {}
+                self.reverted(head="0ld0ld0", files=[lock, copy.deepcopy(pin)])
+                with self.at():
+                    if how == "same":  # a binary lockfile that adds no line: only the pin counts
+                        self.assert_no("reverted before", 'it adds again the line #55 added: package.json: 1, e.g. `"mdurl": "2.0.1"`')
+                    else:  # a text lockfile without patch: cannot be compared
+                        self.assert_error("no patch (large or binary) for package-lock.json of #55")
+        # A known file proves a difference, whatever the patchless lockfile: not the same update.
+        self.changed[0]["patch"] = patch('"mdurl": "2.0.2"')
+        with self.at():
+            self.assert_yes()
 
     def test_reverted_pr_with_only_trivial_lines_not_touched(self):
         """"No line with a letter or digit" is an error only when this PR changes the reverted PR's files."""

@@ -437,9 +437,10 @@ class Gate:
 
     def same_lines(self, base, n, old, files):
         """What this PR adds again of the reverted PR #n: every non-trivial line #n added, per file (T09, the owner's
-        decision of 2027-01-01). None when a file of #n has a line this PR does not add. A file whose lines GitHub does not
-        give (no `patch`: large or binary) cannot be compared: an error when both PRs change it, unless another file already
-        tells them apart. A patchless file of #n that this PR does not change is a difference (it is large: it added lines)."""
+        decision of 2027-01-01). None (a difference) when this PR changes none of #n's files, or a file of #n has a line
+        this PR does not add, whatever else cannot be compared. A file of #n without `patch` (large or binary) and with
+        `additions: 0` has nothing to find again; with additions it cannot be compared, nor can a file of this PR without
+        `patch`: without a proven difference, that is an error (rudi, review 2 of #96)."""
         theirs = pages(f"{base}/pulls/{n}/files")
         if len(theirs) != old.get("changed_files"):
             raise GateError(f"GitHub lists {len(theirs)} of {old.get('changed_files')} changed files of #{n}")
@@ -448,18 +449,16 @@ class Gate:
             return None  # this PR changes none of #n's files
         unknown, seen = [], []
         for f in theirs:
-            want = added_lines(f)
-            if want is None and f["filename"] not in ours:
-                return None  # a file without patch is large: it added lines, and this PR adds none there
-            if want == set():
-                continue  # nothing to find again (only trivial lines, or a deleted file), whatever this PR's patch
-            got = added_lines(ours[f["filename"]]) if f["filename"] in ours else set()
-            if want is None or (got is None and want):
-                unknown.append(f["filename"])
+            name, want = f["filename"], added_lines(f)
+            if want == set() or (want is None and f.get("additions") == 0):
+                continue  # nothing to find again: only trivial lines, a deleted file, or a binary file that adds no line
+            got = (added_lines(ours[name]) if name in ours else set()) if want is not None else None
+            if want is None or got is None:
+                unknown.append(name)
             elif not want <= got:
                 return None
-            elif want:
-                seen.append((f["filename"], sorted(want)))
+            else:
+                seen.append((name, sorted(want)))
         if unknown:
             raise GateError(f"GitHub gives no patch (large or binary) for {', '.join(unknown)} of #{n} or of this PR: the gate "
                             f"cannot tell if this PR adds #{n}'s lines again")
