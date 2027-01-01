@@ -623,7 +623,8 @@ class RenovateMergeTest(Fakes):
         self.commits[0]["author"]["login"] = "bendo-bot[bot]"
         # The PR the recovery PRs below revert: another update, so the gate's "reverted before" passes.
         self.extra["pulls/5"] = {"user": {"login": "bendo-bot[bot]"}, "head": {"sha": "0ld0ld0", "ref": "renovate/mdurl-0.x"},
-                                 "title": "fix(deps): update mdurl to 0.1.2"}
+                                 "title": "fix(deps): update mdurl to 0.1.2", "changed_files": 1}
+        self.extra["pulls/5/files"] = [{"filename": "package.json", "status": "modified", "patch": '@@ -1 +1 @@\n+"mdurl": "0.1.2"'}]
 
     def stop_issue(self, login):
         self.issues = [{"number": 4, "title": "STOP: agent merges", "user": {"login": login}}]
