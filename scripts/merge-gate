@@ -50,6 +50,22 @@ ATTRIBUTION = re.compile(
     re.I | re.M)
 
 
+def added_lines(f):
+    """The non-trivial lines a file of a PR adds (from GitHub's `patch`), trimmed: a line with no letter or digit (blank,
+    braces, punctuation) does not count. None when GitHub gives no patch (a large or binary file)."""
+    if f.get("status") == "removed":
+        return set()
+    if "patch" not in f or f["patch"] is None:
+        return None
+    lines = (line[1:].strip() for line in f["patch"].splitlines() if line.startswith("+"))
+    return {line for line in lines if re.search(r"[^\W_]", line)}
+
+
+def quoted(line, width=60):
+    """A line for a message: in backticks, cut to its first `width` characters."""
+    return f"`{line if len(line) <= width else line[:width - 1] + '…'}`"
+
+
 def now():
     return time.time()
 
@@ -340,7 +356,7 @@ class Gate:
                 bad.append(f"{short} is by {author or c['commit']['author']['name']}")
         self.check("commits", bad, f"{len(commits)} verified, by {RENOVATE}")
 
-        self.changed_files(pr, base)
+        files = self.changed_files(pr, base)
         mine = self.owner_files()
         self.merge_paths(entry, self.names, mine)
         paths = for_repo(policy["paths"], self.repo)
@@ -354,14 +370,15 @@ class Gate:
                 if d["pattern"].search(pr["head"]["ref"]) or d["pattern"].search(pr["title"] or "")]
         self.check("denylisted dependencies", [f"the branch or title names {', '.join(hits)}"] if hits else [],
                    "none in the branch or title (rudi checks the diff)")
-        self.reverted_before(pr, base)
+        self.reverted_before(pr, base, files)
         self.ci(entry, base, pr)
 
-    def reverted_before(self, pr, base):
-        """The same update, reverted already (stage 5, T12). A merged recovery PR (by agent-rosie, `Policy: renovate`) of
-        this repository whose `Revert-of:` names a PR by bendo-bot[bot] with the same head commit, or with the same branch and
-        title (the same version), refuses this one: Renovate offers a reverted version again at once (stage 5's test N7: #57
-        after #56)."""
+    def reverted_before(self, pr, base, files):
+        """The same update, reverted already (stage 5, T12; T09). A merged recovery PR (by agent-rosie, `Policy: renovate`)
+        of this repository whose `Revert-of:` names a PR by bendo-bot[bot] with the same head commit, or whose every
+        non-trivial added line this PR adds again (file by file), refuses this one: Renovate offers a reverted version again
+        at once (stage 5's test N7: #57 after #56; home-ops #6925 after #6922). Branch and title do not count: a group or
+        digest update keeps them for every later version."""
         cutoff = now() - REVERTED_DAYS * 86400
         found = {}  # number -> PR (from the list) or search hit, each merged within the 90 days
         # GitHub's search lags: it may miss a PR merged minutes ago (#56 before #57). So the PRs closed in the last
@@ -395,7 +412,7 @@ class Gate:
             if len(got["items"]) < 100:
                 break
             page += 1
-        title, bad, originals = (pr["title"] or "").strip(), [], {}
+        bad, originals = [], {}
         for _, rec in sorted(found.items()):
             if kind_of(rec) != RECOVERY_PR:
                 continue
@@ -409,15 +426,47 @@ class Gate:
             old = originals[n]
             if (old.get("user") or {}).get("login") != RENOVATE:
                 continue
-            head = old.get("head") or {}
-            if head.get("sha") == self.sha:
+            if (old.get("head") or {}).get("sha") == self.sha:
                 why = f"the same head commit {self.sha[:7]}"
-            elif head.get("ref") == pr["head"]["ref"] and (old.get("title") or "").strip() == title:
-                why = f"the same branch {head['ref']} and title"
             else:
-                continue
+                why = self.same_lines(base, n, old, files)
+                if why is None:
+                    continue
             bad.append(f"recovery PR #{rec['number']} reverted #{n}, the same update ({why}): leave it to the owner")
         self.check("reverted before", bad, f"no merged recovery PR of the last {REVERTED_DAYS} days reverted this update")
+
+    def same_lines(self, base, n, old, files):
+        """What this PR adds again of the reverted PR #n: every non-trivial line #n added, per file (T09, the owner's
+        decision of 2027-01-01). None (a difference) when this PR changes none of #n's files, or a file of #n has a line
+        this PR does not add, whatever else cannot be compared. A file of #n without `patch` (large or binary) and with
+        `additions: 0` has nothing to find again; with additions it cannot be compared, nor can a file of this PR without
+        `patch`: without a proven difference, that is an error (rudi, review 2 of #96)."""
+        theirs = pages(f"{base}/pulls/{n}/files")
+        if len(theirs) != old.get("changed_files"):
+            raise GateError(f"GitHub lists {len(theirs)} of {old.get('changed_files')} changed files of #{n}")
+        ours = {f["filename"]: f for f in files}
+        if not any(f["filename"] in ours for f in theirs):
+            return None  # this PR changes none of #n's files
+        unknown, seen = [], []
+        for f in theirs:
+            name, want = f["filename"], added_lines(f)
+            if want == set() or (want is None and f.get("additions") == 0):
+                continue  # nothing to find again: only trivial lines, a deleted file, or a binary file that adds no line
+            got = (added_lines(ours[name]) if name in ours else set()) if want is not None else None
+            if want is None or got is None:
+                unknown.append(name)
+            elif not want <= got:
+                return None
+            else:
+                seen.append((name, sorted(want)))
+        if unknown:
+            raise GateError(f"GitHub gives no patch (large or binary) for {', '.join(unknown)} of #{n} or of this PR: the gate "
+                            f"cannot tell if this PR adds #{n}'s lines again")
+        if not seen:
+            raise GateError(f"#{n} added no line with a letter or digit: the gate cannot tell if this is the same update")
+        count = sum(len(lines) for _, lines in seen)
+        each = "; ".join(f"{name}: {len(lines)}, e.g. {quoted(lines[0])}" for name, lines in seen)
+        return f"it adds again {'the line' if count == 1 else f'all {count} lines'} #{n} added: {each}"
 
     def recovery_pr(self, pr, default, base, entry):
         """A recovery PR of a Renovate merge: one Verified commit by agent-rosie, exactly `git revert` of the merge of a PR by
