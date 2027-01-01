@@ -769,6 +769,20 @@ class RenovateGateTest(Fakes):
         with self.at():
             self.assert_error("#55 added no line with a letter or digit")
 
+    def test_trivial_reverted_file_next_to_a_patchless_one(self):
+        """rudi, review 1 of #96: a reverted file with nothing to find again (only punctuation) that this PR changes without
+        a patch is skipped, so another file that lacks a reverted line still tells them apart, in either order."""
+        trivial = {"filename": "deploy/redis/big.json", "status": "modified", "patch": patch("}", "],")}
+        missing = {"filename": "deploy/redis/values.yaml", "status": "modified", "patch": patch("tag: 7.2.4")}
+        self.changed.append({"filename": "deploy/redis/big.json", "status": "modified"})
+        self.pr["changed_files"] = 2
+        for files in ([trivial, missing], [missing, trivial]):
+            with self.subTest(first=files[0]["filename"]):
+                self.closed, self.found, self.extra = [], [], {}
+                self.reverted(head="0ld0ld0", files=files)
+                with self.at():
+                    self.assert_yes()
+
     def test_files_of_the_reverted_pr_cut_off(self):
         self.reverted(head="0ld0ld0")
         self.extra["pulls/55"]["changed_files"] = 2

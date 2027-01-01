@@ -451,6 +451,8 @@ class Gate:
             want = added_lines(f)
             if want is None and f["filename"] not in ours:
                 return None  # a file without patch is large: it added lines, and this PR adds none there
+            if want == set():
+                continue  # nothing to find again (only trivial lines, or a deleted file), whatever this PR's patch
             got = added_lines(ours[f["filename"]]) if f["filename"] in ours else set()
             if want is None or (got is None and want):
                 unknown.append(f["filename"])
